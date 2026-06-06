@@ -55,4 +55,45 @@ test.describe("app shell", () => {
     await expect(page.getByRole("link", { name: /Set recipient unlock phrase/i })).toBeVisible();
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
+
+  test("dashboard setup prompts navigate to concrete setup surfaces", async ({ page }) => {
+    await page.goto("/dashboard");
+
+    await page.getByRole("link", { name: /Add emergency contact/i }).click();
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByRole("heading", { name: /Legacy setup/i })).toBeVisible();
+
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: /Add protected assets/i }).click();
+    await expect(page).toHaveURL(/\/dashboard\/assets$/);
+    await expect(page.getByText("My Assets")).toBeVisible();
+
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: /Set recipient unlock phrase/i }).click();
+    await expect(page).toHaveURL(/\/profile\/secret$/);
+    await expect(
+      page.getByRole("heading", { name: /Recipient unlock phrase/i }),
+    ).toBeVisible();
+  });
+
+  test("profile shows review-only setup controls", async ({ page }) => {
+    await page.goto("/profile");
+
+    const caretakerButton = page.getByRole("button", { name: "Caretaker" });
+    await caretakerButton.click();
+    await expect(caretakerButton).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: /Add emergency contact/i }).click();
+    await expect(page.getByText(/Sarah \(sister\) - demo verified/i)).toBeVisible();
+    await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+  });
+
+  test("asset setup avoids revealing sensitive legacy data", async ({ page }) => {
+    await page.goto("/dashboard/assets");
+
+    await expect(page.getByText("Seattle Family Home")).toBeVisible();
+    await expect(page.getByText(/without exposing full credentials/i)).toBeVisible();
+    await expect(page.getByText(/not real data in Phase 1/i)).toBeVisible();
+    await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+  });
 });
