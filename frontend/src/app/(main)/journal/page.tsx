@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mic, SquareSquare, Check, X, Tag, Clock } from "lucide-react";
 
+const waveformHeights = [24, 48, 36, 64, 42, 58, 30, 52, 26];
+
 export default function JournalPage() {
   const router = useRouter();
   const [isRecording, setIsRecording] = useState(true);
@@ -63,14 +65,14 @@ export default function JournalPage() {
 
           {/* Dynamic Waveform Simulation */}
           <div className="flex items-center gap-1 mb-20 h-16">
-            {[...Array(9)].map((_, i) => (
+            {waveformHeights.map((height, i) => (
               <div 
                 key={i} 
                 className="w-1.5 bg-purple-500 rounded-full animate-pulse"
                 style={{
-                  height: isRecording ? `${Math.max(20, Math.random() * 64)}px` : '4px',
+                  height: isRecording ? `${height}px` : "4px",
                   animationDelay: `${i * 0.1}s`,
-                  transition: 'height 0.2s ease'
+                  transition: "height 0.2s ease"
                 }}
               />
             ))}

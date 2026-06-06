@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Plus, PhoneCall, Mail, MessageSquare } from "lucide-react";
+import { ArrowLeft, Plus, PhoneCall, MessageSquare } from "lucide-react";
 import Link from "next/link";
 
 export default function RoutinesPage() {

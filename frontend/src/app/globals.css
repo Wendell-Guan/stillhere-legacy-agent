@@ -1,17 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fbf2e7;
+  --background: #fffaf4;
+  --surface: #fbf2e7;
+  --surface-strong: #ffffff;
   --foreground: #111c27;
   --ink: #101b25;
   --muted: #56616c;
-  --purple: #8751b5;
+  --accent: #8751b5;
+  --accent-strong: #6f3d9d;
+  --purple: var(--accent);
   --purple-line: rgba(157, 106, 201, 0.66);
+  --border-soft: rgba(157, 106, 201, 0.2);
+  --shadow-soft: 0 20px 46px rgba(70, 61, 110, 0.08);
+  --focus-ring: 0 0 0 3px rgba(135, 81, 181, 0.28);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --radius-sm: 8px;
+  --radius-md: 16px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
   --font-sans: var(--font-inter);
   --font-display: var(--font-display);
 }
@@ -25,7 +40,7 @@ html {
 }
 
 body {
-  background: #fffaf4;
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
   margin: 0;
@@ -39,6 +54,91 @@ a {
 
 button {
   font: inherit;
+}
+
+:where(a, button, input, select, textarea):focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.app-viewport {
+  align-items: stretch;
+  background: var(--background);
+  display: flex;
+  justify-content: center;
+  min-height: 100dvh;
+}
+
+.app-frame {
+  background: var(--surface);
+  box-shadow: 0 24px 70px rgba(69, 45, 26, 0.08);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  position: relative;
+  width: min(100%, 430px);
+}
+
+.bottom-nav {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(157, 106, 201, 0.16);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  bottom: 0;
+  box-shadow: 0 -12px 30px rgba(79, 67, 121, 0.08);
+  display: grid;
+  gap: var(--space-sm);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  left: 50%;
+  min-height: calc(82px + env(safe-area-inset-bottom));
+  padding: 12px 28px calc(12px + env(safe-area-inset-bottom));
+  position: fixed;
+  transform: translateX(-50%);
+  width: min(100%, 430px);
+  z-index: 50;
+}
+
+.bottom-nav-link {
+  align-items: center;
+  color: #626b76;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 4px;
+  justify-content: center;
+  line-height: 1.1;
+  min-height: 56px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.bottom-nav-link[aria-current="page"] {
+  color: var(--accent);
+}
+
+.bottom-nav-icon {
+  align-items: center;
+  border-radius: 999px;
+  display: flex;
+  height: 36px;
+  justify-content: center;
+  transition: background-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+  width: 36px;
+}
+
+.bottom-nav-icon.active {
+  background: linear-gradient(180deg, #a98df8, #7c62ea);
+  box-shadow: 0 8px 18px rgba(123, 91, 224, 0.3);
+  color: #ffffff;
+}
+
+.bottom-nav-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 /* === LOGIN PAGE LEGACY STYLES === */

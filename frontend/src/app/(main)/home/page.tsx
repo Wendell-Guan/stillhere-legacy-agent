@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -33,13 +33,16 @@ export default function HomePage() {
   const [selectedMood, setSelectedMood] = useState("calm");
   const [savedMood, setSavedMood] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [currentDate, setCurrentDate] = useState("");
-
-  useEffect(() => {
+  const [currentDate] = useState(() => {
     const date = new Date();
-    const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
-    setCurrentDate(date.toLocaleDateString('en-US', options));
-  }, []);
+    const options: Intl.DateTimeFormatOptions = {
+      day: "numeric",
+      month: "long",
+      weekday: "long",
+    };
+
+    return date.toLocaleDateString("en-US", options);
+  });
 
   const selectedLabel =
     moods.find((mood) => mood.id === selectedMood)?.label ?? "Calm";

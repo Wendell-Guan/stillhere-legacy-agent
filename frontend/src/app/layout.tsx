@@ -9,8 +9,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "StillHere | Legacy Agent",
-  description: "A quiet place to check in with yourself.",
+  title: "StillHere | Legacy Delivery and Check-ins",
+  description:
+    "StillHere is a legacy delivery and context management agent for check-ins, setup readiness, and trusted handoff planning.",
 };
 
 export default function RootLayout({

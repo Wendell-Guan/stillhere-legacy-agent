@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Plus, Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
