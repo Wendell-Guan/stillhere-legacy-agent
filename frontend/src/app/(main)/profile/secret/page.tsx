@@ -18,9 +18,9 @@ export default function SecretPage() {
         <div className="w-20 h-20 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 mb-6 shadow-inner">
           <KeyRound size={40} />
         </div>
-        <h2 className="text-2xl font-serif font-bold text-[var(--ink)] mb-3">Verification Phrase</h2>
+        <h2 className="text-2xl font-serif font-bold text-[var(--ink)] mb-3">Recipient unlock phrase</h2>
         <p className="text-[var(--muted)] text-sm px-4 leading-relaxed">
-          Set a secret phrase. Your agent will require emergency contacts to say this phrase before revealing sensitive legacy information or voice notes.
+          Set a phrase for future scoped recipient unlock flows. This demo does not reveal sensitive legacy data.
         </p>
       </div>
 

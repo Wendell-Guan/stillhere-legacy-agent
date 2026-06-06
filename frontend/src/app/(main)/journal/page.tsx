@@ -60,7 +60,7 @@ export default function JournalPage() {
             {isRecording ? "I'm listening..." : "Processing..."}
           </h2>
           <p className="text-[var(--muted)] text-center max-w-[250px] leading-relaxed mb-16">
-            Speak your mind. We will automatically parse routines and assets.
+            Speak naturally. StillHere will draft suggestions for review, not durable setup writes.
           </p>
 
           {/* Dynamic Waveform Simulation */}
@@ -93,7 +93,7 @@ export default function JournalPage() {
           <div className="bg-white/90 backdrop-blur-xl rounded-3xl p-6 shadow-xl border border-purple-100/50 flex-1 flex flex-col">
             <h3 className="text-sm font-bold text-purple-600 uppercase tracking-wider mb-4 flex items-center gap-2">
               <Check size={16} /> 
-              Transcript & Intents
+              Review-only transcript & intents
             </h3>
             
             <div className="flex-1 space-y-4 text-lg leading-relaxed text-[var(--ink)] font-medium overflow-y-auto">
@@ -120,6 +120,9 @@ export default function JournalPage() {
             </div>
 
             <div className="mt-6 pt-6 border-t border-gray-100 flex gap-3">
+              <p className="sr-only">
+                Suggestions require user approval before any later durable setup write.
+              </p>
               <button 
                 onClick={() => { setIsRecording(true); setShowReview(false); }}
                 className="flex-1 py-4 rounded-xl font-bold text-[var(--muted)] bg-gray-50 hover:bg-gray-100 transition-colors"

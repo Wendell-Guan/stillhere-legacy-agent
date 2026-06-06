@@ -75,7 +75,7 @@ export default function HomePage() {
 
       <section className="mt-8">
         <h1 className="text-[var(--ink)] font-serif text-3xl font-bold leading-tight m-0">
-          Good evening, Explorer
+          Good evening
         </h1>
         <p className="text-[var(--muted)] text-lg font-medium leading-snug mt-2">
           {currentDate || "Loading..."}
@@ -95,7 +95,7 @@ export default function HomePage() {
               Today&apos;s Mood Check-in
             </h2>
             <p className="text-[var(--muted)] text-base font-medium mt-3">
-              How are you feeling right now?
+              Confirm you are here, then add any context you want StillHere to organize.
             </p>
           </div>
 
@@ -127,7 +127,9 @@ export default function HomePage() {
           </button>
 
           <p className="text-[var(--muted)] text-sm font-semibold leading-relaxed mt-5 min-h-[22px] text-center">
-            {savedMood ? `${savedMood} check-in saved.` : "Your feelings matter."}
+            {savedMood
+              ? `${savedMood} check-in saved. Journal suggestions stay review-only in this demo.`
+              : "Your check-in keeps legacy delivery safely paused."}
           </p>
         </div>
       </section>

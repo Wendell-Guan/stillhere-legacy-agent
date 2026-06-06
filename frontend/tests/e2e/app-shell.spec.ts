@@ -44,4 +44,15 @@ test.describe("app shell", () => {
       });
     }
   });
+
+  test("dashboard shows setup completeness and missing tasks", async ({ page }) => {
+    await page.goto("/dashboard");
+
+    await expect(page.getByRole("heading", { name: /setup readiness/i })).toBeVisible();
+    await expect(page.getByText("40%")).toBeVisible();
+    await expect(page.getByText(/Missing setup tasks/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Add emergency contact/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Set recipient unlock phrase/i })).toBeVisible();
+    await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+  });
 });
