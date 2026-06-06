@@ -12,7 +12,8 @@
     "auto_advance": false,
     "ui_phase": true,
     "ui_safety_gate": true,
-    "skip_discuss": true
+    "skip_discuss": true,
+    "_auto_chain_active": false
   },
   "ship": {
     "pr_body_sections": [

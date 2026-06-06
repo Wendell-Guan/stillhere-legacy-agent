@@ -18,10 +18,10 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 ### UI Foundation
 
-- [ ] **UI-01**: User can navigate a complete web app shell with routes for login, onboarding, home/check-in, dashboard, profile/setup, verification, and recipient unlock.
+- [x] **UI-01**: User can navigate a complete web app shell with routes for login, onboarding, home/check-in, dashboard, profile/setup, verification, and recipient unlock.
 - [ ] **UI-02**: User can view a polished dashboard-first product experience that treats the current frontend as reference material, not completed v1 UI.
 - [ ] **UI-03**: User can see setup completeness and missing setup tasks from the dashboard.
-- [ ] **UI-04**: User can use the core UI on mobile and desktop without broken layout, overlapping text, or inaccessible controls.
+- [x] **UI-04**: User can use the core UI on mobile and desktop without broken layout, overlapping text, or inaccessible controls.
 - [ ] **UI-05**: User can read clear product copy that StillHere is legacy delivery and context management, not a replacement for a legal will.
 
 ### Authentication and Access
@@ -91,7 +91,7 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 - [ ] **OPS-01**: Backend can run as a containerized FastAPI service on Google Cloud Run.
 - [ ] **OPS-02**: Scheduled escalation logic can run as a Cloud Run Job or authenticated scheduled Cloud Run endpoint triggered by Cloud Scheduler.
-- [ ] **OPS-03**: Frontend can be deployed through Firebase Hosting, Cloud Run, or Firebase Hosting rewrites to Cloud Run depending on final Next.js runtime needs.
+- [x] **OPS-03**: Frontend can be deployed through Firebase Hosting, Cloud Run, or Firebase Hosting rewrites to Cloud Run depending on final Next.js runtime needs.
 - [ ] **OPS-04**: Project has environment configuration documentation for local development and Google Cloud deployment.
 
 ## v2 Requirements
@@ -155,10 +155,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| UI-01 | Phase 1 | Pending |
+| UI-01 | Phase 1 | Complete |
 | UI-02 | Phase 1 | Pending |
 | UI-03 | Phase 1 | Pending |
-| UI-04 | Phase 1 | Pending |
+| UI-04 | Phase 1 | Complete |
 | UI-05 | Phase 1 | Pending |
 | AUTH-01 | Phase 2 | Pending |
 | AUTH-02 | Phase 2 | Pending |
@@ -204,7 +204,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DELIV-03 | Phase 5 | Pending |
 | OPS-01 | Phase 2 | Pending |
 | OPS-02 | Phase 4 | Pending |
-| OPS-03 | Phase 1 | Pending |
+| OPS-03 | Phase 1 | Complete |
 | OPS-04 | Phase 2 | Pending |
 
 **Coverage:**
