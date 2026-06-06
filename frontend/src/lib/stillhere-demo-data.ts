@@ -45,6 +45,12 @@ export type VerificationStep = {
   status: "ready" | "pending" | "locked";
 };
 
+export type AuthVerificationStep = {
+  id: string;
+  label: string;
+  detail: string;
+};
+
 export type RecipientPreview = {
   id: string;
   label: string;
@@ -170,6 +176,24 @@ export const verificationSteps: VerificationStep[] = [
     label: "StillHere review gate",
     description: "Delivery remains locked until escalation policy and audit checks pass.",
     status: "locked",
+  },
+];
+
+export const authVerificationSteps: AuthVerificationStep[] = [
+  {
+    id: "email",
+    label: "Email verification",
+    detail: "Future Firebase Auth work will confirm the owner controls this address.",
+  },
+  {
+    id: "recovery",
+    label: "Recovery path",
+    detail: "StillHere will ask for recovery options before sensitive setup can be trusted.",
+  },
+  {
+    id: "session",
+    label: "Session handoff",
+    detail: "After verification, the app returns the owner to setup without releasing private content.",
   },
 ];
 

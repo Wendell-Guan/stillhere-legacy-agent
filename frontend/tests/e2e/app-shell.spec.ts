@@ -96,4 +96,65 @@ test.describe("app shell", () => {
     await expect(page.getByText(/not real data in Phase 1/i)).toBeVisible();
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
+
+  test.describe("public verification routes", () => {
+    const publicRoutes = [
+      {
+        path: "/auth/verify",
+        heading: /Verify your StillHere account/i,
+        copy: /does not unlock private legacy content/i,
+      },
+      {
+        path: "/verify-death",
+        heading: /Help verify an owner's status/i,
+        copy: /No delivery happens from a missed check-in alone/i,
+      },
+      {
+        path: "/legacy-portal",
+        heading: /Legacy portal preview/i,
+        copy: /benign demo data only/i,
+      },
+    ];
+
+    for (const route of publicRoutes) {
+      test(`route ${route.path} renders without owner navigation`, async ({ page }) => {
+        await page.goto(route.path);
+
+        await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+        await expect(page.getByText(route.copy)).toBeVisible();
+        await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+        await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+      });
+    }
+  });
+
+  test("emergency contact verification stays simulated and locked", async ({ page }) => {
+    await page.goto("/verify-death");
+
+    await expect(page.getByText(/Release remains locked/i)).toBeVisible();
+    await expect(page.getByText(/real identity\/contact verification is future backend work/i)).toBeVisible();
+
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /Submit simulated verification/i }).click();
+
+    await expect(page.getByText(/Verification report received/i)).toBeVisible();
+    await expect(page.getByText(/Private delivery is still locked/i)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+  });
+
+  test("legacy portal reveals only scoped simulated preview cards", async ({ page }) => {
+    await page.goto("/legacy-portal");
+
+    await expect(page.getByText(/Preview locked/i)).toBeVisible();
+    await expect(page.getByText(/Nothing private is exposed/i)).toBeVisible();
+
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /Unlock scoped demo preview/i }).click();
+
+    await expect(page.getByText(/Scoped preview unlocked/i)).toBeVisible();
+    await expect(page.getByText(/Context note/i)).toBeVisible();
+    await expect(page.getByText(/Asset category/i)).toBeVisible();
+    await expect(page.getByText(/not passwords or private secrets/i)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+  });
 });
