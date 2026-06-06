@@ -19,10 +19,10 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 ### UI Foundation
 
 - [x] **UI-01**: User can navigate a complete web app shell with routes for login, onboarding, home/check-in, dashboard, profile/setup, verification, and recipient unlock.
-- [ ] **UI-02**: User can view a polished dashboard-first product experience that treats the current frontend as reference material, not completed v1 UI.
-- [ ] **UI-03**: User can see setup completeness and missing setup tasks from the dashboard.
+- [x] **UI-02**: User can view a polished dashboard-first product experience that treats the current frontend as reference material, not completed v1 UI.
+- [x] **UI-03**: User can see setup completeness and missing setup tasks from the dashboard.
 - [x] **UI-04**: User can use the core UI on mobile and desktop without broken layout, overlapping text, or inaccessible controls.
-- [ ] **UI-05**: User can read clear product copy that StillHere is legacy delivery and context management, not a replacement for a legal will.
+- [x] **UI-05**: User can read clear product copy that StillHere is legacy delivery and context management, not a replacement for a legal will.
 
 ### Authentication and Access
 
@@ -156,10 +156,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | UI-01 | Phase 1 | Complete |
-| UI-02 | Phase 1 | Pending |
-| UI-03 | Phase 1 | Pending |
+| UI-02 | Phase 1 | Complete |
+| UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Complete |
-| UI-05 | Phase 1 | Pending |
+| UI-05 | Phase 1 | Complete |
 | AUTH-01 | Phase 2 | Pending |
 | AUTH-02 | Phase 2 | Pending |
 | AUTH-03 | Phase 2 | Pending |
