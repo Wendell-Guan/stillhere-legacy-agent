@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Awaiting manually added next phase
-last_updated: "2026-06-07T19:59:30.160Z"
-last_activity: 2026-06-07 -- Updated ROADMAP to keep only Phase 1
+stopped_at: Phase 2 added and ready to plan
+last_updated: "2026-06-07T20:12:04.106Z"
+last_activity: 2026-06-07 -- Added Phase 2 and Phase 3 to ROADMAP
 progress:
-  total_phases: 1
+  total_phases: 3
   completed_phases: 1
   total_plans: 3
   completed_plans: 3
-  percent: 100
+  percent: 33
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-06)
 
 **Core value:** StillHere must let a user safely configure and control legacy instructions that can be verified and delivered only after the right trigger conditions are met.
-**Current focus:** No active phase. Future phases will be added manually as collaboration progress stabilizes.
+**Current focus:** Phase 2 — authenticated account isolation and clean user data
 
 ## Current Position
 
-Phase: None
-Plan: None
-Status: Awaiting manually added next phase
-Last activity: 2026-06-07 -- Updated ROADMAP to keep only Phase 1
+Phase: 2
+Plan: Not planned
+Status: Ready to plan
+Last activity: 2026-06-07 -- Added Phase 2 and Phase 3 to ROADMAP
 
-Progress: [██████████] 100% of currently tracked roadmap
+Progress: [███-------] 33%
 
 ## Performance Metrics
 
@@ -68,15 +68,23 @@ Recent decisions affecting current work:
 - v1 includes encrypted sensitive storage, real voice, and real AI intent extraction.
 - Stack centers on Next.js, FastAPI, Google Cloud Run/Firebase, Google ADK/Gemini, MongoDB Atlas, Cloud Scheduler, Cloud Storage, KMS, and Secret Manager.
 - Use PyMongo Async for new MongoDB async code; do not start on Motor.
-- ROADMAP now tracks only completed Phase 1; future phases are intentionally added manually.
+- ROADMAP now tracks completed Phase 1 plus manually added Phase 2 and Phase 3; later phases remain intentionally manual.
+- Phase 2 prioritizes real account isolation: verified Firebase tokens, no unauthenticated `demo_user` writes, demo-data dedupe, and blank initial data for real users.
+- Phase 3 prioritizes MongoDB MCP / Agent Builder evidence for agent memory and audit behavior.
+
+### Roadmap Evolution
+
+- Phase 2 added: Authenticated Account Isolation and Clean User Data
+- Phase 3 added: MongoDB MCP Agent Memory and Audit Evidence Chain
 
 ### Pending Todos
 
-- Add the next phase manually when the team is ready for GSD to track it.
+- Run `$gsd-plan-phase 2` when ready to break down authenticated account isolation and clean user data work.
+- Run `$gsd-plan-phase 3` after Phase 2 planning/execution is stable enough to define the MongoDB MCP / Agent Builder evidence path.
 
 ### Blockers/Concerns
 
-- Future phase boundaries are intentionally unset and will be added manually when ready.
+- Later phase boundaries beyond Phase 3 remain intentionally unset and will be added manually when ready.
 - Voice provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term.
 - Encryption implementation detail remains open for future backend/security planning.
 
@@ -86,6 +94,7 @@ Recent decisions affecting current work:
 |---|-------------|------|--------|-----------|
 | 260607-4vr | 执行方案B对UI进行优化 | 2026-06-07 | 77a9f41 | [260607-4vr-b-ui](./quick/260607-4vr-b-ui/) |
 | 260607-m7l | 更新 ROADMAP：移除所有 phase 计划，只保留第一个 phase，并同步项目状态 | 2026-06-07 | d40337c | [260607-m7l-roadmap-phase-phase](./quick/260607-m7l-roadmap-phase-phase/) |
+| 260607-mbp | 更新 Documents/UI_SPEC.md 以反映当前前端状态 | 2026-06-07 | d89d4d0 | [260607-mbp-documents-ui-spec-md](./quick/260607-mbp-documents-ui-spec-md/) |
 
 ## Deferred Items
 
@@ -97,6 +106,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-07T19:59:30.160Z
-Stopped at: Roadmap reset to Phase 1 only; awaiting manual next phase
+Last session: 2026-06-07T20:12:04.106Z
+Stopped at: Phase 2 added and ready to plan
 Resume file: n/a

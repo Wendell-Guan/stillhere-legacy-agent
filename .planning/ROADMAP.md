@@ -2,7 +2,7 @@
 
 ## Overview
 
-StillHere's planned roadmap has been reset to match the current collaboration model. The only tracked phase is the completed UI foundation phase. Future phases are intentionally omitted and will be added manually when the team is ready to commit them to GSD.
+StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility. Future phases remain intentionally omitted until the team is ready to add them.
 
 ## Phases
 
@@ -12,6 +12,8 @@ StillHere's planned roadmap has been reset to match the current collaboration mo
 - Decimal phases (2.1, 2.2): Urgent insertions marked with INSERTED
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
+- [ ] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data.
+- [ ] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes.
 
 ## Phase Details
 
@@ -44,14 +46,60 @@ Plans:
 
 - [x] 01-03: Responsive/accessibility pass, content polish, and frontend deployment decision
 
+### Phase 2: Authenticated Account Isolation and Clean User Data
+
+**Goal:** As a real StillHere owner, I want every protected backend read/write isolated to my verified Firebase identity, so that unauthenticated requests cannot write to `demo_user`, duplicated Emma/Daniel demo records do not pollute accounts, and new real users begin with blank scoped data.
+**Mode:** mvp
+**UI hint:** no
+**Depends on:** Phase 1
+**Requirements:** AUTH-01, AUTH-02, AUTH-03, AUTH-04, DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, OPS-01, OPS-04
+**Success Criteria** (what must be TRUE):
+
+  1. Protected backend writes reject missing, invalid, or expired Firebase tokens and never fall back to `demo_user` outside explicit local/demo seed tooling.
+  2. Backend data access derives owner scope from the verified token subject and prevents one authenticated user from reading or writing another user's records.
+  3. Emma/Daniel demo records are deduped or seeded idempotently, and demo data is separated from real account initialization.
+  4. A newly authenticated real user starts with empty owner-scoped setup, journal, check-in, and audit data while the UI/API handle blank states cleanly.
+
+**Plans:** 3 plans
+
+Plans:
+
+- [ ] 02-01: Firebase token verification, protected API dependency, and no-token rejection tests
+- [ ] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
+- [ ] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
+
+### Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain
+
+**Goal:** As a hackathon reviewer or operator, I want a visible MongoDB MCP / Agent Builder-backed memory and audit trail, so that StillHere can demonstrate an agent memory/audit path beyond direct driver persistence while keeping sensitive data scoped and reviewable.
+**Mode:** mvp
+**UI hint:** no
+**Depends on:** Phase 2
+**Requirements:** DATA-02, DATA-05, AI-03, AI-04, AI-05, AI-06, SEC-05, OPS-04
+**Success Criteria** (what must be TRUE):
+
+  1. The MVP includes a documented Agent Builder or agent-service path that records non-secret memory/audit events through MongoDB MCP-compatible collections or operations.
+  2. Agent memory records are owner-scoped, redact sensitive payloads, and are separate from protected legacy secrets.
+  3. Audit events capture agent proposal, user review, accept/edit/reject decisions, and backend validation before any durable setup write.
+  4. Demo evidence shows MongoDB-backed agent memory/audit behavior clearly enough for competition review, even if later phases expand full voice or delivery automation.
+
+**Plans:** 3 plans
+
+Plans:
+
+- [ ] 03-01: MongoDB MCP / Agent Builder evidence design, collections, and local demo path
+- [ ] 03-02: Agent memory/audit write path with owner scoping, redaction, and backend validation
+- [ ] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
+
 ## Progress
 
 **Execution Order:**
-Future execution order will be determined by phases added manually after Phase 1.
+Phases execute in numeric order: 1 -> 2 -> 3
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
+| 2. Authenticated Account Isolation and Clean User Data | 0/3 | Not started | - |
+| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 0/3 | Not started | - |
 
 ## Backlog
 
