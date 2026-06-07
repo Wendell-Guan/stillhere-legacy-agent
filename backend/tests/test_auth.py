@@ -33,8 +33,10 @@ def test_protected_routes_reject_missing_bearer_token(client, fake_db, method, p
 
 def test_invalid_firebase_token_is_rejected(client, monkeypatch):
     from app.core import auth as auth_module
+    from app.core.config import get_settings
 
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "stillhere-test")
+    get_settings.cache_clear()
     monkeypatch.setattr(auth_module, "initialize_firebase", lambda: None)
 
     def raise_invalid_token(token: str) -> dict:
@@ -55,8 +57,10 @@ def test_invalid_firebase_token_is_rejected(client, monkeypatch):
 
 def test_valid_firebase_token_allows_protected_bootstrap(client, monkeypatch):
     from app.core import auth as auth_module
+    from app.core.config import get_settings
 
     monkeypatch.setenv("FIREBASE_PROJECT_ID", "stillhere-test")
+    get_settings.cache_clear()
     monkeypatch.setattr(auth_module, "initialize_firebase", lambda: None)
     monkeypatch.setattr(
         auth_module.auth,

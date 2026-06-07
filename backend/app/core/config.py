@@ -20,7 +20,6 @@ class Settings(BaseModel):
     mongodb_uri: str = Field(default_factory=lambda: os.getenv("MONGODB_URI", ""))
     mongodb_db: str = Field(default_factory=lambda: os.getenv("MONGODB_DB", "stillhere"))
     firebase_project_id: str = Field(default_factory=lambda: os.getenv("FIREBASE_PROJECT_ID", ""))
-    demo_user_id: str = Field(default_factory=lambda: os.getenv("DEMO_USER_ID", "demo_user"))
     cors_origins: list[str] = Field(
       default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
     )
