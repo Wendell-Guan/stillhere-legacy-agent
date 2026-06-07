@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends
 
+from app.core.config import get_settings
 from app.core.database import get_database, ping_database
 from app.models.stillhere import (
     CheckInCreate,
@@ -21,6 +22,10 @@ router = APIRouter()
 
 @router.get("/health")
 async def health() -> dict[str, object]:
+    settings = get_settings()
+    if not settings.is_mongo_configured:
+        return {"ok": True, "database": "not_configured"}
+
     await ping_database()
     return {"ok": True, "database": "connected"}
 

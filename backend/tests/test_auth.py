@@ -98,4 +98,4 @@ def test_health_remains_public(client):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "database": "connected"}
+    assert response.json() == {"ok": True, "database": "not_configured"}
