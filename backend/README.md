@@ -38,8 +38,10 @@ Local development should use one of these supported paths:
 
 1. Use a Firebase test project and sign in through the frontend.
 2. Use the Firebase Auth emulator with the same `FIREBASE_PROJECT_ID`.
-3. Use Application Default Credentials or `GOOGLE_APPLICATION_CREDENTIALS` for
-   Firebase Admin when running outside Cloud Run.
+
+The backend verifies Firebase ID tokens against Firebase public certificates and
+does not require a local service account JSON or Application Default Credentials
+for owner-route token verification.
 
 The frontend stores the signed-in user's token in `sessionStorage` as
 `firebase_id_token` and sends it as:
@@ -56,9 +58,9 @@ curl -H "Authorization: Bearer $ID_TOKEN" \
   http://localhost:8000/api/me/bootstrap
 ```
 
-If `FIREBASE_PROJECT_ID` is missing, or Firebase Admin cannot initialize,
-protected routes fail closed with `401`. The public `/health` endpoint remains
-available for Cloud Run liveness and database readiness checks.
+If `FIREBASE_PROJECT_ID` is missing, or the token signature/issuer/audience is
+invalid, protected routes fail closed with `401`. The public `/health` endpoint
+remains available for Cloud Run liveness and database readiness checks.
 
 ## Cloud Run Configuration
 
@@ -72,9 +74,11 @@ FIREBASE_PROJECT_ID="your-firebase-project-id"
 CORS_ORIGINS="https://your-frontend-origin.example"
 ```
 
-Prefer the Cloud Run service account and Application Default Credentials for
-Firebase Admin. If a local key file is used only for development, keep it out of
-git and point `GOOGLE_APPLICATION_CREDENTIALS` at the local file path.
+The current owner-token verification path does not require Firebase Admin
+credentials. Future Firebase Admin operations, such as FCM sends or user admin
+lookups, should use the Cloud Run service account and Application Default
+Credentials. If a local key file is ever used only for development, keep it out
+of git and point `GOOGLE_APPLICATION_CREDENTIALS` at the local file path.
 
 ## Actor and Audit Contract
 

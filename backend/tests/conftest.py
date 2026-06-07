@@ -143,7 +143,7 @@ def firebase_tokens(monkeypatch: pytest.MonkeyPatch):
             raise ValueError("unknown token")
         return dict(token_claims[token])
 
-    monkeypatch.setattr(auth_module.auth, "verify_id_token", verify_id_token)
+    monkeypatch.setattr(auth_module, "verify_firebase_id_token", verify_id_token)
     return token_claims
 
 
