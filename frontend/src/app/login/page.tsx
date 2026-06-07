@@ -59,7 +59,7 @@ export default function LoginPage() {
             <span>Continue with Google</span>
           </Link>
 
-          <button onClick={() => router.push('/onboarding/live')} className="email-button" type="button">
+          <button onClick={() => router.push('/login/email')} className="email-button" type="button">
             Sign in with Email
           </button>
 

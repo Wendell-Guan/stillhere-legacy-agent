@@ -1,35 +1,122 @@
 "use client";
 
-import Link from "next/link";
-import { Mic } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  BookOpen,
+  ChevronLeft,
+  Flower2,
+  Mic,
+  Sparkles,
+  User,
+} from "lucide-react";
 
 export default function OnboardingLivePage() {
-  return (
-    <main className="login-page">
-      <section className="login-artboard flex flex-col items-center justify-center relative p-8">
-        <div className="paper-wash" aria-hidden="true" />
+  const router = useRouter();
 
-        <div className="z-10 w-full max-w-[420px] flex flex-col gap-12 text-center mt-[-10vh]">
-          <div className="space-y-4">
-            <h1 className="brand-title !static !transform-none !text-[48px]">I&apos;m listening...</h1>
-            <p className="text-[var(--muted)] text-xl font-medium">
-              Take your time. Just speak naturally, I&apos;ll organize it for you.
+  return (
+    <main className="live-page">
+      <section className="live-phone" aria-label="StillHere live conversation">
+        <header className="live-topbar">
+          <button
+            aria-label="Back"
+            className="live-back"
+            onClick={() => router.push("/login")}
+            type="button"
+          >
+            <ChevronLeft size={24} strokeWidth={2.4} />
+          </button>
+          <div className="live-title">
+            <h1>Live Conversation</h1>
+            <p className="live-status">
+              <span className="live-status-dot" aria-hidden="true" />
+              Agent is speaking
             </p>
           </div>
+        </header>
 
-          <div className="flex justify-center items-center h-48">
-             {/* Simulating dynamic waveform/listening UI */}
-             <div className="w-32 h-32 rounded-full bg-[var(--purple)] opacity-20 animate-pulse absolute" />
-             <div className="w-24 h-24 rounded-full bg-[var(--purple)] opacity-40 animate-pulse absolute" style={{ animationDelay: '150ms' }} />
-             <Mic className="text-[var(--purple)] relative z-10 w-12 h-12" />
+        <div className="live-thread">
+          <div className="live-row agent">
+            <div className="live-avatar" aria-hidden="true">
+              <Flower2 size={30} strokeWidth={1.8} />
+            </div>
+            <div className="live-bubble agent">
+              <p>
+                Hi, I'm your Legacy Agent. I'm here to listen and help you
+                preserve what matters most.
+              </p>
+              <span className="live-time">10:42 AM</span>
+            </div>
           </div>
 
-          <div className="space-y-6">
-            <Link href="/onboarding/success" className="google-button !bg-[var(--purple)] !text-white !border-none !shadow-lg">
-              <span>Finish talking</span>
-            </Link>
+          <div className="live-row agent">
+            <div className="live-avatar" aria-hidden="true">
+              <Flower2 size={30} strokeWidth={1.8} />
+            </div>
+            <div className="live-bubble agent">
+              <p>Tell me a little about the people most important to you.</p>
+              <span className="live-time">10:42 AM</span>
+            </div>
+          </div>
+
+          <div className="live-row user">
+            <div className="live-bubble user">
+              <p>
+                My sister Emma means a lot to me. I'd also want my nephew Leo to
+                know our family stories.
+              </p>
+              <span className="live-time">10:43 AM</span>
+            </div>
           </div>
         </div>
+
+        <div className="live-extract">
+          <p className="live-extract-label">
+            <Sparkles size={17} strokeWidth={2.2} />
+            Extracting key details
+          </p>
+          <div className="live-chips">
+            <span className="live-chip">
+              <User size={17} strokeWidth={2} />
+              Sister: Emma
+            </span>
+            <span className="live-chip">
+              <User size={17} strokeWidth={2} />
+              Nephew: Leo
+            </span>
+            <span className="live-chip">
+              <BookOpen size={17} strokeWidth={2} />
+              Family stories
+            </span>
+          </div>
+        </div>
+
+        <hr className="live-divider" />
+
+        <div className="live-listening">
+          <div className="live-wave" aria-hidden="true">
+            {Array.from({ length: 9 }).map((_, index) => (
+              <span key={index} style={{ animationDelay: `${index * 0.09}s` }} />
+            ))}
+          </div>
+          <span className="live-listening-text">I'm listening...</span>
+        </div>
+
+        <hr className="live-divider" />
+
+        <p className="live-transcript">
+          <span className="live-status-dot" aria-hidden="true" />
+          <span className="live-transcript-strong">My sister Emma...</span>{" "}
+          she's always been there for me...
+        </p>
+
+        <button
+          className="live-footer"
+          onClick={() => router.push("/onboarding/review")}
+          type="button"
+        >
+          <Mic size={20} strokeWidth={2} />
+          Pause to send
+        </button>
       </section>
     </main>
   );
