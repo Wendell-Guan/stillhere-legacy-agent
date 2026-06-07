@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test.describe("app shell", () => {
@@ -156,5 +158,20 @@ test.describe("app shell", () => {
     await expect(page.getByText(/Asset category/i)).toBeVisible();
     await expect(page.getByText(/not passwords or private secrets/i)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
+  });
+
+  test("deployment guidance documents phase 1 hosting choices", async () => {
+    const deploymentDoc = await readFile(
+      path.join(process.cwd(), "DEPLOYMENT.md"),
+      "utf8",
+    );
+
+    expect(deploymentDoc).toContain("Use Cloud Run for the frontend service during Phase 1.");
+    expect(deploymentDoc).toContain("Firebase Hosting rewrites");
+    expect(deploymentDoc).toContain("Static export");
+    expect(deploymentDoc).toContain("Environment Variables");
+    expect(deploymentDoc).toContain("npm run lint");
+    expect(deploymentDoc).toContain("npm run build");
+    expect(deploymentDoc).toContain("npm run test:e2e");
   });
 });
