@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +19,24 @@ PersonaMode = Literal["first", "third"]
 Language = Literal["English (US)", "中文", "Español"]
 QuotaStatus = Literal["Active", "Needs setup", "Paused"]
 Mood = Literal["calm", "hopeful", "tired", "grateful"]
+EvidenceSource = Literal[
+    "demo_fixture",
+    "voice_journal",
+    "onboarding_transcript",
+    "mcp_seed",
+    "agent_review",
+]
+EvidenceVisibility = Literal["owner_private", "reviewer_demo", "system_internal"]
+MemoryKind = Literal["asset_context", "contact_context", "routine_context", "owner_preference"]
+ProposalType = Literal["asset", "contact", "routine"]
+ProposalStatus = Literal[
+    "pending",
+    "shown",
+    "confirmed",
+    "edit_confirmed",
+    "ignored",
+    "validation_failed",
+]
 
 
 class APIModel(BaseModel):
@@ -154,4 +172,82 @@ class ReadinessReport(APIModel):
     risks: list[str]
     nextActions: list[str]
     generatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AccountDataResetResponse(APIModel):
+    ok: bool
+    userId: str
+    counts: dict[str, int]
+
+
+class MemoryDraft(APIModel):
+    summary: str
+    kind: MemoryKind
+    metadata: dict[str, str] = Field(default_factory=dict)
+
+
+class MemoryChunk(MemoryDraft):
+    id: str
+    userId: str
+    source: EvidenceSource
+    visibility: EvidenceVisibility = "owner_private"
+    embedding: list[float] = Field(default_factory=list)
+    embeddingModel: str = ""
+    schemaVersion: str = "memory_chunk.v1"
+    redactionPolicyVersion: str = "redaction.v1"
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ProposalPayload(APIModel):
+    contact: Contact | None = None
+    asset: Asset | None = None
+    routine: Routine | None = None
+
+
+class AgentProposalDraft(APIModel):
+    proposalType: ProposalType
+    title: str
+    reviewPayload: ProposalPayload
+    confidence: float = Field(default=0.8, ge=0, le=1)
+    similarityHints: list[str] = Field(default_factory=list)
+    redactionNotes: list[str] = Field(default_factory=list)
+
+
+class AgentProposalRecord(AgentProposalDraft):
+    id: str
+    userId: str
+    source: EvidenceSource
+    visibility: EvidenceVisibility = "owner_private"
+    status: ProposalStatus = "pending"
+    schemaVersion: str = "agent_proposal.v1"
+    redactionPolicyVersion: str = "redaction.v1"
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class TranscriptExtraction(APIModel):
+    memories: list[MemoryDraft] = Field(default_factory=list)
+    proposals: list[AgentProposalDraft] = Field(default_factory=list)
+    rejectedSensitiveFragments: list[str] = Field(default_factory=list)
+    model: str = "deterministic-fixture"
+    promptVersion: str = "phase03.v1"
+    schemaVersion: str = "transcript_extraction.v1"
+    redactionPolicyVersion: str = "redaction.v1"
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ExtractionRunResult(APIModel):
+    id: str
+    userId: str
+    source: EvidenceSource
+    visibility: EvidenceVisibility = "owner_private"
+    status: Literal["succeeded", "failed"]
+    extraction: TranscriptExtraction | None = None
+    memoryCount: int = 0
+    proposalCount: int = 0
+    model: str = "deterministic-fixture"
+    promptVersion: str = "phase03.v1"
+    schemaVersion: str = "extraction_run.v1"
+    redactionPolicyVersion: str = "redaction.v1"
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

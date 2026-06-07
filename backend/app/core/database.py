@@ -61,6 +61,7 @@ async def ensure_indexes() -> None:
         "audit_logs",
         "notification_attempts",
         "memory_chunks",
+        "agent_proposals",
     ]
 
     for name in scoped_collections:
@@ -90,3 +91,8 @@ async def ensure_indexes() -> None:
     await db["audit_logs"].create_index([("userId", 1), ("createdAt", -1)])
     await db["audit_logs"].create_index([("requestId", 1)])
     await db["audit_logs"].create_index([("actorType", 1), ("createdAt", -1)])
+    await db["memory_chunks"].create_index([("userId", 1), ("createdAt", -1)])
+    await db["memory_chunks"].create_index([("userId", 1), ("kind", 1)])
+    await db["agent_proposals"].create_index([("userId", 1), ("status", 1), ("createdAt", -1)])
+    await db["agent_proposals"].create_index([("userId", 1), ("proposalType", 1)])
+    await db["agent_proposals"].create_index([("userId", 1), ("source", 1)])

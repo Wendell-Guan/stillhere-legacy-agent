@@ -22,6 +22,22 @@ class Settings(BaseModel):
     firebase_project_id: str = Field(default_factory=lambda: os.getenv("FIREBASE_PROJECT_ID", ""))
     actor_token_secret: str = Field(default_factory=lambda: os.getenv("ACTOR_TOKEN_SECRET", ""))
     service_job_secret: str = Field(default_factory=lambda: os.getenv("SERVICE_JOB_SECRET", ""))
+    gemini_api_key: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    stillhere_gemini_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_GEMINI_MODEL", "gemini-3.5-flash")
+    )
+    stillhere_embedding_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_EMBEDDING_MODEL", "gemini-embedding-2")
+    )
+    stillhere_ai_prompt_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_AI_PROMPT_VERSION", "phase03.v1")
+    )
+    stillhere_redaction_policy_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_REDACTION_POLICY_VERSION", "redaction.v1")
+    )
+    stillhere_vector_search_index: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_VECTOR_SEARCH_INDEX", "stillhere_memory_vector_v1")
+    )
     cors_origins: list[str] = Field(
       default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
     )
