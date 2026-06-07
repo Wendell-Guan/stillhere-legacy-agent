@@ -133,6 +133,28 @@ Phase 3 MongoDB MCP / Agent Builder evidence should reuse non-secret
 review evidence must remain owner-scoped and should reference redacted metadata
 or audit event IDs instead of storing sensitive setup payloads.
 
+## MongoDB MCP and Agent Evidence
+
+Phase 03 evidence lives in `../demos/mongodb-mcp/README.md`. That runbook covers
+the fixture, dry-run seed script, read-only query script, MongoDB MCP query
+examples, Vector Search `ran/skipped/fallback` language, and the permission
+boundary that keeps MCP away from elderly owners.
+
+Additional optional environment variables:
+
+```bash
+GEMINI_API_KEY=""
+STILLHERE_GEMINI_MODEL="gemini-3.5-flash"
+STILLHERE_EMBEDDING_MODEL="gemini-embedding-2"
+STILLHERE_VECTOR_SEARCH_INDEX="stillhere_memory_vector_v1"
+STILLHERE_AI_PROMPT_VERSION="phase03.v1"
+STILLHERE_REDACTION_POLICY_VERSION="redaction.v1"
+```
+
+Local tests and deterministic fixtures pass without `GEMINI_API_KEY`. Real
+Vector Search evidence requires MongoDB Atlas and a matching Vector Search index.
+Do not put provider keys or MongoDB credentials in source files.
+
 ## Demo Cleanup Script
 
 Use `backend/scripts/cleanup_demo_records.py` to remove known old sample records
@@ -166,6 +188,8 @@ GET  /api/me/bootstrap
 PUT  /api/onboarding/snapshot
 POST /api/check-ins
 POST /api/agent/readiness-report
+GET  /api/agent/proposals
+POST /api/agent/proposals/{proposal_id}/review
 ```
 
 Only `/health` is public. All owner data reads and writes require a verified
