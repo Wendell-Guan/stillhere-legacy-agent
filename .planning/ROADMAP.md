@@ -110,8 +110,16 @@ Plans:
 
 Plans:
 
+**Wave 1**
+
 - [ ] 04-01-PLAN.md — Check-in API/UI, liveness health, and dashboard state integration
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 04-02-PLAN.md — Escalation state machine, simulation controls, and emergency-contact verification flow
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 04-03-PLAN.md — Cloud Scheduler/Run Job integration, FCM/email reminders, delivery-attempt records, and retry safety
 
 ### Phase 5: Voice, AI Extraction, and Delivery Demo
