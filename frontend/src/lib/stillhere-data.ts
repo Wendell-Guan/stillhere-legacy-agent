@@ -554,6 +554,27 @@ export async function fetchReadinessReport() {
   });
 }
 
+export type AgentTurnMessage = { role: "user" | "agent"; text: string };
+
+export type AgentTurnResponse = {
+  reply: string;
+  added: Record<string, number>;
+  snapshot: StillHereData;
+};
+
+export async function agentOnboardingTurn(
+  messages: AgentTurnMessage[],
+): Promise<AgentTurnResponse> {
+  const response = await apiRequest<AgentTurnResponse>(
+    "/api/agent/onboarding-turn",
+    {
+      method: "POST",
+      body: JSON.stringify({ messages }),
+    },
+  );
+  return { ...response, snapshot: mergeData(response.snapshot) };
+}
+
 export function contactLabel(contact?: Contact) {
   if (!contact) {
     return "Unassigned";

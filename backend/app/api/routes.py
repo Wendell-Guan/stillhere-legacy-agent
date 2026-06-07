@@ -5,18 +5,48 @@ from fastapi import APIRouter, Depends
 
 from app.core.database import get_database, ping_database
 from app.models.stillhere import (
+    APIModel,
+    AuditLogRecord,
     CheckInCreate,
     CheckInRecord,
+    LivenessCheckResponse,
+    LivenessState,
     ReadinessReport,
     SnapshotSaveResponse,
     StillHereSnapshot,
 )
+from app.services.agent import run_onboarding_turn
 from app.services.current_user import get_current_user_id
+from app.services.liveness import (
+    evaluate_liveness,
+    load_liveness_state,
+    recent_audit_logs,
+    simulate_missed_checkin,
+)
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, save_snapshot
 
 
 router = APIRouter()
+
+
+class AgentTurnMessage(APIModel):
+    role: str
+    text: str
+
+
+class AgentTurnRequest(APIModel):
+    messages: list[AgentTurnMessage]
+
+
+class AgentTurnResponse(APIModel):
+    reply: str
+    added: dict[str, int]
+    snapshot: StillHereSnapshot
+
+
+class SimulateMissedCheckInRequest(APIModel):
+    daysAgo: int = 4
 
 
 @router.get("/health")
@@ -77,6 +107,55 @@ async def create_check_in(
     return record
 
 
+@router.get("/api/liveness/state", response_model=LivenessState)
+async def get_liveness_state(
+    user_id: str = Depends(get_current_user_id),
+) -> LivenessState:
+    return await load_liveness_state(user_id)
+
+
+@router.post("/api/agent/liveness-check", response_model=LivenessCheckResponse)
+async def run_liveness_check(
+    user_id: str = Depends(get_current_user_id),
+) -> LivenessCheckResponse:
+    return await evaluate_liveness(user_id)
+
+
+@router.post(
+    "/api/agent/simulate-missed-checkin",
+    response_model=LivenessCheckResponse,
+)
+async def run_simulated_missed_checkin(
+    payload: SimulateMissedCheckInRequest,
+    user_id: str = Depends(get_current_user_id),
+) -> LivenessCheckResponse:
+    return await simulate_missed_checkin(user_id, days_ago=payload.daysAgo)
+
+
+@router.get("/api/audit/recent", response_model=list[AuditLogRecord])
+async def get_recent_audit_logs(
+    user_id: str = Depends(get_current_user_id),
+) -> list[AuditLogRecord]:
+    return await recent_audit_logs(user_id)
+
+
+@router.post("/api/agent/onboarding-turn", response_model=AgentTurnResponse)
+async def onboarding_turn(
+    payload: AgentTurnRequest,
+    user_id: str = Depends(get_current_user_id),
+) -> AgentTurnResponse:
+    snapshot = await load_snapshot(user_id)
+    history = [{"role": m.role, "text": m.text} for m in payload.messages]
+
+    reply, added = await run_onboarding_turn(history, snapshot)
+
+    if added:
+        await save_snapshot(user_id, snapshot)
+        snapshot = await load_snapshot(user_id)
+
+    return AgentTurnResponse(reply=reply, added=added, snapshot=snapshot)
+
+
 @router.post("/api/agent/readiness-report", response_model=ReadinessReport)
 async def create_readiness_report(user_id: str = Depends(get_current_user_id)) -> ReadinessReport:
     snapshot = await load_snapshot(user_id)
@@ -93,4 +172,3 @@ async def create_readiness_report(user_id: str = Depends(get_current_user_id)) -
     )
 
     return report
-

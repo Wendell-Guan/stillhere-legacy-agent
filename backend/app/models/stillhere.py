@@ -19,6 +19,16 @@ PersonaMode = Literal["first", "third"]
 Language = Literal["English (US)", "中文", "Español"]
 QuotaStatus = Literal["Active", "Needs setup", "Paused"]
 Mood = Literal["calm", "hopeful", "tired", "grateful"]
+LivenessStateValue = Literal[
+    "ACTIVE",
+    "CHECKIN_MISSED",
+    "AT_RISK",
+    "UNRESPONSIVE",
+    "VERIFYING",
+    "LEGACY_MODE_READY",
+    "PAUSED",
+]
+LivenessRiskLevel = Literal["none", "low", "medium", "high"]
 
 
 class APIModel(BaseModel):
@@ -135,6 +145,38 @@ class CheckInRecord(APIModel):
     checkedInAt: datetime
 
 
+class LivenessState(APIModel):
+    userId: str
+    state: LivenessStateValue = "ACTIVE"
+    riskLevel: LivenessRiskLevel = "none"
+    lastCheckInAt: datetime | None = None
+    checkInFrequencyDays: int = 1
+    missedWindows: int = 0
+    nextExpectedCheckInAt: datetime | None = None
+    recommendedNextAction: str = "none"
+    evidence: list[str] = Field(default_factory=list)
+    lastEvaluatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class LivenessCheckResponse(APIModel):
+    userId: str
+    previousState: LivenessStateValue
+    currentState: LivenessState
+    auditId: str
+
+
+class AuditLogRecord(APIModel):
+    id: str
+    userId: str
+    agentName: str
+    eventType: str
+    summary: str
+    evidence: list[str] = Field(default_factory=list)
+    result: dict[str, object] = Field(default_factory=dict)
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class MissingItem(APIModel):
     code: str
     label: str
@@ -148,4 +190,3 @@ class ReadinessReport(APIModel):
     risks: list[str]
     nextActions: list[str]
     generatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
