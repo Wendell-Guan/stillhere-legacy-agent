@@ -106,10 +106,10 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
 
     from app.api import routes
     from app.core import database
-    from app.services import current_user, snapshot_store
+    from app.services import actors, snapshot_store
 
     monkeypatch.setattr(database, "get_database", lambda: db)
-    monkeypatch.setattr(current_user, "get_database", lambda: db)
+    monkeypatch.setattr(actors, "get_database", lambda: db)
     monkeypatch.setattr(snapshot_store, "get_database", lambda: db)
     monkeypatch.setattr(routes, "get_database", lambda: db)
 

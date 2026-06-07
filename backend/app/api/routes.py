@@ -12,7 +12,7 @@ from app.models.stillhere import (
     SnapshotSaveResponse,
     StillHereSnapshot,
 )
-from app.services.current_user import get_current_user_id
+from app.services.actors import ActorContext, require_owner_actor
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, save_snapshot
 
@@ -31,15 +31,16 @@ async def health() -> dict[str, object]:
 
 
 @router.get("/api/me/bootstrap", response_model=StillHereSnapshot)
-async def bootstrap(user_id: str = Depends(get_current_user_id)) -> StillHereSnapshot:
-    return await load_snapshot(user_id)
+async def bootstrap(actor: ActorContext = Depends(require_owner_actor)) -> StillHereSnapshot:
+    return await load_snapshot(actor.owner_user_id)
 
 
 @router.put("/api/onboarding/snapshot", response_model=SnapshotSaveResponse)
 async def put_onboarding_snapshot(
     snapshot: StillHereSnapshot,
-    user_id: str = Depends(get_current_user_id)
+    actor: ActorContext = Depends(require_owner_actor)
 ) -> SnapshotSaveResponse:
+    user_id = actor.owner_user_id
     counts = await save_snapshot(user_id, snapshot)
     saved_snapshot = await load_snapshot(user_id)
 
@@ -54,8 +55,9 @@ async def put_onboarding_snapshot(
 @router.post("/api/check-ins", response_model=CheckInRecord)
 async def create_check_in(
     payload: CheckInCreate,
-    user_id: str = Depends(get_current_user_id)
+    actor: ActorContext = Depends(require_owner_actor)
 ) -> CheckInRecord:
+    user_id = actor.owner_user_id
     db = get_database()
     checked_in_at = payload.checkedInAt or datetime.now(timezone.utc)
     record = CheckInRecord(
@@ -83,7 +85,10 @@ async def create_check_in(
 
 
 @router.post("/api/agent/readiness-report", response_model=ReadinessReport)
-async def create_readiness_report(user_id: str = Depends(get_current_user_id)) -> ReadinessReport:
+async def create_readiness_report(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> ReadinessReport:
+    user_id = actor.owner_user_id
     snapshot = await load_snapshot(user_id)
     report = build_readiness_report(user_id, snapshot)
 
