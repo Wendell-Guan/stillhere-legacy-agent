@@ -15,7 +15,7 @@ export default function OnboardingSuccessPage() {
             </span>
           </div>
 
-          <h1 className="allset-title">You're all set</h1>
+          <h1 className="allset-title">You&apos;re all set</h1>
           <p className="allset-subtitle">
             You can add more details anytime.
             <br />
@@ -35,7 +35,7 @@ export default function OnboardingSuccessPage() {
           </Link>
 
           <Link className="allset-later" href="/home">
-            I'll add more later
+            I&apos;ll add more later
           </Link>
         </div>
       </section>

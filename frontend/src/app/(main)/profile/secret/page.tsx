@@ -2,8 +2,11 @@
 
 import { ArrowLeft, KeyRound } from "lucide-react";
 import Link from "next/link";
+import { useStillHereData } from "@/lib/stillhere-data";
 
 export default function SecretPage() {
+  const { data, updateSettings } = useStillHereData();
+
   return (
     <section className="w-full flex-1 pt-8 px-6 pb-24 relative overflow-x-hidden bg-[#fbf2e7]" aria-label="Secret Key">
       <header className="flex items-center justify-between mb-8">
@@ -28,7 +31,10 @@ export default function SecretPage() {
         <label className="block text-sm font-bold text-[var(--ink)] mb-2">Secret Passphrase</label>
         <input 
           type="text" 
-          defaultValue="The red fox jumps at midnight" 
+          onChange={(event) =>
+            updateSettings({ secretPassphrase: event.target.value })
+          }
+          value={data.settings.secretPassphrase}
           className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" 
         />
       </div>

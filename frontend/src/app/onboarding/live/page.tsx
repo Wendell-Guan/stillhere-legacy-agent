@@ -41,7 +41,7 @@ export default function OnboardingLivePage() {
             </div>
             <div className="live-bubble agent">
               <p>
-                Hi, I'm your Legacy Agent. I'm here to listen and help you
+                Hi, I&apos;m your Legacy Agent. I&apos;m here to listen and help you
                 preserve what matters most.
               </p>
               <span className="live-time">10:42 AM</span>
@@ -61,7 +61,7 @@ export default function OnboardingLivePage() {
           <div className="live-row user">
             <div className="live-bubble user">
               <p>
-                My sister Emma means a lot to me. I'd also want my nephew Leo to
+                My sister Emma means a lot to me. I&apos;d also want my nephew Leo to
                 know our family stories.
               </p>
               <span className="live-time">10:43 AM</span>
@@ -98,7 +98,7 @@ export default function OnboardingLivePage() {
               <span key={index} style={{ animationDelay: `${index * 0.09}s` }} />
             ))}
           </div>
-          <span className="live-listening-text">I'm listening...</span>
+          <span className="live-listening-text">I&apos;m listening...</span>
         </div>
 
         <hr className="live-divider" />
@@ -106,7 +106,7 @@ export default function OnboardingLivePage() {
         <p className="live-transcript">
           <span className="live-status-dot" aria-hidden="true" />
           <span className="live-transcript-strong">My sister Emma...</span>{" "}
-          she's always been there for me...
+          she&apos;s always been there for me...
         </p>
 
         <button

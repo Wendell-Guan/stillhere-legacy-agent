@@ -69,7 +69,7 @@ export default function EmailLoginPage() {
           </form>
 
           <p className="emaillogin-signup">
-            Don't have an account? <Link href="#">Create one</Link>
+            Don&apos;t have an account? <Link href="#">Create one</Link>
           </p>
         </div>
       </section>

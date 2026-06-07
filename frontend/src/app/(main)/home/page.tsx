@@ -56,7 +56,7 @@ export default function HomePage() {
           </div>
 
           <div className="mood-heading">
-            <h2>Today's Mood Check-in</h2>
+            <h2>Today&apos;s Mood Check-in</h2>
             <p>How are you feeling right now?</p>
           </div>
 
