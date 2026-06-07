@@ -43,6 +43,19 @@ class FakeCollection:
         self.operations.append(("find", dict(query)))
         return FakeCursor([doc for doc in self.documents if _matches(doc, query)])
 
+    def aggregate(self, pipeline: list[dict]) -> FakeCursor:
+        self.operations.append(("aggregate", {"pipeline": list(pipeline)}))
+        documents = list(self.documents)
+        for stage in pipeline:
+            if "$vectorSearch" in stage:
+                filter_query = stage["$vectorSearch"].get("filter", {})
+                documents = [doc for doc in documents if _matches(doc, filter_query)]
+                documents = documents[: stage["$vectorSearch"].get("limit", len(documents))]
+                continue
+            if "$match" in stage:
+                documents = [doc for doc in documents if _matches(doc, stage["$match"])]
+        return FakeCursor(documents)
+
     async def find_one(self, query: dict) -> dict | None:
         self.operations.append(("find_one", dict(query)))
         for document in self.documents:
