@@ -58,16 +58,33 @@ async def ensure_indexes() -> None:
         "routines",
         "checkins",
         "agent_runs",
+        "audit_logs",
+        "notification_attempts",
         "memory_chunks",
     ]
 
     for name in scoped_collections:
         await db[name].create_index([("userId", 1)])
 
-    for name in scoped_collections[:-3]:
+    for name in [
+        "contacts",
+        "assets",
+        "bills_subscriptions",
+        "digital_accounts",
+        "wishes",
+        "routines",
+    ]:
         await db[name].create_index([("userId", 1), ("id", 1)], unique=True)
 
     await db["users"].create_index([("firebaseUid", 1)], unique=True, sparse=True)
     await db["profile_settings"].create_index([("userId", 1)], unique=True)
+    
+    # Drop existing non-unique index if it exists to avoid IndexKeySpecsConflict
+    try:
+        await db["liveness_state"].drop_index("userId_1")
+    except Exception:
+        pass
+        
+    await db["liveness_state"].create_index([("userId", 1)], unique=True)
     await db["checkins"].create_index([("userId", 1), ("checkedInAt", -1)])
-
+    await db["audit_logs"].create_index([("userId", 1), ("createdAt", -1)])
