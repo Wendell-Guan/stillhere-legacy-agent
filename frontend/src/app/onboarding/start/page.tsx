@@ -31,7 +31,7 @@ export default function OnboardingStartPage() {
               </span>
               <span className="intake-card-title">Take photos</span>
               <span className="intake-card-sub">
-                Snap documents, IDs or papers — I'll read them for you.
+                Snap documents, IDs or papers — I&apos;ll read them for you.
               </span>
             </button>
 
@@ -45,7 +45,7 @@ export default function OnboardingStartPage() {
               </span>
               <span className="intake-card-title">Talk to me</span>
               <span className="intake-card-sub">
-                Just speak naturally — I'll organize everything for you.
+                Just speak naturally — I&apos;ll organize everything for you.
               </span>
             </button>
           </div>

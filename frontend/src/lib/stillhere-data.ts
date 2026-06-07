@@ -135,6 +135,49 @@ export type ReadinessReport = {
   generatedAt: string;
 };
 
+export type LivenessStateValue =
+  | "ACTIVE"
+  | "CHECKIN_MISSED"
+  | "AT_RISK"
+  | "UNRESPONSIVE"
+  | "VERIFYING"
+  | "LEGACY_MODE_READY"
+  | "PAUSED";
+
+export type LivenessRiskLevel = "none" | "low" | "medium" | "high";
+
+export type LivenessState = {
+  userId: string;
+  state: LivenessStateValue;
+  riskLevel: LivenessRiskLevel;
+  lastCheckInAt: string | null;
+  checkInFrequencyDays: number;
+  missedWindows: number;
+  nextExpectedCheckInAt: string | null;
+  recommendedNextAction: string;
+  evidence: string[];
+  lastEvaluatedAt: string;
+  updatedAt: string;
+};
+
+export type LivenessCheckResponse = {
+  userId: string;
+  previousState: LivenessStateValue;
+  currentState: LivenessState;
+  auditId: string;
+};
+
+export type AuditLogRecord = {
+  id: string;
+  userId: string;
+  agentName: string;
+  eventType: string;
+  summary: string;
+  evidence: string[];
+  result: Record<string, unknown>;
+  createdAt: string;
+};
+
 type SnapshotSaveResponse = {
   ok: boolean;
   userId: string;
@@ -552,6 +595,30 @@ export async function fetchReadinessReport() {
   return apiRequest<ReadinessReport>("/api/agent/readiness-report", {
     method: "POST",
   });
+}
+
+export async function fetchLivenessState() {
+  return apiRequest<LivenessState>("/api/liveness/state");
+}
+
+export async function runLivenessCheck() {
+  return apiRequest<LivenessCheckResponse>("/api/agent/liveness-check", {
+    method: "POST",
+  });
+}
+
+export async function simulateMissedCheckIn(daysAgo = 4) {
+  return apiRequest<LivenessCheckResponse>(
+    "/api/agent/simulate-missed-checkin",
+    {
+      method: "POST",
+      body: JSON.stringify({ daysAgo }),
+    },
+  );
+}
+
+export async function fetchRecentAuditLogs() {
+  return apiRequest<AuditLogRecord[]>("/api/audit/recent");
 }
 
 export type AgentTurnMessage = { role: "user" | "agent"; text: string };
