@@ -9,10 +9,14 @@ from app.models.stillhere import (
     AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
+    PendingProposalListResponse,
+    ProposalReviewRequest,
+    ProposalReviewResponse,
     ReadinessReport,
     SnapshotSaveResponse,
     StillHereSnapshot,
 )
+from app.services import agent_proposals
 from app.services.actors import ActorContext, require_owner_actor
 from app.services.audit import record_audit_event, request_id_from_headers
 from app.services.readiness import build_readiness_report
@@ -161,4 +165,27 @@ async def create_readiness_report(
     )
 
     return report
+
+
+@router.get("/api/agent/proposals", response_model=PendingProposalListResponse)
+async def get_agent_proposals(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> PendingProposalListResponse:
+    proposals = await agent_proposals.list_pending_proposals(actor.owner_user_id)
+    return PendingProposalListResponse(userId=actor.owner_user_id, proposals=proposals)
+
+
+@router.post("/api/agent/proposals/{proposal_id}/review", response_model=ProposalReviewResponse)
+async def review_agent_proposal(
+    proposal_id: str,
+    payload: ProposalReviewRequest,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> ProposalReviewResponse:
+    return await agent_proposals.review_agent_proposal(
+        actor=actor,
+        proposal_id=proposal_id,
+        request=payload,
+        request_id=request_id_from_headers(request.headers),
+    )
 

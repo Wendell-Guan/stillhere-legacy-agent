@@ -37,6 +37,7 @@ ProposalStatus = Literal[
     "ignored",
     "validation_failed",
 ]
+ProposalReviewAction = Literal["confirm", "edit_confirm", "ignore"]
 
 
 class APIModel(BaseModel):
@@ -174,12 +175,6 @@ class ReadinessReport(APIModel):
     generatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
-class AccountDataResetResponse(APIModel):
-    ok: bool
-    userId: str
-    counts: dict[str, int]
-
-
 class MemoryDraft(APIModel):
     summary: str
     kind: MemoryKind
@@ -250,4 +245,25 @@ class ExtractionRunResult(APIModel):
     schemaVersion: str = "extraction_run.v1"
     redactionPolicyVersion: str = "redaction.v1"
     createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ProposalReviewRequest(APIModel):
+    action: ProposalReviewAction
+    editedPayload: ProposalPayload | None = None
+
+
+class ProposalReviewResponse(APIModel):
+    ok: bool
+    userId: str
+    proposalId: str
+    status: ProposalStatus
+    warnings: list[str] = Field(default_factory=list)
+    setupCollection: str | None = None
+    setupRecordId: str | None = None
+    proposal: AgentProposalRecord | None = None
+
+
+class PendingProposalListResponse(APIModel):
+    userId: str
+    proposals: list[AgentProposalRecord] = Field(default_factory=list)
 
