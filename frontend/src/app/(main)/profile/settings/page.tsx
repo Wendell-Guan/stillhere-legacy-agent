@@ -27,14 +27,26 @@ export default function SettingsPage() {
     setResetError(null);
 
     try {
-      await resetCurrentOwnerAccountData();
+      if (!user) {
+        throw new Error("You are signed out. Please sign in again.");
+      }
+
+      const idToken = await user.getIdToken(true);
+      sessionStorage.setItem("firebase_id_token", idToken);
+      sessionStorage.setItem("firebase_uid", user.uid);
+
+      await resetCurrentOwnerAccountData(idToken);
       if (user?.uid) {
         clearOnboarded(user.uid);
       }
       clearCurrentOwnerLocalData(user?.uid);
       await logout();
-    } catch {
-      setResetError("Account reset failed. Please try again while signed in.");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Account reset failed. Please try again.";
+      setResetError(`Account reset failed: ${message}`);
     } finally {
       setIsResetting(false);
     }

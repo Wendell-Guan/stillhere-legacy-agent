@@ -144,6 +144,10 @@ type SnapshotSaveResponse = {
   snapshot: StillHereData;
 };
 
+type ApiRequestOptions = RequestInit & {
+  authToken?: string;
+};
+
 export type AccountDataResetResponse = {
   ok: boolean;
   userId: string;
@@ -203,28 +207,47 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Backend is unavailable";
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
+async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
+  const { authToken, ...requestInit } = init ?? {};
+  const headers = new Headers(requestInit.headers);
 
-  if (init?.body && !headers.has("Content-Type")) {
+  if (requestInit.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  // Inject Firebase ID Token if authenticated
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+
   if (typeof window !== "undefined") {
     const token = sessionStorage.getItem("firebase_id_token");
-    if (token) {
+    if (!authToken && token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
+    ...requestInit,
     headers,
   });
 
   if (!response.ok) {
-    throw new Error(`${response.status} ${response.statusText}`);
+    let detail = "";
+
+    try {
+      const payload = (await response.json()) as { detail?: unknown };
+      if (typeof payload.detail === "string") {
+        detail = payload.detail;
+      }
+    } catch {
+      detail = "";
+    }
+
+    throw new Error(
+      detail
+        ? `${response.status} ${detail}`
+        : `${response.status} ${response.statusText}`,
+    );
   }
 
   return (await response.json()) as T;
@@ -314,8 +337,9 @@ export async function fetchStillHereSnapshot() {
   return mergeData(snapshot);
 }
 
-export async function resetCurrentOwnerAccountData() {
+export async function resetCurrentOwnerAccountData(authToken?: string) {
   return apiRequest<AccountDataResetResponse>("/api/me/account-data", {
+    authToken,
     method: "DELETE",
   });
 }
