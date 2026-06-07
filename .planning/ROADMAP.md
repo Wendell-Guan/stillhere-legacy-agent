@@ -60,7 +60,7 @@ Plans:
   3. Emma/Daniel demo records are deduped or seeded idempotently, and demo data is separated from real account initialization.
   4. A newly authenticated real user starts with empty owner-scoped setup, journal, check-in, and audit data while the UI/API handle blank states cleanly.
 
-**Plans:** 1/3 plans executed
+**Plans:** 2/3 plans executed
 
 Plans:
 
@@ -70,7 +70,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
+- [x] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
 - [ ] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
 
 **Cross-cutting constraints:**
@@ -107,9 +107,19 @@ Phases execute in numeric order: 1 -> 2 -> 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
-| 2. Authenticated Account Isolation and Clean User Data | 1/3 | In Progress|  |
+| 2. Authenticated Account Isolation and Clean User Data | 2/3 | In Progress|  |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 0/3 | Not started | - |
 
 ## Backlog
 
 Backlog items are tracked separately and may be promoted with `$gsd-review-backlog`.
+
+### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 3
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 03.1 to break down)

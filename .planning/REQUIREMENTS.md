@@ -28,16 +28,16 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 - [x] **AUTH-01**: User can sign in with Google and email/password through Firebase Auth or Google Identity Platform.
 - [x] **AUTH-02**: Backend can verify authenticated user tokens before serving protected StillHere APIs.
-- [ ] **AUTH-03**: User can access only their own profile, setup data, assets, check-ins, routines, and delivery records.
-- [ ] **AUTH-04**: System can distinguish owner, emergency contact, recipient, and service/job actors for protected operations.
+- [x] **AUTH-03**: User can access only their own profile, setup data, assets, check-ins, routines, and delivery records.
+- [x] **AUTH-04**: System can distinguish owner, emergency contact, recipient, and service/job actors for protected operations.
 
 ### Backend and Data Foundation
 
-- [ ] **DATA-01**: Backend exposes FastAPI endpoints for auth session checks, profile/setup, assets, routines, check-ins, escalation, agent extraction, and delivery preview.
-- [ ] **DATA-02**: System stores user, contact, setup, asset, routine, check-in, escalation, delivery, and audit records in MongoDB Atlas.
-- [ ] **DATA-03**: Backend uses PyMongo Async for MongoDB access and does not introduce Motor for new async code.
+- [x] **DATA-01**: Backend exposes FastAPI endpoints for auth session checks, profile/setup, assets, routines, check-ins, escalation, agent extraction, and delivery preview.
+- [x] **DATA-02**: System stores user, contact, setup, asset, routine, check-in, escalation, delivery, and audit records in MongoDB Atlas.
+- [x] **DATA-03**: Backend uses PyMongo Async for MongoDB access and does not introduce Motor for new async code.
 - [ ] **DATA-04**: System stores uploaded files, voice artifacts, and large binary payloads in Google Cloud Storage.
-- [ ] **DATA-05**: System records audit events for sensitive setup changes, AI suggestion confirmations, escalation transitions, notification attempts, and recipient access.
+- [x] **DATA-05**: System records audit events for sensitive setup changes, AI suggestion confirmations, escalation transitions, notification attempts, and recipient access.
 - [x] **DATA-06**: Backend exposes health and readiness checks suitable for Cloud Run deployment.
 
 ### Security and Encryption
@@ -162,13 +162,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-05 | Phase 1 | Complete |
 | AUTH-01 | Phase 2 | Complete |
 | AUTH-02 | Phase 2 | Complete |
-| AUTH-03 | Phase 2 | Pending |
-| AUTH-04 | Phase 2 | Pending |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
-| DATA-03 | Phase 2 | Pending |
+| AUTH-03 | Phase 2 | Complete |
+| AUTH-04 | Phase 2 | Complete |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
+| DATA-03 | Phase 2 | Complete |
 | DATA-04 | Phase 2 | Pending |
-| DATA-05 | Phase 2 | Pending |
+| DATA-05 | Phase 2 | Complete |
 | DATA-06 | Phase 2 | Complete |
 | SEC-01 | Phase 3 | Pending |
 | SEC-02 | Phase 3 | Pending |
