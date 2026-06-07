@@ -60,13 +60,13 @@ Plans:
   3. Emma/Daniel demo records are deduped or seeded idempotently, and demo data is separated from real account initialization.
   4. A newly authenticated real user starts with empty owner-scoped setup, journal, check-in, and audit data while the UI/API handle blank states cleanly.
 
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 
 **Wave 1**
 
-- [ ] 02-01: Firebase token verification, protected API dependency, and no-token rejection tests
+- [x] 02-01: Firebase token verification, protected API dependency, and no-token rejection tests
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -107,7 +107,7 @@ Phases execute in numeric order: 1 -> 2 -> 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
-| 2. Authenticated Account Isolation and Clean User Data | 0/3 | Not started | - |
+| 2. Authenticated Account Isolation and Clean User Data | 1/3 | In Progress|  |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 0/3 | Not started | - |
 
 ## Backlog
