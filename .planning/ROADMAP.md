@@ -64,9 +64,18 @@ Plans:
 
 Plans:
 
+**Wave 1**
+
 - [ ] 02-01: Firebase token verification, protected API dependency, and no-token rejection tests
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
 - [ ] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
+
+**Cross-cutting constraints:**
+
+- D-01: All protected owner API reads and writes require a verified Firebase ID token. Ordinary API paths must never fall back to demo_user.
 
 ### Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain
 
