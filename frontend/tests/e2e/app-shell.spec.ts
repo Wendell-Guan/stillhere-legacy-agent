@@ -62,23 +62,33 @@ test.describe("app shell", () => {
           return null;
         }
 
+        const rect = element.getBoundingClientRect();
         const style = window.getComputedStyle(element);
 
         return {
           backgroundImage: style.backgroundImage,
+          bottom: rect.bottom,
+          centerX: rect.left + rect.width / 2,
           display: style.display,
           height: style.height,
+          left: rect.left,
           paddingTop: style.paddingTop,
           position: style.position,
+          right: rect.right,
           width: style.width,
         };
       };
 
       return {
+        frame: read(".app-frame"),
+        florals: read(".checkin-florals"),
         logo: read(".checkin-brand-logo"),
+        panel: read(".mood-panel"),
         screen: read(".checkin-screen"),
         grid: read(".mood-grid"),
         save: read(".save-checkin"),
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
       };
     });
 
@@ -92,6 +102,15 @@ test.describe("app shell", () => {
     expect(styles.logo?.height).toBe("34px");
     expect(styles.grid?.display).toBe("grid");
     expect(styles.save?.height).toBe("64px");
+
+    if (!styles.frame || !styles.panel || !styles.florals) {
+      throw new Error("Expected Check-in frame, mood panel, and floral layer to render.");
+    }
+
+    expect(Math.abs(styles.panel.centerX - styles.frame.centerX)).toBeLessThanOrEqual(1);
+    expect(Math.abs(styles.panel.left - (styles.viewportWidth - styles.panel.right))).toBeLessThanOrEqual(1);
+    expect(styles.florals.position).toBe("fixed");
+    expect(Math.abs(styles.viewportHeight - styles.florals.bottom)).toBeLessThanOrEqual(1);
   });
 
   test("journal opens as a list and composes entries from the floating action", async ({ page }) => {

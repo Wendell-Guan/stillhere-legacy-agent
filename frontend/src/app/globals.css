@@ -379,16 +379,17 @@ button {
 
 /* === MAIN APP GLOBALS === */
 .checkin-florals {
-  bottom: 52px;
+  bottom: 0;
   filter: blur(0.35px) saturate(0.82);
   height: 190px;
-  left: 0;
+  left: 50%;
   mask-image: linear-gradient(90deg, #000 0 18%, transparent 31% 69%, #000 82% 100%);
   opacity: 0.62;
   overflow: hidden;
   pointer-events: none;
-  position: absolute;
-  right: 0;
+  position: fixed;
+  transform: translateX(-50%);
+  width: min(100%, 430px);
   z-index: 0;
 }
 
@@ -2541,10 +2542,10 @@ button {
   border: 1px solid rgba(226, 220, 241, 0.52);
   border-radius: 18px;
   box-shadow: 0 20px 46px rgba(70, 61, 110, 0.08);
+  margin-inline: -10px;
   min-height: 550px;
   padding: 55px 38px 36px;
   position: relative;
-  width: calc(100% + 20px);
   z-index: 1;
 }
 
