@@ -94,6 +94,40 @@ test.describe("app shell", () => {
     expect(styles.save?.height).toBe("64px");
   });
 
+  test("journal opens as a list and composes entries from the floating action", async ({ page }) => {
+    await page.goto("/journal");
+
+    await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
+    await expect(page.getByText("A gentle record of your days")).toBeVisible();
+    await expect(page.getByText("The morning felt quiet and kind.")).toBeVisible();
+    await expect(page.getByText(/遗嘱/)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Create journal entry" }).click();
+    await expect(page).toHaveURL(/\/journal\/new$/);
+    await expect(page.getByRole("heading", { name: "Record your entry" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Stop recording" }).click();
+    await expect(page.getByRole("heading", { name: "Review your draft" })).toBeVisible();
+    await expect(page.getByText(/遗嘱/)).toHaveCount(0);
+
+    const routineEntity = page.locator(".journal-entity-routine");
+    await expect(routineEntity).toContainText("remember to call David on his birthday");
+
+    const entityStyles = await routineEntity.evaluate((element) => {
+      const styles = window.getComputedStyle(element);
+
+      return {
+        boxDecorationBreak:
+          styles.getPropertyValue("box-decoration-break") ||
+          styles.getPropertyValue("-webkit-box-decoration-break"),
+        display: styles.display,
+      };
+    });
+
+    expect(entityStyles.display).toBe("inline");
+    expect(entityStyles.boxDecorationBreak).toContain("clone");
+  });
+
   test("dashboard shows setup completeness and missing tasks", async ({ page }) => {
     await page.goto("/dashboard");
 
