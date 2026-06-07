@@ -1602,8 +1602,8 @@ button {
 }
 
 /* ============================================================
-   Onboarding · Review Summary (UI only, /onboarding/summary)
-   scrolling dashboard of 6 category cards
+   Legacy Summary
+   shared config summary cards for /profile/summary and onboarding
    ============================================================ */
 
 .summary-page {
@@ -1612,6 +1612,13 @@ button {
   display: flex;
   justify-content: center;
   min-height: 100svh;
+  width: 100%;
+}
+
+.summary-page-in-app {
+  background: transparent;
+  flex: 1;
+  min-height: auto;
 }
 
 .summary-phone {
@@ -1627,6 +1634,13 @@ button {
   width: min(100vw, 430px);
 }
 
+.summary-phone-in-app {
+  background: transparent;
+  min-height: auto;
+  padding: 26px 18px 24px;
+  width: 100%;
+}
+
 .summary-phone::before,
 .summary-phone::after {
   background-image: url("/assets/floral-overlay.png");
@@ -1639,6 +1653,11 @@ button {
   position: absolute;
   width: 180px;
   z-index: 0;
+}
+
+.summary-phone-in-app::before,
+.summary-phone-in-app::after {
+  display: none;
 }
 
 .summary-phone::before {
@@ -1666,7 +1685,7 @@ button {
   font-family: var(--font-display), Georgia, serif;
   font-size: 34px;
   font-weight: 700;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
   margin: 0;
 }
 
@@ -1674,70 +1693,25 @@ button {
   color: #6f6880;
   font-size: 15px;
   line-height: 1.45;
-  margin: 8px 0 0;
-}
-
-.summary-progress {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid rgba(222, 210, 240, 0.6);
-  border-radius: 18px;
-  display: flex;
-  gap: 14px;
-  margin-top: 18px;
-  padding: 16px 18px;
-  position: relative;
-  z-index: 1;
-}
-
-.summary-progress-label {
-  color: #7a5bd0;
-  flex: none;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.summary-progress-track {
-  background: rgba(196, 182, 224, 0.4);
-  border-radius: 999px;
-  flex: 1 1 auto;
-  height: 9px;
-  overflow: hidden;
-}
-
-.summary-progress-fill {
-  background: linear-gradient(90deg, #a98df8, #7c62ea);
-  border-radius: 999px;
-  height: 100%;
-}
-
-.summary-progress-pct {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.1;
-}
-
-.summary-progress-pct strong {
-  color: #7a5bd0;
-  font-size: 21px;
-  font-weight: 700;
-}
-
-.summary-progress-pct span {
-  color: #9a7fe0;
-  font-size: 12px;
+  margin: 8px auto 0;
+  max-width: 310px;
 }
 
 .summary-grid {
   align-items: start;
   display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr 1fr;
-  margin-top: 14px;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
   position: relative;
   z-index: 1;
+}
+
+.summary-column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .summary-card {
@@ -1747,13 +1721,14 @@ button {
   box-shadow: 0 10px 26px rgba(86, 70, 130, 0.06);
   display: flex;
   flex-direction: column;
-  padding: 15px 14px;
+  min-width: 0;
+  padding: 16px 14px;
 }
 
 .summary-card-head {
   align-items: flex-start;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   justify-content: space-between;
   margin-bottom: 12px;
 }
@@ -1761,15 +1736,29 @@ button {
 .summary-card-head h2 {
   color: #2c2440;
   font-family: var(--font-display), Georgia, serif;
-  font-size: 17px;
+  font-size: 16px;
+  flex: 1;
   font-weight: 700;
+  letter-spacing: 0;
   line-height: 1.15;
   margin: 0;
+  min-width: 0;
 }
 
 .summary-edit {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
   color: #9a7fe0;
+  cursor: pointer;
+  display: flex;
   flex: none;
+  height: 30px;
+  justify-content: center;
+  margin: -5px -6px 0 0;
+  padding: 0;
+  width: 30px;
 }
 
 .summary-avatar {
@@ -1793,9 +1782,11 @@ button {
   align-items: flex-start;
   display: flex;
   gap: 10px;
+  min-width: 0;
 }
 
-.summary-contact > div {
+.summary-contact > div,
+.summary-contact > p {
   min-width: 0;
 }
 
@@ -1847,26 +1838,31 @@ button {
 
 .summary-people li {
   align-items: center;
-  display: flex;
-  gap: 9px;
+  column-gap: 9px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  row-gap: 2px;
 }
 
 .summary-person-name {
   color: #2c2440;
   font-size: 14.5px;
   font-weight: 600;
+  grid-column: 2;
+  min-width: 0;
 }
 
 .summary-person-rel {
   color: #8a849a;
-  font-size: 13px;
-  margin-left: auto;
+  font-size: 12.5px;
+  grid-column: 2;
+  margin-left: 0;
 }
 
 .summary-items {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .summary-item {
@@ -1875,11 +1871,18 @@ button {
   border: 1px solid rgba(222, 210, 240, 0.5);
   border-radius: 13px;
   color: #34284c;
-  display: flex;
+  display: grid;
   font-size: 14px;
-  gap: 11px;
+  gap: 9px;
+  grid-template-columns: 32px minmax(0, 1fr);
   line-height: 1.2;
-  padding: 10px 12px;
+  min-height: 52px;
+  padding: 9px 10px;
+}
+
+.summary-item > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .summary-item-icon {
@@ -1914,7 +1917,8 @@ button {
   font-weight: 600;
   gap: 8px;
   justify-content: center;
-  padding: 11px 12px;
+  min-height: 52px;
+  padding: 10px 12px;
 }
 
 .summary-kv {
@@ -1925,14 +1929,15 @@ button {
 }
 
 .summary-kv div {
-  display: flex;
+  align-items: start;
+  display: grid;
   gap: 8px;
-  justify-content: space-between;
+  grid-template-columns: 68px minmax(0, 1fr);
 }
 
 .summary-kv dt {
   color: #56506a;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .summary-kv dd {
@@ -1940,7 +1945,9 @@ button {
   font-size: 14px;
   font-weight: 600;
   margin: 0;
-  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .summary-kv dd.link {
@@ -1959,10 +1966,11 @@ button {
 .summary-digital li {
   align-items: center;
   color: #2c2440;
-  display: flex;
+  display: grid;
   font-size: 15px;
   font-weight: 500;
-  gap: 11px;
+  gap: 10px;
+  grid-template-columns: 26px minmax(0, 1fr);
 }
 
 .brand-mark {
@@ -1985,11 +1993,15 @@ button {
   width: 26px;
 }
 
-.brand-metamask {
+.brand-wallet {
   align-items: center;
+  background: #f3dfcf;
+  border-radius: 999px;
+  color: #7c4d22;
   display: flex;
   flex: none;
-  font-size: 22px;
+  font-size: 13px;
+  font-weight: 800;
   height: 26px;
   justify-content: center;
   width: 26px;
@@ -2000,9 +2012,10 @@ button {
   background: rgba(228, 219, 248, 0.6);
   border-radius: 11px;
   color: #7a5bd0;
-  display: flex;
+  display: grid;
   font-size: 12.5px;
   gap: 8px;
+  grid-template-columns: 15px minmax(0, 1fr);
   line-height: 1.3;
   margin-top: 14px;
   padding: 10px 11px;
@@ -2035,8 +2048,8 @@ button {
   color: #4a4358;
   cursor: pointer;
   display: flex;
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 18px;
+  font-size: 15px;
+  font-weight: 700;
   gap: 9px;
   justify-content: center;
   padding: 15px 10px;
@@ -2055,8 +2068,8 @@ button {
   color: #fff;
   cursor: pointer;
   display: flex;
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 21px;
+  font-size: 17px;
+  font-weight: 800;
   gap: 12px;
   justify-content: center;
   padding: 18px 12px;

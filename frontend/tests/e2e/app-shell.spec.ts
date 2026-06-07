@@ -125,7 +125,7 @@ test.describe("app shell", () => {
     ).toBeVisible();
   });
 
-  test("profile shows review-only setup controls", async ({ page }) => {
+  test("profile shows legacy setup controls", async ({ page }) => {
     await page.goto("/profile");
 
     const caretakerButton = page.getByRole("button", { name: "Caretaker" });
@@ -134,11 +134,26 @@ test.describe("app shell", () => {
 
     await page.getByRole("button", { name: /Add emergency contact/i }).click();
     await expect(page.getByText(/Sarah \(sister\) - demo verified/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /Review summary/i })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: /My legacy plan/i })).toHaveAttribute(
       "href",
-      "/onboarding/summary",
+      "/profile/summary",
     );
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+  });
+
+  test("profile summary is the permanent legacy plan hub", async ({ page }) => {
+    await page.goto("/profile");
+
+    await page.getByRole("link", { name: /My legacy plan/i }).click();
+    await expect(page).toHaveURL(/\/profile\/summary$/);
+    await expect(
+      page.getByRole("heading", { name: "My Legacy Plan" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Setup progress/i)).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/profile$/);
   });
 
   test("asset setup avoids revealing sensitive legacy data", async ({ page }) => {
