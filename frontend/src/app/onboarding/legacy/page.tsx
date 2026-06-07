@@ -42,7 +42,7 @@ export default function OnboardingLegacyPage() {
               <Flower2 size={30} strokeWidth={1.8} />
             </div>
             <div className="live-bubble agent">
-              <p>Thank you. I&rsquo;ll remember Emma and Leo.</p>
+              <p>Thank you. I&rsquo;ll keep those people and stories organized.</p>
               <span className="live-time">10:46 AM</span>
             </div>
           </div>

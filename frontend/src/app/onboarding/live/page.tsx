@@ -61,8 +61,8 @@ export default function OnboardingLivePage() {
           <div className="live-row user">
             <div className="live-bubble user">
               <p>
-                My sister Emma means a lot to me. I&apos;d also want my nephew Leo to
-                know our family stories.
+                My closest friend means a lot to me. I&apos;d also want my family to
+                know the stories behind our photos.
               </p>
               <span className="live-time">10:43 AM</span>
             </div>
@@ -77,11 +77,11 @@ export default function OnboardingLivePage() {
           <div className="live-chips">
             <span className="live-chip">
               <User size={17} strokeWidth={2} />
-              Sister: Emma
+              Trusted friend
             </span>
             <span className="live-chip">
               <User size={17} strokeWidth={2} />
-              Nephew: Leo
+              Family
             </span>
             <span className="live-chip">
               <BookOpen size={17} strokeWidth={2} />
@@ -105,8 +105,8 @@ export default function OnboardingLivePage() {
 
         <p className="live-transcript">
           <span className="live-status-dot" aria-hidden="true" />
-          <span className="live-transcript-strong">My sister Emma...</span>{" "}
-          she&apos;s always been there for me...
+          <span className="live-transcript-strong">My closest friend...</span>{" "}
+          has always been there for me...
         </p>
 
         <button

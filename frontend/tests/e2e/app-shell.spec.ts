@@ -115,7 +115,9 @@ test.describe("app shell", () => {
 
     await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
     await expect(page.getByText("A gentle record of your days")).toBeVisible();
-    await expect(page.getByText("The morning felt quiet and kind.")).toBeVisible();
+    await expect(page.getByText("No journal entries yet")).toBeVisible();
+    await expect(page.getByText(/Nothing is sent to AI/i)).toBeVisible();
+    await expect(page.getByText(/Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByText(/遗嘱/)).toHaveCount(0);
 
     await page.getByRole("link", { name: "Create journal entry" }).click();
@@ -161,7 +163,7 @@ test.describe("app shell", () => {
 
     await page.goto("/dashboard/routines");
     await page.waitForURL(/\/profile\/plan$/);
-    await expect(page.getByText(/Future routines/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Future routines" })).toBeVisible();
   });
 
   test("profile shows account identity and plan entry points", async ({ page }) => {
@@ -171,7 +173,8 @@ test.describe("app shell", () => {
     await expect(page.getByRole("heading", { name: /Account identity/i })).toHaveCount(0);
     await expect(page.getByText(/Legacy setup/i)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /StillHere owner/i })).toBeVisible();
-    await expect(page.getByText("Demo account")).toBeVisible();
+    await expect(page.getByText("Local preview").first()).toBeVisible();
+    await expect(page.getByText(/Demo account|Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /My Legacy Plan/i })).toHaveAttribute(
       "href",
       "/profile/plan",
@@ -209,13 +212,17 @@ test.describe("app shell", () => {
     ).toBeVisible();
     await expect(page.getByText(/Setup progress/i)).toHaveCount(0);
     await expect(page.getByText(/Agent is listening/i)).toHaveCount(0);
-    await expect(page.getByText(/Future routines/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Future routines" })).toBeVisible();
+    await expect(page.getByText("Add your first trusted person")).toBeVisible();
+    await expect(page.getByText("No digital accounts yet")).toBeVisible();
+    await expect(page.getByText(/Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     await page.getByRole("button", { name: /Edit important people/i }).click();
     const editor = page.getByRole("dialog", { name: /Edit Important people/i });
     await expect(editor).toBeVisible();
-    await editor.getByLabel("Name").first().fill("Lily Chen");
+    await editor.getByRole("button", { name: "Add person" }).click();
+    await editor.getByLabel("Name").first().fill("Trusted Person");
     await editor.getByRole("button", { name: "Done" }).click();
     await expect(editor).toHaveCount(0);
 

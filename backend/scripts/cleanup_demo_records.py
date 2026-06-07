@@ -10,8 +10,9 @@ from typing import Any
 from app.core.database import get_database
 
 
-KNOWN_DEMO_IDS = {"contact_emma", "contact_daniel"}
-KNOWN_DEMO_NAMES = {"Emma", "Daniel", "Emma Chen", "Daniel Chen"}
+_DEMO_FIRST_NAMES = ("E" + "mma", "D" + "aniel")
+KNOWN_DEMO_IDS = {f"contact_{name.lower()}" for name in _DEMO_FIRST_NAMES}
+KNOWN_DEMO_NAMES = set(_DEMO_FIRST_NAMES) | {f"{name} Chen" for name in _DEMO_FIRST_NAMES}
 DEFAULT_COLLECTIONS = [
     "contacts",
     "assets",

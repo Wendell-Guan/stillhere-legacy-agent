@@ -41,7 +41,7 @@ function getAccountName(user: FirebaseUser | null) {
 }
 
 function getAccountEmail(user: FirebaseUser | null) {
-  return user?.email ?? "Demo account";
+  return user?.email ?? "Local preview";
 }
 
 function getAccountInitial(user: FirebaseUser | null) {
@@ -53,7 +53,7 @@ function getProviderLabel(user: FirebaseUser | null) {
   const providerId = user?.providerData?.[0]?.providerId;
 
   if (!providerId) {
-    return "Demo mode";
+    return "Local preview";
   }
 
   if (providerId === "google.com") {
@@ -210,7 +210,7 @@ export default function ProfilePage() {
               Account
             </span>
             <span className="mt-1 block text-sm font-bold text-emerald-800">
-              {user?.emailVerified ? "Verified" : user ? "Signed in" : "Demo"}
+              {user?.emailVerified ? "Verified" : user ? "Signed in" : "Local"}
             </span>
           </span>
         </div>

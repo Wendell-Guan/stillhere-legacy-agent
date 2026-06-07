@@ -70,8 +70,8 @@ export default function OnboardingReviewPage() {
           <div className="live-row user">
             <div className="live-bubble user">
               <p>
-                My daughter Lily lives nearby. My son Daniel is in Seattle. My
-                sister Emma also helps me a lot.
+                My family lives in a few different places, and one trusted
+                friend helps me with important decisions.
               </p>
               <span className="live-time">10:14 AM</span>
             </div>

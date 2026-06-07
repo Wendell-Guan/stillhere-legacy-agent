@@ -59,6 +59,31 @@ function compactList<T>(items: T[], limit: number) {
   return items.slice(0, limit);
 }
 
+function EmptySectionAction({
+  action,
+  body,
+  heading,
+  onClick,
+}: {
+  action: string;
+  body: string;
+  heading: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="summary-items">
+      <div className="summary-empty">
+        <strong>{heading}</strong>
+        <span>{body}</span>
+      </div>
+      <button className="summary-additem" onClick={onClick} type="button">
+        <Plus size={15} strokeWidth={2.4} />
+        <span>{action}</span>
+      </button>
+    </div>
+  );
+}
+
 export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
   const {
@@ -217,6 +242,14 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   </li>
                 ))}
               </ul>
+              {!data.contacts.length ? (
+                <EmptySectionAction
+                  action="Add person"
+                  body="StillHere needs a real person you choose before any future verification path can be trusted."
+                  heading="Add your first trusted person"
+                  onClick={sectionAction("people", "/onboarding/review")}
+                />
+              ) : null}
             </article>
 
             <article className="summary-card" id="assets">
@@ -250,16 +283,12 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   </dl>
                 </>
               ) : (
-                <div className="summary-items">
-                  <button
-                    className="summary-additem"
-                    onClick={sectionAction("assets", "/onboarding/property")}
-                    type="button"
-                  >
-                    <Plus size={15} strokeWidth={2.4} />
-                    <span>Add property or asset</span>
-                  </button>
-                </div>
+                <EmptySectionAction
+                  action="Add asset"
+                  body="Start with property, documents, accounts, or another item your trusted people may need context for later."
+                  heading="Add your first asset"
+                  onClick={sectionAction("assets", "/onboarding/property")}
+                />
               )}
             </article>
 
@@ -273,14 +302,21 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 )}
               </div>
               <div className="summary-items">
-                {compactList(data.bills, 3).map((bill) => (
-                  <span className="summary-item" key={bill.id}>
-                    <span className="summary-item-icon soft">
-                      <CreditCard size={17} strokeWidth={2} />
+                {data.bills.length ? (
+                  compactList(data.bills, 3).map((bill) => (
+                    <span className="summary-item" key={bill.id}>
+                      <span className="summary-item-icon soft">
+                        <CreditCard size={17} strokeWidth={2} />
+                      </span>
+                      <span>{bill.serviceName || "Untitled subscription"}</span>
                     </span>
-                    <span>{bill.serviceName || "Untitled subscription"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No bills or subscriptions yet</strong>
+                    <span>Add only the services trusted people may need to review later.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
                   onClick={sectionAction("bills", "/onboarding/legacy")}
@@ -314,7 +350,10 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                     </span>
                   ))
                 ) : (
-                  <span className="summary-empty">Add document locations.</span>
+                  <div className="summary-empty">
+                    <strong>No document locations yet</strong>
+                    <span>Add locations or clues only after you are ready to review them.</span>
+                  </div>
                 )}
               </div>
             </article>
@@ -324,20 +363,29 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 <h2>4. Digital & crypto</h2>
                 {editButton("Edit digital and crypto", "/onboarding/legacy", "digital")}
               </div>
-              <ul className="summary-digital">
-                {compactList(data.digitalAccounts, 3).map((account) => (
-                  <li key={account.id}>
-                    {account.serviceName.toLowerCase().includes("google") ? (
-                      <GoogleMark />
-                    ) : (
-                      <span className="brand-wallet" aria-hidden="true">
-                        {(account.serviceName || "A").charAt(0)}
-                      </span>
-                    )}
-                    <span>{account.serviceName || "Digital account"}</span>
-                  </li>
-                ))}
-              </ul>
+              {data.digitalAccounts.length ? (
+                <ul className="summary-digital">
+                  {compactList(data.digitalAccounts, 3).map((account) => (
+                    <li key={account.id}>
+                      {account.serviceName.toLowerCase().includes("google") ? (
+                        <GoogleMark />
+                      ) : (
+                        <span className="brand-wallet" aria-hidden="true">
+                          {(account.serviceName || "A").charAt(0)}
+                        </span>
+                      )}
+                      <span>{account.serviceName || "Digital account"}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptySectionAction
+                  action="Add account"
+                  body="Add recovery context only. Do not store passwords, seed phrases, or raw secrets here."
+                  heading="No digital accounts yet"
+                  onClick={sectionAction("digital", "/onboarding/legacy")}
+                />
+              )}
               <div className="summary-note">
                 <Lock size={15} strokeWidth={2} />
                 <span>Passwords and seed phrases are not stored here.</span>
@@ -350,14 +398,21 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 {editButton("Edit future routines", "/onboarding/legacy", "routines")}
               </div>
               <div className="summary-items">
-                {compactList(data.routines, 3).map((routine) => (
-                  <span className="summary-item" key={routine.id}>
-                    <span className="summary-item-icon soft">
-                      <Bell size={17} strokeWidth={2} />
+                {data.routines.length ? (
+                  compactList(data.routines, 3).map((routine) => (
+                    <span className="summary-item" key={routine.id}>
+                      <span className="summary-item-icon soft">
+                        <Bell size={17} strokeWidth={2} />
+                      </span>
+                      <span>{routine.title || "Untitled routine"}</span>
                     </span>
-                    <span>{routine.title || "Untitled routine"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No future routines yet</strong>
+                    <span>Create a birthday, holiday, or one-time message only after you choose who should receive it.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
                   onClick={sectionAction("routines", "/onboarding/legacy")}
@@ -375,14 +430,21 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 {editButton("Edit personal wishes", "/journal", "wishes")}
               </div>
               <div className="summary-items">
-                {compactList(data.wishes, 3).map((wish) => (
-                  <span className="summary-item" key={wish.id}>
-                    <span className="summary-item-icon soft">
-                      <BookOpen size={17} strokeWidth={2} />
+                {data.wishes.length ? (
+                  compactList(data.wishes, 3).map((wish) => (
+                    <span className="summary-item" key={wish.id}>
+                      <span className="summary-item-icon soft">
+                        <BookOpen size={17} strokeWidth={2} />
+                      </span>
+                      <span>{wish.title || "Untitled wish"}</span>
                     </span>
-                    <span>{wish.title || "Untitled wish"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No personal wishes yet</strong>
+                    <span>Add a message or instruction, then assign who may see it after verified release gates.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
                   onClick={sectionAction("wishes", "/journal")}
