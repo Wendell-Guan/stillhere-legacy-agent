@@ -121,6 +121,26 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
 
 
 @pytest.fixture
+def firebase_tokens(monkeypatch: pytest.MonkeyPatch):
+    from app.core import auth as auth_module
+    from app.core.config import get_settings
+
+    token_claims: dict[str, dict] = {}
+
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "stillhere-test")
+    get_settings.cache_clear()
+    monkeypatch.setattr(auth_module, "initialize_firebase", lambda: None)
+
+    def verify_id_token(token: str) -> dict:
+        if token not in token_claims:
+            raise ValueError("unknown token")
+        return dict(token_claims[token])
+
+    monkeypatch.setattr(auth_module.auth, "verify_id_token", verify_id_token)
+    return token_claims
+
+
+@pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch, fake_db: FakeDatabase) -> Iterator[TestClient]:
     monkeypatch.setenv("APP_ENV", "development")
     monkeypatch.delenv("FIREBASE_PROJECT_ID", raising=False)
