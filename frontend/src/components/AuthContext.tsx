@@ -60,11 +60,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (isDemoAuth) {
       sessionStorage.removeItem("firebase_id_token");
+      sessionStorage.removeItem("firebase_uid");
       return;
     }
 
     if (!isFirebaseConfigured || !auth) {
       sessionStorage.removeItem("firebase_id_token");
+      sessionStorage.removeItem("firebase_uid");
       return;
     }
 
@@ -76,15 +78,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setToken(idToken);
           // Keep token updated in sessionStorage for easier non-hook sync
           sessionStorage.setItem("firebase_id_token", idToken);
+          sessionStorage.setItem("firebase_uid", currentUser.uid);
         } catch (error) {
           console.error("Error getting user ID token:", error);
           setToken(null);
           sessionStorage.removeItem("firebase_id_token");
+          sessionStorage.removeItem("firebase_uid");
         }
       } else {
         setUser(null);
         setToken(null);
         sessionStorage.removeItem("firebase_id_token");
+        sessionStorage.removeItem("firebase_uid");
       }
       setLoading(false);
     });
@@ -114,6 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(null);
         setToken(null);
         sessionStorage.removeItem("firebase_id_token");
+        sessionStorage.removeItem("firebase_uid");
         router.push("/login");
         return;
       }

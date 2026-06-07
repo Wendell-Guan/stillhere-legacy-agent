@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const STORAGE_KEY = "stillhere.editable-demo.v1";
+const LOCAL_STORAGE_FALLBACK_KEY = "stillhere.local.blank.v1";
+const OWNER_STORAGE_PREFIX = "stillhere.owner";
+const FIREBASE_UID_SESSION_KEY = "firebase_uid";
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
@@ -146,202 +148,46 @@ export function createId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const defaultStillHereData: StillHereData = {
-  contacts: [
-    {
-      id: "contact_lily",
-      name: "Lily Chen",
-      relationship: "Daughter",
-      note: "Lives nearby",
-      phone: "",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "legacy_recipient"],
-      verified: false,
-    },
-    {
-      id: "contact_daniel",
-      name: "Daniel Chen",
-      relationship: "Son",
-      note: "Seattle",
-      phone: "",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "legacy_recipient"],
-      verified: false,
-    },
-    {
-      id: "contact_emma",
-      name: "Emma Chen",
-      relationship: "Sister",
-      note: "Helps with appointments",
-      phone: "+1 (206) 555-0189",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "emergency_contact"],
-      verified: true,
-    },
-  ],
-  assets: [
-    {
-      id: "asset_seattle_home",
-      type: "Real Estate",
-      title: "Seattle home",
-      address: "",
-      documentsLocation: "Blue folder in bedroom drawer",
-      notes: "Family home",
-      accessDetails: "",
-      beneficiaryContactId: "contact_lily",
-      sensitivityLevel: "Medium",
-      status: "Needs review",
-    },
-    {
-      id: "asset_chase_savings",
-      type: "Bank Account",
-      title: "Chase Savings",
-      address: "",
-      documentsLocation: "",
-      notes: "Ending in 4092",
-      accessDetails: "See physical safe for detailed access instructions.",
-      beneficiaryContactId: "",
-      sensitivityLevel: "High",
-      status: "Draft",
-    },
-    {
-      id: "asset_ledger",
-      type: "Crypto Wallet",
-      title: "Ledger Nano X",
-      address: "",
-      documentsLocation: "Safe deposit box",
-      notes: "Seed phrase should be encrypted before production storage.",
-      accessDetails: "",
-      beneficiaryContactId: "",
-      sensitivityLevel: "High",
-      status: "Secured",
-    },
-  ],
-  bills: [
-    {
-      id: "bill_phone",
-      serviceName: "Phone bill",
-      category: "Utilities",
-      billingCycle: "Monthly",
-      amount: "",
-      accountEmail: "",
-      cancelInstructions: "",
-      notes: "Keep active until emergency contacts are reached.",
-      status: "Review later",
-    },
-    {
-      id: "bill_storage",
-      serviceName: "Storage unit",
-      category: "Storage",
-      billingCycle: "Monthly",
-      amount: "",
-      accountEmail: "",
-      cancelInstructions: "",
-      notes: "Family photos may be inside.",
-      status: "Review later",
-    },
-  ],
-  digitalAccounts: [
-    {
-      id: "digital_google",
-      serviceName: "Google account",
-      accountEmail: "",
-      username: "",
-      loginUrl: "https://accounts.google.com",
-      recoveryInstructions: "",
-      sensitivityLevel: "High",
-    },
-    {
-      id: "digital_coinbase",
-      serviceName: "Coinbase",
-      accountEmail: "",
-      username: "",
-      loginUrl: "https://www.coinbase.com",
-      recoveryInstructions: "",
-      sensitivityLevel: "High",
-    },
-    {
-      id: "digital_metamask",
-      serviceName: "MetaMask",
-      accountEmail: "",
-      username: "",
-      loginUrl: "",
-      recoveryInstructions: "Do not store seed phrase in plaintext.",
-      sensitivityLevel: "High",
-    },
-  ],
-  wishes: [
-    {
-      id: "wish_photo_albums",
-      title: "Photo albums for daughter",
-      recipientContactId: "contact_lily",
-      message: "Give the family photo albums to Lily.",
-      channel: "Text message",
-      frequency: "One-time",
-    },
-    {
-      id: "wish_family_stories",
-      title: "Family stories for Leo",
-      recipientContactId: "",
-      message: "Share family stories with Leo.",
-      channel: "Email",
-      frequency: "One-time",
-    },
-  ],
-  routines: [
-    {
-      id: "routine_david_birthday",
-      title: "David's Birthday Wish",
-      recipient: "David (Son)",
-      recipientContactId: "",
-      frequency: "Annual",
-      dateRule: "Aug 13",
-      channel: "Voice Call",
-      actionMessage: "Tell him I'm proud of him.",
-      useVoiceClone: true,
-      status: "Active",
-    },
-    {
-      id: "routine_final_goodbye",
-      title: "Final Goodbye",
-      recipient: "Sarah (Sister)",
-      recipientContactId: "",
-      frequency: "One-time",
-      dateRule: "Immediate after verification",
-      channel: "WhatsApp",
-      actionMessage: "Send a final goodbye voice note.",
-      useVoiceClone: false,
-      status: "Draft",
-    },
-  ],
-  settings: {
+export function createBlankProfileSettings(): ProfileSettings {
+  return {
     agentPersonaMode: "first",
     language: "English (US)",
     dailyReminderEnabled: true,
     checkInFrequencyDays: 1,
     emergencyVerifyAfterDays: 7,
-    secretPassphrase: "The red fox jumps at midnight",
+    secretPassphrase: "",
     billingApiQuotaStatus: "Active",
     voiceCloneConsent: false,
-  },
-};
+  };
+}
+
+export function createBlankStillHereData(): StillHereData {
+  return {
+    contacts: [],
+    assets: [],
+    bills: [],
+    digitalAccounts: [],
+    wishes: [],
+    routines: [],
+    settings: createBlankProfileSettings(),
+  };
+}
 
 function mergeData(raw: unknown): StillHereData {
   const candidate = raw as Partial<StillHereData>;
+  const blank = createBlankStillHereData();
 
   return {
-    contacts: candidate.contacts ?? defaultStillHereData.contacts,
-    assets: candidate.assets ?? defaultStillHereData.assets,
-    bills: candidate.bills ?? defaultStillHereData.bills,
-    digitalAccounts:
-      candidate.digitalAccounts ?? defaultStillHereData.digitalAccounts,
-    wishes: candidate.wishes ?? defaultStillHereData.wishes,
-    routines: candidate.routines ?? defaultStillHereData.routines,
+    contacts: Array.isArray(candidate.contacts) ? candidate.contacts : blank.contacts,
+    assets: Array.isArray(candidate.assets) ? candidate.assets : blank.assets,
+    bills: Array.isArray(candidate.bills) ? candidate.bills : blank.bills,
+    digitalAccounts: Array.isArray(candidate.digitalAccounts)
+      ? candidate.digitalAccounts
+      : blank.digitalAccounts,
+    wishes: Array.isArray(candidate.wishes) ? candidate.wishes : blank.wishes,
+    routines: Array.isArray(candidate.routines) ? candidate.routines : blank.routines,
     settings: {
-      ...defaultStillHereData.settings,
+      ...blank.settings,
       ...(candidate.settings ?? {}),
     },
   };
@@ -378,124 +224,42 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+function scopedStorageKey() {
+  if (typeof window === "undefined") {
+    return LOCAL_STORAGE_FALLBACK_KEY;
+  }
+
+  const uid = window.sessionStorage.getItem(FIREBASE_UID_SESSION_KEY);
+  if (uid) {
+    return `${OWNER_STORAGE_PREFIX}.${uid}.snapshot.v1`;
+  }
+
+  return LOCAL_STORAGE_FALLBACK_KEY;
+}
+
 function persistLocalSnapshot(snapshot: StillHereData) {
   if (typeof window === "undefined") {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  window.localStorage.setItem(scopedStorageKey(), JSON.stringify(snapshot));
 }
 
 function readLocalSnapshot() {
   if (typeof window === "undefined") {
-    return defaultStillHereData;
+    return createBlankStillHereData();
   }
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(scopedStorageKey());
     if (raw) {
       return mergeData(JSON.parse(raw));
     }
   } catch {
-    return defaultStillHereData;
+    return createBlankStillHereData();
   }
 
-  return defaultStillHereData;
-}
-
-function countFilled(values: string[]) {
-  return values.filter((value) => value.trim()).length;
-}
-
-function snapshotCompleteness(snapshot: StillHereData) {
-  return (
-    snapshot.contacts.reduce(
-      (total, contact) =>
-        total +
-        countFilled([
-          contact.name,
-          contact.relationship,
-          contact.phone,
-          contact.email,
-          contact.whatsapp,
-        ]) +
-        contact.roles.length,
-      0,
-    ) +
-    snapshot.assets.reduce(
-      (total, asset) =>
-        total +
-        countFilled([
-          asset.title,
-          asset.address,
-          asset.documentsLocation,
-          asset.notes,
-          asset.accessDetails,
-          asset.beneficiaryContactId,
-        ]),
-      0,
-    ) +
-    snapshot.bills.reduce(
-      (total, bill) =>
-        total +
-        countFilled([
-          bill.serviceName,
-          bill.category,
-          bill.amount,
-          bill.accountEmail,
-          bill.cancelInstructions,
-          bill.notes,
-        ]),
-      0,
-    ) +
-    snapshot.digitalAccounts.reduce(
-      (total, account) =>
-        total +
-        countFilled([
-          account.serviceName,
-          account.accountEmail,
-          account.username,
-          account.loginUrl,
-          account.recoveryInstructions,
-        ]),
-      0,
-    ) +
-    snapshot.wishes.reduce(
-      (total, wish) =>
-        total +
-        countFilled([
-          wish.title,
-          wish.recipientContactId,
-          wish.message,
-          wish.channel,
-        ]),
-      0,
-    ) +
-    snapshot.routines.reduce(
-      (total, routine) =>
-        total +
-        countFilled([
-          routine.title,
-          routine.recipient,
-          routine.recipientContactId,
-          routine.dateRule,
-          routine.actionMessage,
-        ]) +
-        (routine.useVoiceClone ? 1 : 0),
-      0,
-    ) +
-    countFilled([
-      snapshot.settings.secretPassphrase,
-      snapshot.settings.language,
-      snapshot.settings.billingApiQuotaStatus,
-    ])
-  );
-}
-
-function chooseInitialSnapshot(local: StillHereData, remote: StillHereData) {
-  return snapshotCompleteness(local) >= snapshotCompleteness(remote)
-    ? local
-    : remote;
+  return createBlankStillHereData();
 }
 
 function queueSnapshotSave(
@@ -597,17 +361,9 @@ export function useStillHereData() {
           return;
         }
 
-        const localSnapshot = dataRef.current;
-        const nextSnapshot = chooseInitialSnapshot(localSnapshot, remoteSnapshot);
-        const shouldPushLocalSnapshot = nextSnapshot === localSnapshot;
-
-        dataRef.current = nextSnapshot;
-        persistLocalSnapshot(nextSnapshot);
-        setDataState(nextSnapshot);
-
-        if (shouldPushLocalSnapshot) {
-          await saveStillHereSnapshot(nextSnapshot);
-        }
+        dataRef.current = remoteSnapshot;
+        persistLocalSnapshot(remoteSnapshot);
+        setDataState(remoteSnapshot);
 
         if (!cancelled) {
           setSyncStatus("synced");
@@ -918,6 +674,6 @@ export function useStillHereData() {
         ...current,
         routines: current.routines.filter((routine) => routine.id !== id),
       })),
-    resetDemoData: () => commitData(defaultStillHereData),
+    resetDemoData: () => commitData(createBlankStillHereData()),
   };
 }
