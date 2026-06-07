@@ -1,0 +1,134 @@
+from collections import defaultdict
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+import sys
+
+import pytest
+from fastapi.testclient import TestClient
+
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+
+class FakeCursor:
+    def __init__(self, documents: list[dict]):
+        self._documents = documents
+        self._index = 0
+
+    def __aiter__(self) -> "FakeCursor":
+        return self
+
+    async def __anext__(self) -> dict:
+        if self._index >= len(self._documents):
+            raise StopAsyncIteration
+
+        document = self._documents[self._index]
+        self._index += 1
+        return dict(document)
+
+
+class FakeCollection:
+    def __init__(self) -> None:
+        self.documents: list[dict] = []
+        self.operations: list[tuple[str, dict]] = []
+
+    def find(self, query: dict) -> FakeCursor:
+        self.operations.append(("find", dict(query)))
+        return FakeCursor([doc for doc in self.documents if _matches(doc, query)])
+
+    async def find_one(self, query: dict) -> dict | None:
+        self.operations.append(("find_one", dict(query)))
+        for document in self.documents:
+            if _matches(document, query):
+                return dict(document)
+        return None
+
+    async def insert_one(self, document: dict) -> object:
+        self.operations.append(("insert_one", dict(document)))
+        self.documents.append(dict(document))
+        return object()
+
+    async def update_one(self, query: dict, update: dict, upsert: bool = False) -> object:
+        self.operations.append(("update_one", {"query": dict(query), "update": dict(update), "upsert": upsert}))
+        for document in self.documents:
+            if _matches(document, query):
+                if "$set" in update:
+                    document.update(update["$set"])
+                return object()
+
+        if upsert:
+            document = dict(query)
+            document.update(update.get("$setOnInsert", {}))
+            document.update(update.get("$set", {}))
+            self.documents.append(document)
+        return object()
+
+    async def delete_many(self, query: dict) -> object:
+        self.operations.append(("delete_many", dict(query)))
+        self.documents = [doc for doc in self.documents if not _matches(doc, query)]
+        return object()
+
+
+class FakeDatabase(defaultdict):
+    def __init__(self) -> None:
+        super().__init__(FakeCollection)
+
+    async def command(self, name: str) -> dict:
+        return {"ok": 1, "command": name}
+
+
+def _matches(document: dict, query: dict) -> bool:
+    for key, expected in query.items():
+        actual = document.get(key)
+        if isinstance(expected, dict) and "$nin" in expected:
+            if actual in expected["$nin"]:
+                return False
+            continue
+        if actual != expected:
+            return False
+    return True
+
+
+@pytest.fixture(autouse=True)
+def clear_settings_cache() -> Iterator[None]:
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
+    db = FakeDatabase()
+
+    from app.api import routes
+    from app.core import database
+    from app.services import current_user, snapshot_store
+
+    monkeypatch.setattr(database, "get_database", lambda: db)
+    monkeypatch.setattr(current_user, "get_database", lambda: db)
+    monkeypatch.setattr(snapshot_store, "get_database", lambda: db)
+    monkeypatch.setattr(routes, "get_database", lambda: db)
+
+    async def fake_ping_database() -> dict:
+        return {"ok": 1}
+
+    monkeypatch.setattr(routes, "ping_database", fake_ping_database)
+    return db
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch, fake_db: FakeDatabase) -> Iterator[TestClient]:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("FIREBASE_PROJECT_ID", raising=False)
+    monkeypatch.delenv("DEMO_USER_ID", raising=False)
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.setenv("MONGODB_DB", "stillhere_test")
+
+    from app.main import create_app
+
+    with TestClient(create_app()) as test_client:
+        yield test_client
