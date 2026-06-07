@@ -1,5 +1,5 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -10,26 +10,25 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-let app;
-let auth: any;
+export const isFirebaseConfigured = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.authDomain &&
+    firebaseConfig.projectId &&
+    firebaseConfig.appId,
+);
 
-// Only initialize Firebase if API Key is present.
-// Prevents Next.js prerendering crash during build when environment variables are unset.
-if (firebaseConfig.apiKey) {
-  app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-  auth = getAuth(app);
-} else {
-  if (typeof window !== "undefined") {
-    console.warn("Firebase API key is missing. Authentication will run in mock/unauthenticated mode.");
-  }
-  auth = {
-    onAuthStateChanged: (callback: any) => {
-      // Return unauthenticated user state during build/prerendering
-      callback(null);
-      return () => {};
-    },
-    signOut: async () => {},
-  } as any;
+const app: FirebaseApp | null = isFirebaseConfigured
+  ? getApps().length === 0
+    ? initializeApp(firebaseConfig)
+    : getApp()
+  : null;
+
+const auth: Auth | null = app ? getAuth(app) : null;
+
+if (!isFirebaseConfigured && typeof window !== "undefined") {
+  console.warn(
+    "Firebase client configuration is missing. StillHere is running in demo mode without owner auth enforcement.",
+  );
 }
 
 export { auth };

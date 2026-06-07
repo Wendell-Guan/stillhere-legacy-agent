@@ -6,7 +6,7 @@ import { ArrowRight, Check, Leaf } from "lucide-react";
 export default function OnboardingSuccessPage() {
   return (
     <main className="allset-page">
-      <section className="allset-phone" aria-label="You're all set">
+      <section className="allset-phone" aria-label={"You're all set"}>
         <div className="allset-content">
           <div className="allset-orb" aria-hidden="true">
             <span className="allset-orb-glow" />

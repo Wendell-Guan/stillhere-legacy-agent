@@ -4,7 +4,7 @@
 
 StillHere is a check-in and legacy delivery agent that helps a living user configure what should happen if they become unreachable or die. The product uses daily check-ins, voice journaling, encrypted legacy setup, emergency-contact verification, and an AI agent to organize sensitive instructions, assets, messages, and future routines for trusted recipients.
 
-The current repository contains documentation and a reference Next.js frontend prototype. The real product UI is not yet considered started; the frontend directory is useful as design and implementation reference, not as validated v1 product functionality.
+The current repository contains documentation and a Next.js frontend. Phase 1 converted the previous reference prototype into a validated UI foundation for the product shell, dashboard-first setup experience, public verification routes, recipient unlock preview, and frontend deployment guidance.
 
 ## Core Value
 
@@ -14,11 +14,12 @@ StillHere must let a user safely configure and control legacy instructions that 
 
 ### Validated
 
-(None yet - ship to validate)
+- [x] Phase 1 validated a complete product UI shell covering login, onboarding, owner check-in, dashboard, profile/setup, emergency-contact verification, and recipient unlock routes.
+- [x] Phase 1 validated dashboard-first setup readiness, missing setup tasks, safe copy that StillHere is not a legal will replacement, and desktop/mobile browser route coverage.
+- [x] Phase 1 documented the frontend deployment path: Next.js on Cloud Run, with Firebase Hosting rewrites as an optional CDN/routing layer.
 
 ### Active
 
-- [ ] User can access a full product UI for the core StillHere experience, using the current frontend only as reference.
 - [ ] User can authenticate through Firebase Auth or Google Identity Platform.
 - [ ] User can configure legacy profile settings, including agent persona, emergency contacts, disconnection thresholds, and unlock secrets.
 - [ ] User can enter and protect sensitive legacy information, including structured assets, fallback text instructions, and private messages.
@@ -71,12 +72,13 @@ The existing frontend is a Next.js reference with a login screen and mood check-
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Treat existing frontend as reference, not completed product UI | The user clarified that the UI has not really started yet and the current frontend should not define v1 completion | - Pending |
+| Treat existing frontend as reference, not completed product UI | The user clarified that the UI had not really started yet and the prior frontend should not define v1 completion | Phase 1 replaced this with a validated UI foundation |
 | Prioritize legacy setup/dashboard for v1 | The user selected the legacy setup/dashboard direction as the v1 priority | - Pending |
 | Optimize for demo first while staying product-shaped | The project is still relevant to the Google Cloud Rapid Agent Hackathon, but should not become a throwaway demo | - Pending |
 | Include encrypted sensitive storage in v1 scope | Real secrets/assets are part of the intended product value and cannot be deferred entirely | - Pending |
 | Include real voice and real AI intent extraction | The user selected both real voice capability and real intent extraction for v1 | - Pending |
 | Use Google Cloud-centered architecture | The selected stack is Cloud Run/Firebase, Google ADK/Gemini, Cloud Scheduler, Cloud Storage, and Google auth | - Pending |
+| Deploy the Phase 1 frontend on Cloud Run first | Next.js App Router routes and future backend integration are safer behind a Node service; Firebase Hosting can rewrite to Cloud Run when CDN/custom-domain behavior is needed | Phase 1 deployment guidance documented |
 
 ## Evolution
 
@@ -96,4 +98,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-06 after initialization*
+*Last updated: 2026-06-06 after Phase 1 completion*

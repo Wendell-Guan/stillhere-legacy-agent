@@ -4,7 +4,7 @@ import { StillHereLogo } from "@/components/StillHereLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 
 function GoogleIcon() {
   return (
@@ -38,6 +38,10 @@ export default function LoginPage() {
   const router = useRouter();
 
   const handleGoogleSignIn = async () => {
+    if (!isFirebaseConfigured || !auth) {
+      return;
+    }
+
     try {
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);

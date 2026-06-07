@@ -1,38 +1,47 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, Lock, Mail } from "lucide-react";
 import { StillHereLogo } from "@/components/StillHereLogo";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { FirebaseError } from "firebase/app";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 
 export default function EmailLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSignUp, setIsSignUp] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+
+    if (!isFirebaseConfigured || !auth) {
+      setError("Firebase Auth is not configured for this environment.");
+      return;
+    }
+
     try {
       if (isSignUp) {
         await createUserWithEmailAndPassword(auth, email, password);
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Authentication failed:", err);
-      let message = err.message || "Authentication failed.";
-      if (err.code === "auth/invalid-credential") {
-        message = "Invalid email or password.";
-      } else if (err.code === "auth/weak-password") {
-        message = "Password should be at least 6 characters.";
-      } else if (err.code === "auth/email-already-in-use") {
-        message = "This email is already registered. Please sign in instead.";
+      let message = "Authentication failed.";
+      if (err instanceof FirebaseError) {
+        message = err.message;
+        if (err.code === "auth/invalid-credential") {
+          message = "Invalid email or password.";
+        } else if (err.code === "auth/weak-password") {
+          message = "Password should be at least 6 characters.";
+        } else if (err.code === "auth/email-already-in-use") {
+          message = "This email is already registered. Please sign in instead.";
+        }
       }
       setError(message);
     }

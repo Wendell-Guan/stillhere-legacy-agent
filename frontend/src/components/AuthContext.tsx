@@ -1,8 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { User, onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { onAuthStateChanged, type User } from "firebase/auth";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { useRouter, usePathname } from "next/navigation";
 
 interface AuthContextType {
@@ -19,14 +19,28 @@ const AuthContext = createContext<AuthContextType>({
   logout: async () => {},
 });
 
+const publicPaths = new Set([
+  "/",
+  "/login",
+  "/login/email",
+  "/auth/verify",
+  "/legacy-portal",
+  "/verify-death",
+]);
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isFirebaseConfigured);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      sessionStorage.removeItem("firebase_id_token");
+      return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
@@ -52,9 +66,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (!isFirebaseConfigured) return;
     if (loading) return;
 
-    const isPublicPath = pathname === "/login" || pathname === "/login/email";
+    const isPublicPath = publicPaths.has(pathname);
 
     if (!user && !isPublicPath) {
       router.push("/login");
@@ -66,7 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setLoading(true);
     try {
-      await auth.signOut();
+      await auth?.signOut();
       router.push("/login");
     } catch (error) {
       console.error("Error signing out:", error);
