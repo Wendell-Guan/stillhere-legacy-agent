@@ -38,4 +38,3 @@ A user can enter the StillHere frontend, navigate the owner product shell, see s
 - Phase 3: Encrypted legacy setup dashboard wired to real records
 - Phase 4: Check-in, escalation, notifications, and emergency-contact verification state
 - Phase 5: Voice, AI extraction, recipient unlock, and safe delivery demo
-

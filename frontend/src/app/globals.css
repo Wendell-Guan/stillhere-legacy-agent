@@ -1336,9 +1336,9 @@ button {
   color: #2f2741;
   display: flex;
   flex-direction: column;
-  height: 100svh;
-  max-height: 932px;
-  overflow: hidden;
+  min-height: 100svh;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 22px 22px 16px;
   position: relative;
   width: min(100vw, 430px);
@@ -1376,46 +1376,46 @@ button {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 9px;
-  margin-top: 12px;
+  gap: 7px;
+  margin-top: 10px;
   position: relative;
   z-index: 1;
 }
 
 /* compact conversation bubbles for this screen */
 .property-phone .live-avatar {
-  height: 44px;
+  height: 40px;
   margin-top: 2px;
-  width: 44px;
+  width: 40px;
 }
 
 .property-phone .live-bubble {
   border-radius: 16px;
-  padding: 10px 15px 7px;
+  padding: 9px 14px 7px;
 }
 
 .property-phone .live-bubble p {
-  font-size: 15px;
-  line-height: 1.26;
+  font-size: 14.5px;
+  line-height: 1.22;
 }
 
 .property-phone .live-time {
-  font-size: 12px;
-  margin-top: 4px;
+  font-size: 11.5px;
+  margin-top: 3px;
 }
 
 .property-phone .live-extract {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .property-phone .live-extract-label {
-  font-size: 13.5px;
-  margin-bottom: 7px;
+  font-size: 13px;
+  margin-bottom: 6px;
 }
 
 .property-phone .live-chip {
-  font-size: 12.5px;
-  padding: 8px 10px;
+  font-size: 12px;
+  padding: 7px 9px;
 }
 
 .property-card {
@@ -1427,12 +1427,11 @@ button {
   border-radius: 22px;
   box-shadow: 0 18px 44px rgba(86, 70, 130, 0.1);
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   flex-direction: column;
   margin-top: 12px;
-  min-height: 0;
-  overflow: hidden;
-  padding: 16px 16px 14px;
+  overflow: visible;
+  padding: 18px 16px 16px;
   position: relative;
   z-index: 1;
 }
@@ -1448,7 +1447,7 @@ button {
 .property-title {
   color: #2c2440;
   font-family: var(--font-display), Georgia, serif;
-  font-size: 23px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.1;
   margin: 0;
@@ -1458,7 +1457,7 @@ button {
   color: #6f6880;
   font-size: 13.5px;
   line-height: 1.4;
-  margin: 7px 0 0;
+  margin: 5px 0 0;
 }
 
 .property-illustration {
@@ -1468,20 +1467,35 @@ button {
   color: #6f51b8;
   display: flex;
   flex: none;
-  height: 70px;
+  height: 62px;
   justify-content: center;
-  width: 88px;
+  width: 76px;
+}
+
+.property-asset-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 14px -2px 2px;
+  overflow-x: auto;
+  padding: 0 2px 8px;
+  scrollbar-width: none;
+}
+
+.property-asset-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.property-asset-tabs button {
+  min-height: 34px;
 }
 
 .property-fields {
   border-top: 1px solid rgba(200, 186, 224, 0.4);
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   flex-direction: column;
   margin-top: 12px;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
 }
 
 .property-row {
@@ -1490,7 +1504,7 @@ button {
   display: flex;
   flex: none;
   gap: 11px;
-  padding: 11px 2px;
+  padding: 10px 2px;
 }
 
 .property-row-icon {
@@ -1548,7 +1562,7 @@ button {
   flex: none;
   gap: 12px;
   grid-template-columns: 1fr 1.1fr;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .property-skip,
@@ -1568,10 +1582,14 @@ button {
 }
 
 .property-save {
+  align-items: center;
   background: linear-gradient(180deg, #a98df8, #7c62ea);
   border: 0;
   box-shadow: 0 10px 22px rgba(123, 91, 224, 0.28);
   color: #fff;
+  display: inline-flex;
+  gap: 7px;
+  justify-content: center;
 }
 
 .property-hint {
@@ -1599,6 +1617,11 @@ button {
   padding: 13px 10px;
   position: relative;
   z-index: 1;
+}
+
+.property-add-outside {
+  background: rgba(255, 252, 248, 0.72);
+  backdrop-filter: blur(8px);
 }
 
 /* ============================================================
@@ -1714,6 +1737,10 @@ button {
   min-width: 0;
 }
 
+.summary-grid-editable {
+  grid-template-columns: 1fr;
+}
+
 .summary-card {
   background: rgba(255, 253, 250, 0.82);
   border: 1px solid rgba(222, 210, 240, 0.55);
@@ -1723,6 +1750,88 @@ button {
   flex-direction: column;
   min-width: 0;
   padding: 16px 14px;
+}
+
+.summary-form-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.summary-form-row {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(222, 210, 240, 0.5);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+}
+
+.summary-form-row-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.summary-form-row-head strong {
+  color: #2c2440;
+  flex: 1 1 auto;
+  font-size: 14px;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.summary-inline-fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.summary-input,
+.summary-select,
+.summary-textarea {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(200, 186, 224, 0.66);
+  border-radius: 11px;
+  color: #2c2440;
+  font-size: 13.5px;
+  min-width: 0;
+  outline: none;
+  padding: 9px 10px;
+  width: 100%;
+}
+
+.summary-select.compact {
+  flex: 1 1 auto;
+  max-width: 160px;
+  padding: 7px 9px;
+}
+
+.summary-textarea {
+  line-height: 1.35;
+  resize: vertical;
+}
+
+.summary-input::placeholder,
+.summary-textarea::placeholder {
+  color: #aaa2ba;
+}
+
+.summary-remove {
+  align-items: center;
+  background: rgba(255, 239, 241, 0.75);
+  border: 1px solid rgba(244, 174, 184, 0.72);
+  border-radius: 999px;
+  color: #c95565;
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
 }
 
 .summary-card-head {
@@ -2510,6 +2619,11 @@ button {
   margin: 26px auto 0;
   max-width: 300px;
   width: 100%;
+}
+
+.save-checkin:disabled {
+  cursor: wait;
+  opacity: 0.72;
 }
 
 .mood-note {

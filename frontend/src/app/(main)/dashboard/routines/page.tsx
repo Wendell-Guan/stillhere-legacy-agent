@@ -6,7 +6,7 @@ import Link from "next/link";
 export default function RoutinesPage() {
   return (
     <section className="w-full flex-1 pt-8 px-6 pb-24 relative overflow-x-hidden" aria-label="Routines">
-      
+
       {/* Top Navigation */}
       <header className="flex items-center justify-between mb-8">
         <Link href="/dashboard" className="w-10 h-10 flex items-center justify-center rounded-full bg-white/50 text-[var(--ink)] hover:bg-white transition-colors">
@@ -22,7 +22,7 @@ export default function RoutinesPage() {
 
       {/* Routine List */}
       <div className="space-y-4">
-        
+
         {/* Routine 1 */}
         <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-purple-100 p-5 shadow-sm group cursor-pointer hover:shadow-md transition-shadow">
           <div className="flex justify-between items-start mb-3">

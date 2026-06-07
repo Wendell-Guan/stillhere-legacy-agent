@@ -3,6 +3,8 @@
 import { StillHereLogo } from "@/components/StillHereLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { auth, isFirebaseConfigured } from "@/lib/firebase";
 
 function GoogleIcon() {
   return (
@@ -34,6 +36,19 @@ function GoogleIcon() {
 
 export default function LoginPage() {
   const router = useRouter();
+
+  const handleGoogleSignIn = async () => {
+    if (!isFirebaseConfigured || !auth) {
+      return;
+    }
+
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      console.error("Google sign in failed:", error);
+    }
+  };
   
   return (
     <main className="login-page">
@@ -54,10 +69,10 @@ export default function LoginPage() {
         </div>
 
         <div className="login-actions">
-          <Link href="/onboarding/live" className="google-button">
+          <button onClick={handleGoogleSignIn} className="google-button" type="button">
             <GoogleIcon />
             <span>Continue with Google</span>
-          </Link>
+          </button>
 
           <button onClick={() => router.push('/login/email')} className="email-button" type="button">
             Sign in with Email

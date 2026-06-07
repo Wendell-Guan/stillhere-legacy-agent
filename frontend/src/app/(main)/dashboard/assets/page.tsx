@@ -7,7 +7,7 @@ import { assetSummaries, productDisclaimer } from "@/lib/stillhere-demo-data";
 export default function AssetsPage() {
   return (
     <section className="w-full flex-1 pt-8 px-6 pb-24 relative overflow-x-hidden" aria-label="Assets">
-      
+
       {/* Top Navigation */}
       <header className="flex items-center justify-between mb-8">
         <Link href="/dashboard" className="w-10 h-10 flex items-center justify-center rounded-full bg-white/50 text-[var(--ink)] hover:bg-white transition-colors">
