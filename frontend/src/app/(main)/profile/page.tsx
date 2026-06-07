@@ -37,7 +37,7 @@ export default function ProfilePage() {
 
       <Link
         aria-label="View LLM API token usage details"
-        className="mb-5 block rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:shadow-md"
+        className="mb-5 block rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
         href="/profile/settings/usage"
       >
         <div className="flex items-start justify-between gap-4">
