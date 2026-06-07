@@ -10,8 +10,15 @@ def initialize_firebase():
     if firebase_admin._apps:
         return
 
+    settings = get_settings()
+    options = (
+        {"projectId": settings.firebase_project_id}
+        if settings.firebase_project_id
+        else None
+    )
+
     # Uses Application Default Credentials in Cloud Run/local gcloud auth.
-    firebase_admin.initialize_app()
+    firebase_admin.initialize_app(options=options)
 
 async def verify_firebase_token(
     cred: HTTPAuthorizationCredentials | None = Security(security)
