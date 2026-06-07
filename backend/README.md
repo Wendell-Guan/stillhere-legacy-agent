@@ -129,6 +129,31 @@ Phase 3 MongoDB MCP / Agent Builder evidence should reuse non-secret
 review evidence must remain owner-scoped and should reference redacted metadata
 or audit event IDs instead of storing sensitive setup payloads.
 
+## Demo Cleanup Script
+
+Use `backend/scripts/cleanup_demo_records.py` to remove known old sample records
+from MongoDB. The script is dry-run by default:
+
+```bash
+cd backend
+python -m scripts.cleanup_demo_records --format text
+```
+
+Review the dry-run evidence before any mutation. Evidence includes collection
+names, owner scope, matched ids, duplicate counts, and before/after counts. It
+does not print private payload values.
+
+Apply mode requires explicit operator intent:
+
+```bash
+cd backend
+python -m scripts.cleanup_demo_records --apply --user-id "$OWNER_UID"
+```
+
+Use `--user-id` whenever possible to reduce false-positive risk. Use
+`--collection contacts` only when narrowing an investigation. Do not run apply
+against production until the dry-run matched ids and counts have been reviewed.
+
 ## MVP Endpoints
 
 ```txt

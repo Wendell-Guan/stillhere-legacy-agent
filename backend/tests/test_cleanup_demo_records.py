@@ -75,13 +75,20 @@ def seed_demo_cleanup_db() -> FakeDatabase:
     return db
 
 
-def test_cleanup_dry_run_reports_matches_without_mutating_or_leaking_values():
+def run_cleanup(db: FakeDatabase, **kwargs):
     from scripts.cleanup_demo_records import cleanup_demo_records
 
+    async def runner():
+        return await cleanup_demo_records(db, **kwargs)
+
+    return anyio.run(runner)
+
+
+def test_cleanup_dry_run_reports_matches_without_mutating_or_leaking_values():
     db = seed_demo_cleanup_db()
     before_contacts = list(db["contacts"].documents)
 
-    evidence = anyio.run(cleanup_demo_records, db, apply=False)
+    evidence = run_cleanup(db, apply=False)
 
     assert db["contacts"].documents == before_contacts
     contacts = _collection(evidence, "contacts")
@@ -100,12 +107,10 @@ def test_cleanup_dry_run_reports_matches_without_mutating_or_leaking_values():
 
 
 def test_cleanup_apply_removes_only_demo_matches_and_is_idempotent():
-    from scripts.cleanup_demo_records import cleanup_demo_records
-
     db = seed_demo_cleanup_db()
 
-    first = anyio.run(cleanup_demo_records, db, apply=True)
-    second = anyio.run(cleanup_demo_records, db, apply=True)
+    first = run_cleanup(db, apply=True)
+    second = run_cleanup(db, apply=True)
 
     remaining_contact_ids = [doc["id"] for doc in db["contacts"].documents]
     assert remaining_contact_ids == ["contact_real_emma", "contact_emerald"]
@@ -117,8 +122,6 @@ def test_cleanup_apply_removes_only_demo_matches_and_is_idempotent():
 
 
 def test_cleanup_user_id_target_allows_exact_demo_name_only_in_scope():
-    from scripts.cleanup_demo_records import cleanup_demo_records
-
     db = FakeDatabase()
     db["contacts"].documents.extend(
         [
@@ -128,7 +131,7 @@ def test_cleanup_user_id_target_allows_exact_demo_name_only_in_scope():
         ]
     )
 
-    evidence = anyio.run(cleanup_demo_records, db, apply=True, user_id="owner_target")
+    evidence = run_cleanup(db, apply=True, user_id="owner_target")
 
     assert [doc["id"] for doc in db["contacts"].documents] == ["other_1", "target_2"]
     contacts = _collection(evidence, "contacts")
@@ -137,11 +140,9 @@ def test_cleanup_user_id_target_allows_exact_demo_name_only_in_scope():
 
 
 def test_cleanup_can_filter_collection():
-    from scripts.cleanup_demo_records import cleanup_demo_records
-
     db = seed_demo_cleanup_db()
 
-    evidence = anyio.run(cleanup_demo_records, db, apply=True, collection="contacts")
+    evidence = run_cleanup(db, apply=True, collection="contacts")
 
     assert _collection(evidence, "contacts")["matchedCount"] == 3
     assert [doc["id"] for doc in db["wishes"].documents] == [
