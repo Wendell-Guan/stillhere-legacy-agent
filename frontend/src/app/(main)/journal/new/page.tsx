@@ -133,7 +133,7 @@ export default function NewJournalEntryPage() {
                 Oh, I need to make sure the{" "}
                 <a
                   className={`${entityClass} text-blue-600 hover:bg-blue-50`}
-                  href="/dashboard/assets"
+                  href="/profile/plan#assets"
                   style={entityStyle}
                 >
                   #house-in-seattle

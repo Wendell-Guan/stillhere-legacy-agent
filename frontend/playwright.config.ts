@@ -28,6 +28,10 @@ export default defineConfig({
   ],
   webServer: {
     command: `npm run dev -- --hostname 127.0.0.1 --port ${e2ePort}`,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_AUTH_DEMO_MODE: "true",
+    },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,

@@ -11,16 +11,16 @@ third-party files under `node_modules/`.
   - Immediately redirects to `/login`.
 - `/login`
   - Public sign-in screen with StillHere branding.
-  - Google CTA links to `/onboarding/live`.
+  - Google CTA starts Firebase Google sign-in when Firebase is configured.
   - Email CTA routes to `/login/email`.
   - Forgot password link is currently a placeholder (`#`).
 - `/login/email`
-  - Email/password sign-in form.
+  - Email/password sign-in and sign-up form backed by Firebase Auth when configured.
   - Back link returns to `/login`.
-  - Successful submit routes to `/onboarding/live`.
+  - AuthProvider sends authenticated users to `/home`.
 - `/auth/verify`
   - Public account verification placeholder.
-  - Links back to `/login`, or forward to `/home` and `/dashboard`.
+  - Links back to `/login`, or forward to `/home` and `/profile/plan`.
   - Explicitly states that account verification does not unlock private legacy content.
 
 ## 2. Onboarding Flow
@@ -77,63 +77,48 @@ Bottom navigation:
 - "Save check-in" updates local UI state with a saved mood message.
 - The current frontend does not call a backend API or navigate away after saving.
 
-### 3.2 `/journal` - Voice Journal Review
+### 3.2 `/journal` and `/journal/new` - Standalone Journal
 
-- Voice-journal style recording screen.
-- Simulates listening, processing, and a review-only transcript.
-- Presents journal entries as standalone legacy/will notes, separate from daily check-in.
-- Shows detected asset/routine suggestions without making durable setup writes.
-- "Cancel" routes to `/home`.
-- "Save" sets local saved state and does not navigate away.
-- Routine phrase opens a local confirmation modal.
+- `/journal`
+  - Date-sorted list of journal entries.
+  - Floating action button routes to `/journal/new`.
+- `/journal/new`
+  - Voice-journal style recording and review screen.
+  - Presents journal entries as standalone legacy/will notes, separate from daily check-in.
+  - Shows detected asset/routine suggestions without making durable setup writes.
+  - Asset entity links route to `/profile/plan#assets`.
+  - "Cancel" routes to `/journal`; "Save draft" returns to `/journal`.
+  - Routine phrase opens a local confirmation modal.
 
-### 3.3 `/dashboard` - Setup Readiness and Liveness
+### 3.3 Deprecated Dashboard Compatibility Routes
 
-- Setup readiness dashboard with completion percentage and missing setup tasks.
-- Uses demo setup and liveness data from `frontend/src/lib/stillhere-demo-data.ts`.
-- Setup task links:
-  - Add emergency contact -> `/profile`
-  - Add protected assets -> `/dashboard/assets`
-  - Set recipient unlock phrase -> `/profile/secret`
-  - Check reminder settings -> `/profile/settings`
-- Shows that delivery simulation remains locked.
+- `/dashboard`
+  - Redirects to `/profile`.
+- `/dashboard/assets` and `/dashboard/assets/new`
+  - Redirect to `/profile/plan`.
+- `/dashboard/routines` and `/dashboard/routines/new`
+  - Redirect to `/profile/plan`.
 
-### 3.4 Dashboard Subroutes
+### 3.4 `/profile` - Account and Safety Hub
 
-- `/dashboard/assets`
-  - Asset list using demo asset summaries.
-  - Back link routes to `/dashboard`.
-  - "Add New Asset" routes to `/dashboard/assets/new`.
-- `/dashboard/assets/new`
-  - New asset form with asset type, description/name, and access details.
-  - Submit simulates save and routes back to `/dashboard/assets`.
-- `/dashboard/routines`
-  - Social routines list with demo birthday/final-message routines.
-  - Back link routes to `/dashboard`.
-  - "Create New Routine" routes to `/dashboard/routines/new`.
-- `/dashboard/routines/new`
-  - New routine form with recipient, frequency, and action/message.
-  - Submit simulates save and routes back to `/dashboard/routines`.
-
-### 3.5 `/profile` - Legacy Setup
-
-- Profile/setup hub for owner configuration.
-- Inline controls:
-  - LLM API usage summary card links to `/profile/settings/usage`.
-  - Agent persona toggle between Companion and Caretaker.
-  - Emergency contact demo add button.
-  - Disconnection threshold summary.
-- Setup links:
-  - `/profile/summary`
+- Profile hub for account identity, safety status, and legacy-plan entry.
+- Top section uses Firebase Auth context when available, with a demo fallback.
+- Main "My Legacy Plan" card links to `/profile/plan`.
+- Shows emergency contact status, check-in health, locked delivery copy, and disconnection thresholds.
+- Secondary links:
   - `/profile/secret`
   - `/profile/settings`
+  - `/profile/settings/usage`
 
-### 3.6 Profile Subroutes
+### 3.5 Profile Subroutes
 
-- `/profile/summary`
-  - Canonical "My Legacy Plan" configuration summary inside the main app shell.
+- `/profile/plan`
+  - Canonical "My Legacy Plan" configuration center inside the main app shell.
+  - Shows readiness chips and cards for people, property/assets, documents, digital accounts, bills, routines, and wishes.
   - Back button and "Done" route to `/profile`.
-  - Edit controls route to existing setup surfaces for people, documents, property, subscriptions, and wishes.
+  - Profile-mode edit controls stay in the profile plan context instead of routing to onboarding.
+- `/profile/summary`
+  - Compatibility route that redirects to `/profile/plan`.
 - `/profile/secret`
   - Recipient unlock phrase screen.
   - Back link routes to `/profile`.
@@ -163,5 +148,4 @@ Bottom navigation:
 ## 5. Backend API Surfaces
 
 - No `backend/` implementation is currently present in this checkout.
-- No `frontend/src/lib/api-client.ts` exists in the current tree.
-- The current frontend pages do not call backend endpoints yet.
+- The frontend demo data hook can attempt bootstrap/snapshot/check-in API calls against `NEXT_PUBLIC_API_BASE_URL`, then falls back to local browser storage if unavailable.

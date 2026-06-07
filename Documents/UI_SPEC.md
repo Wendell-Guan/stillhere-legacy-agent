@@ -46,7 +46,7 @@ Used in the check-in and dashboard areas to represent emotional states or distin
 ## 5. Layout Preferences
 
 - **Mobile-First App Feel:** Since the product centers around daily check-ins and voice inputs, layouts should prioritize a mobile-app constraint (max-width `~430px` for core interactive areas) even on desktop, centered with a soft background artboard.
-- **Bottom Navigation:** The core application uses a Bottom Navigation Bar (`/home`, `/dashboard`, `/profile`) layered above the content, styled with `backdrop-filter` or solid white with a soft top-shadow.
+- **Bottom Navigation:** The core application uses a Bottom Navigation Bar (`/home`, `/journal`, `/profile`) layered above the content, styled with `backdrop-filter` or solid white with a soft top-shadow.
 - **Modals over Navigation:** Voice-journaling and immersive tasks should appear as full-screen modals or overlay panels covering the bottom nav to maintain focus.
 - **Whitespace:** High use of padding and margin. Elements should breathe, enhancing the "calm" atmosphere.
 
@@ -66,7 +66,7 @@ Used in the check-in and dashboard areas to represent emotional states or distin
 - **No Text Input First:** Prioritize microphone usage over typing, as defined in the user flow.
 
 ### Tagging & Mentions
-- **Entities/Assets:** Displayed in `#blue` text (e.g., `#3b82f6` or similar), clickable to open specific asset binding modals.
+- **Entities/Assets:** Displayed in `#blue` text (e.g., `#3b82f6` or similar), clickable to open the relevant legacy-plan context such as `/profile/plan#assets`.
 - **Routines/Social:** Displayed in `#green` text (e.g., `#22c55e` or similar), optionally accompanied by icons (⏰, ✉️), opening a parameter confirmation card for automated tasks.
 
 ## 7. Motion & Transitions

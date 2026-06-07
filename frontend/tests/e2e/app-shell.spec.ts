@@ -128,75 +128,69 @@ test.describe("app shell", () => {
     expect(entityStyles.boxDecorationBreak).toContain("clone");
   });
 
-  test("dashboard shows setup completeness and missing tasks", async ({ page }) => {
+  test("dashboard redirects to the profile account hub", async ({ page }) => {
     await page.goto("/dashboard");
 
-    await expect(page.getByRole("heading", { name: /setup readiness/i })).toBeVisible();
-    await expect(page.getByText("40%")).toBeVisible();
-    await expect(page.getByText(/Missing setup tasks/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /Add emergency contact/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Set recipient unlock phrase/i })).toBeVisible();
+    await page.waitForURL("**/profile");
+    await expect(page.getByRole("heading", { name: /Account identity/i })).toBeVisible();
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
 
-  test("dashboard setup prompts navigate to concrete setup surfaces", async ({ page }) => {
-    await page.goto("/dashboard");
+  test("legacy dashboard subroutes redirect into the plan center", async ({ page }) => {
+    await page.goto("/dashboard/assets");
 
-    await page.getByRole("link", { name: /Add emergency contact/i }).click();
-    await expect(page).toHaveURL(/\/profile$/);
-    await expect(page.getByRole("heading", { name: /Legacy setup/i })).toBeVisible();
+    await page.waitForURL(/\/profile\/plan$/);
+    await expect(page.getByRole("heading", { name: "My Legacy Plan" })).toBeVisible();
+    await expect(page.getByText(/Property & assets/i)).toBeVisible();
 
-    await page.goto("/dashboard");
-    await page.getByRole("link", { name: /Add protected assets/i }).click();
-    await expect(page).toHaveURL(/\/dashboard\/assets$/);
-    await expect(page.getByText("My Assets")).toBeVisible();
-
-    await page.goto("/dashboard");
-    await page.getByRole("link", { name: /Set recipient unlock phrase/i }).click();
-    await expect(page).toHaveURL(/\/profile\/secret$/);
-    await expect(
-      page.getByRole("heading", { name: /Recipient unlock phrase/i }),
-    ).toBeVisible();
+    await page.goto("/dashboard/routines");
+    await page.waitForURL(/\/profile\/plan$/);
+    await expect(page.getByText(/Future routines/i)).toBeVisible();
   });
 
-  test("profile shows legacy setup controls", async ({ page }) => {
+  test("profile shows account identity and plan entry points", async ({ page }) => {
     await page.goto("/profile");
 
-    const caretakerButton = page.getByRole("button", { name: "Caretaker" });
-    await caretakerButton.click();
-    await expect(caretakerButton).toHaveAttribute("aria-pressed", "true");
-
-    await page.getByRole("button", { name: /Add emergency contact/i }).click();
-    await expect(page.getByText(/Sarah \(sister\) - demo verified/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /My legacy plan/i })).toHaveAttribute(
+    await expect(page.getByRole("heading", { name: /Account identity/i })).toBeVisible();
+    await expect(page.getByText(/Legacy setup/i)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /StillHere owner/i })).toBeVisible();
+    await expect(page.getByText("Demo account")).toBeVisible();
+    await expect(page.getByRole("link", { name: /My Legacy Plan/i })).toHaveAttribute(
       "href",
-      "/profile/summary",
+      "/profile/plan",
+    );
+    await expect(page.getByText(/Emergency contact/i)).toBeVisible();
+    await expect(page.getByText(/Delivery remains locked/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /API usage/i })).toHaveAttribute(
+      "href",
+      "/profile/settings/usage",
     );
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
 
-  test("profile summary is the permanent legacy plan hub", async ({ page }) => {
+  test("profile plan is the permanent legacy plan hub", async ({ page }) => {
     await page.goto("/profile");
 
     await page.getByRole("link", { name: /My legacy plan/i }).click();
-    await expect(page).toHaveURL(/\/profile\/summary$/);
+    await expect(page).toHaveURL(/\/profile\/plan$/);
     await expect(
       page.getByRole("heading", { name: "My Legacy Plan" }),
     ).toBeVisible();
     await expect(page.getByText(/Setup progress/i)).toHaveCount(0);
+    await expect(page.getByText(/Agent is listening/i)).toHaveCount(0);
+    await expect(page.getByText(/Future routines/i)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/profile$/);
   });
 
-  test("asset setup avoids revealing sensitive legacy data", async ({ page }) => {
-    await page.goto("/dashboard/assets");
+  test("profile summary compatibility route redirects to the plan hub", async ({ page }) => {
+    await page.goto("/profile/summary");
 
-    await expect(page.getByText("Seattle Family Home")).toBeVisible();
-    await expect(page.getByText(/without exposing full credentials/i)).toBeVisible();
-    await expect(page.getByText(/not real data in Phase 1/i)).toBeVisible();
-    await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+    await page.waitForURL("**/profile/plan");
+    await expect(page.getByRole("heading", { name: "My Legacy Plan" })).toBeVisible();
+    await expect(page.getByText(/Passwords and seed phrases are not stored here/i)).toBeVisible();
   });
 
   test.describe("public verification routes", () => {

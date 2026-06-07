@@ -28,20 +28,34 @@ const publicPaths = new Set([
   "/verify-death",
 ]);
 
+const isAuthDemoMode = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(isFirebaseConfigured);
+  const [loading, setLoading] = useState(
+    isFirebaseConfigured && !isAuthDemoMode,
+  );
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
+    if (isAuthDemoMode || !isFirebaseConfigured || !auth) {
       sessionStorage.removeItem("firebase_id_token");
       return;
     }
 
+    let settled = false;
+    const loadingTimeout = window.setTimeout(() => {
+      if (!settled) {
+        setLoading(false);
+      }
+    }, 5000);
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      settled = true;
+      window.clearTimeout(loadingTimeout);
+
       if (currentUser) {
         setUser(currentUser);
         try {
@@ -62,10 +76,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      settled = true;
+      window.clearTimeout(loadingTimeout);
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
+    if (isAuthDemoMode) return;
     if (!isFirebaseConfigured) return;
     if (loading) return;
 

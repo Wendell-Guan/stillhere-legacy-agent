@@ -1,5 +1,5 @@
-import { LegacySummary } from "@/components/LegacySummary";
+import { redirect } from "next/navigation";
 
 export default function ProfileSummaryPage() {
-  return <LegacySummary mode="profile" />;
+  redirect("/profile/plan");
 }

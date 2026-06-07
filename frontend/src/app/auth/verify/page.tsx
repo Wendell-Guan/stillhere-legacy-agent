@@ -64,9 +64,9 @@ export default function AuthVerifyPage() {
               </Link>
               <Link
                 className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#d7dfd6] bg-white px-5 text-sm font-bold text-[var(--ink)] transition hover:border-[#9eb79d] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2"
-                href="/dashboard"
+                href="/profile/plan"
               >
-                View setup dashboard
+                Review legacy plan
               </Link>
             </div>
           </section>

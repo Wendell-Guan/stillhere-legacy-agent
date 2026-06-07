@@ -2,20 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
+  Bell,
   BookOpen,
   Check,
   ChevronLeft,
   CreditCard,
-  FileText,
   Folder,
   Home,
-  Image as ImageIcon,
   Lock,
   Pencil,
-  Phone,
   Plus,
   User,
 } from "lucide-react";
+import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
 
 type LegacySummaryMode = "profile" | "onboarding";
 
@@ -34,8 +34,13 @@ function GoogleMark() {
   );
 }
 
+function compactList<T>(items: T[], limit: number) {
+  return items.slice(0, limit);
+}
+
 export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
+  const { data } = useStillHereData();
   const isOnboarding = mode === "onboarding";
   const backHref = isOnboarding ? "/onboarding/property" : "/profile";
   const doneHref = isOnboarding ? "/onboarding/success" : "/profile";
@@ -46,12 +51,52 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
     ? "summary-phone"
     : "summary-phone summary-phone-in-app";
 
+  const emergencyContact = data.contacts.find((contact) =>
+    contact.roles.includes("emergency_contact"),
+  );
+  const familyMembers = compactList(
+    data.contacts.filter(
+      (contact) =>
+        contact.roles.includes("family_member") &&
+        contact.id !== emergencyContact?.id,
+    ),
+    3,
+  );
+  const primaryAsset = data.assets[0];
+  const documentItems = compactList(
+    data.assets
+      .flatMap((asset) => [
+        asset.documentsLocation.trim(),
+        asset.notes.trim(),
+      ])
+      .filter(Boolean),
+    4,
+  );
+  const readinessChecks = [
+    Boolean(emergencyContact),
+    data.assets.length > 0,
+    documentItems.length > 0,
+    data.digitalAccounts.length > 0,
+    data.bills.length > 0,
+    data.routines.length > 0,
+    data.wishes.length > 0,
+  ];
+  const readiness = Math.round(
+    (readinessChecks.filter(Boolean).length / readinessChecks.length) * 100,
+  );
+  const attentionCount =
+    data.wishes.filter((wish) => !wish.recipientContactId.trim()).length +
+    data.routines.filter(
+      (routine) => !routine.recipientContactId.trim() && !routine.recipient.trim(),
+    ).length;
+
   const go = (href: string) => () => router.push(href);
-  const editButton = (label: string, href: string) => (
+  const profileHref = (section: string) => `/profile/plan#${section}`;
+  const editButton = (label: string, onboardingHref: string, section: string) => (
     <button
       aria-label={label}
       className="summary-edit"
-      onClick={go(href)}
+      onClick={go(isOnboarding ? onboardingHref : profileHref(section))}
       type="button"
     >
       <Pencil size={18} strokeWidth={2} />
@@ -75,105 +120,131 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             Your trusted people, property, documents, accounts, and wishes in
             one place.
           </p>
+          {!isOnboarding ? (
+            <div className="summary-readiness" aria-label="Legacy plan readiness">
+              <span>
+                <Check size={14} strokeWidth={2.6} />
+                {readiness}% ready
+              </span>
+              <span className={attentionCount ? "warn" : ""}>
+                <AlertCircle size={14} strokeWidth={2.4} />
+                {attentionCount ? `${attentionCount} need attention` : "No urgent gaps"}
+              </span>
+            </div>
+          ) : null}
         </header>
 
         <div className="summary-grid">
           <div className="summary-column">
-            <article className="summary-card">
+            <article className="summary-card" id="people">
               <div className="summary-card-head">
                 <h2>1. Important people</h2>
-                {editButton("Edit important people", "/onboarding/review")}
+                {editButton("Edit important people", "/onboarding/review", "people")}
               </div>
-              <div className="summary-contact">
-                <span className="summary-avatar lg" aria-hidden="true">
-                  <User size={22} strokeWidth={2} />
-                </span>
-                <div>
-                  <p className="summary-contact-role">
-                    Primary emergency contact
-                  </p>
-                  <p className="summary-contact-name">Emma Chen, Sister</p>
-                  <p className="summary-contact-phone">+1 (206) 555-0189</p>
+              {emergencyContact ? (
+                <div className="summary-contact">
+                  <span className="summary-avatar lg" aria-hidden="true">
+                    <User size={22} strokeWidth={2} />
+                  </span>
+                  <div>
+                    <p className="summary-contact-role">
+                      Primary emergency contact
+                    </p>
+                    <p className="summary-contact-name">
+                      {contactLabel(emergencyContact)}
+                    </p>
+                    <p className="summary-contact-phone">
+                      {emergencyContact.phone ||
+                        emergencyContact.email ||
+                        "Contact detail missing"}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <p className="summary-empty">Add an emergency contact.</p>
+              )}
               <hr className="summary-divider" />
               <p className="summary-subhead">Family members</p>
               <ul className="summary-people">
-                <li>
-                  <span className="summary-avatar" aria-hidden="true">
-                    <User size={16} strokeWidth={2} />
-                  </span>
-                  <span className="summary-person-name">Lily Chen</span>
-                  <span className="summary-person-rel">Daughter</span>
-                </li>
-                <li>
-                  <span className="summary-avatar" aria-hidden="true">
-                    <User size={16} strokeWidth={2} />
-                  </span>
-                  <span className="summary-person-name">Daniel Chen</span>
-                  <span className="summary-person-rel">Son</span>
-                </li>
-                <li>
-                  <span className="summary-avatar" aria-hidden="true">
-                    <User size={16} strokeWidth={2} />
-                  </span>
-                  <span className="summary-person-name">Leo Chen</span>
-                  <span className="summary-person-rel">Nephew</span>
-                </li>
+                {familyMembers.map((person) => (
+                  <li key={person.id}>
+                    <span className="summary-avatar" aria-hidden="true">
+                      <User size={16} strokeWidth={2} />
+                    </span>
+                    <span className="summary-person-name">{person.name || "Unnamed"}</span>
+                    <span className="summary-person-rel">
+                      {person.relationship || "Relationship"}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </article>
 
-            <article className="summary-card">
+            <article className="summary-card" id="assets">
               <div className="summary-card-head">
-                <h2>3. Property</h2>
-                {editButton("Edit property", "/onboarding/property")}
+                <h2>3. Property & assets</h2>
+                {editButton("Edit property and assets", "/onboarding/property", "assets")}
               </div>
-              <div className="summary-contact">
-                <span className="summary-avatar lg" aria-hidden="true">
-                  <Home size={22} strokeWidth={2} />
-                </span>
-                <p className="summary-contact-name">Seattle home</p>
-              </div>
-              <dl className="summary-kv">
-                <div>
-                  <dt>Type</dt>
-                  <dd>Real estate</dd>
+              {primaryAsset ? (
+                <>
+                  <div className="summary-contact">
+                    <span className="summary-avatar lg" aria-hidden="true">
+                      <Home size={22} strokeWidth={2} />
+                    </span>
+                    <p className="summary-contact-name">{primaryAsset.title}</p>
+                  </div>
+                  <dl className="summary-kv">
+                    <div>
+                      <dt>Type</dt>
+                      <dd>{primaryAsset.type}</dd>
+                    </div>
+                    <div>
+                      <dt>Address</dt>
+                      <dd className={primaryAsset.address ? "" : "link"}>
+                        {primaryAsset.address || "Add later"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Documents</dt>
+                      <dd>{primaryAsset.documentsLocation || "Add location"}</dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <div className="summary-items">
+                  <button
+                    className="summary-additem"
+                    onClick={go(isOnboarding ? "/onboarding/property" : profileHref("assets"))}
+                    type="button"
+                  >
+                    <Plus size={15} strokeWidth={2.4} />
+                    <span>Add property or asset</span>
+                  </button>
                 </div>
-                <div>
-                  <dt>Address</dt>
-                  <dd className="link">Add later</dd>
-                </div>
-                <div>
-                  <dt>Documents</dt>
-                  <dd>Blue folder in bedroom drawer</dd>
-                </div>
-              </dl>
+              )}
             </article>
 
-            <article className="summary-card">
+            <article className="summary-card" id="bills">
               <div className="summary-card-head">
                 <h2>5. Bills & subscriptions</h2>
                 {editButton(
                   "Edit bills and subscriptions",
                   "/onboarding/legacy",
+                  "bills",
                 )}
               </div>
               <div className="summary-items">
-                <span className="summary-item">
-                  <span className="summary-item-icon soft">
-                    <Phone size={17} strokeWidth={2} />
+                {compactList(data.bills, 3).map((bill) => (
+                  <span className="summary-item" key={bill.id}>
+                    <span className="summary-item-icon soft">
+                      <CreditCard size={17} strokeWidth={2} />
+                    </span>
+                    <span>{bill.serviceName || "Untitled subscription"}</span>
                   </span>
-                  <span>Phone bill</span>
-                </span>
-                <span className="summary-item">
-                  <span className="summary-item-icon soft">
-                    <CreditCard size={17} strokeWidth={2} />
-                  </span>
-                  <span>Storage unit</span>
-                </span>
+                ))}
                 <button
                   className="summary-additem"
-                  onClick={go("/onboarding/legacy")}
+                  onClick={go(isOnboarding ? "/onboarding/legacy" : profileHref("bills"))}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -184,64 +255,49 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
           </div>
 
           <div className="summary-column">
-            <article className="summary-card">
+            <article className="summary-card" id="documents">
               <div className="summary-card-head">
                 <h2>2. Important documents & clues</h2>
                 {editButton(
                   "Edit important documents and clues",
                   "/onboarding/legacy",
+                  "documents",
                 )}
               </div>
               <div className="summary-items">
-                <span className="summary-item">
-                  <span className="summary-item-icon blue">
-                    <Folder size={18} strokeWidth={2} />
-                  </span>
-                  <span>Blue folder in bedroom drawer</span>
-                </span>
-                <span className="summary-item">
-                  <span className="summary-item-icon blue">
-                    <FileText size={18} strokeWidth={2} />
-                  </span>
-                  <span>House papers</span>
-                </span>
-                <span className="summary-item">
-                  <span className="summary-item-icon blue">
-                    <FileText size={18} strokeWidth={2} />
-                  </span>
-                  <span>Insurance papers</span>
-                </span>
-                <span className="summary-item">
-                  <span className="summary-item-icon blue">
-                    <ImageIcon size={18} strokeWidth={2} />
-                  </span>
-                  <span>Family photo albums</span>
-                </span>
+                {documentItems.length ? (
+                  documentItems.map((item) => (
+                    <span className="summary-item" key={item}>
+                      <span className="summary-item-icon blue">
+                        <Folder size={18} strokeWidth={2} />
+                      </span>
+                      <span>{item}</span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="summary-empty">Add document locations.</span>
+                )}
               </div>
             </article>
 
-            <article className="summary-card">
+            <article className="summary-card" id="digital">
               <div className="summary-card-head">
                 <h2>4. Digital & crypto</h2>
-                {editButton("Edit digital and crypto", "/onboarding/legacy")}
+                {editButton("Edit digital and crypto", "/onboarding/legacy", "digital")}
               </div>
               <ul className="summary-digital">
-                <li>
-                  <GoogleMark />
-                  <span>Google account</span>
-                </li>
-                <li>
-                  <span className="brand-coinbase" aria-hidden="true">
-                    C
-                  </span>
-                  <span>Coinbase</span>
-                </li>
-                <li>
-                  <span className="brand-wallet" aria-hidden="true">
-                    M
-                  </span>
-                  <span>MetaMask</span>
-                </li>
+                {compactList(data.digitalAccounts, 3).map((account) => (
+                  <li key={account.id}>
+                    {account.serviceName.toLowerCase().includes("google") ? (
+                      <GoogleMark />
+                    ) : (
+                      <span className="brand-wallet" aria-hidden="true">
+                        {(account.serviceName || "A").charAt(0)}
+                      </span>
+                    )}
+                    <span>{account.serviceName || "Digital account"}</span>
+                  </li>
+                ))}
               </ul>
               <div className="summary-note">
                 <Lock size={15} strokeWidth={2} />
@@ -249,27 +305,48 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
               </div>
             </article>
 
-            <article className="summary-card">
+            <article className="summary-card" id="routines">
               <div className="summary-card-head">
-                <h2>6. Personal wishes</h2>
-                {editButton("Edit personal wishes", "/journal")}
+                <h2>6. Future routines</h2>
+                {editButton("Edit future routines", "/onboarding/legacy", "routines")}
               </div>
               <div className="summary-items">
-                <span className="summary-item">
-                  <span className="summary-item-icon soft">
-                    <ImageIcon size={17} strokeWidth={2} />
+                {compactList(data.routines, 3).map((routine) => (
+                  <span className="summary-item" key={routine.id}>
+                    <span className="summary-item-icon soft">
+                      <Bell size={17} strokeWidth={2} />
+                    </span>
+                    <span>{routine.title || "Untitled routine"}</span>
                   </span>
-                  <span>Photo albums for daughter</span>
-                </span>
-                <span className="summary-item">
-                  <span className="summary-item-icon soft">
-                    <BookOpen size={17} strokeWidth={2} />
-                  </span>
-                  <span>Family stories for Leo</span>
-                </span>
+                ))}
                 <button
                   className="summary-additem"
-                  onClick={go("/journal")}
+                  onClick={go(isOnboarding ? "/onboarding/legacy" : profileHref("routines"))}
+                  type="button"
+                >
+                  <Plus size={15} strokeWidth={2.4} />
+                  <span>Add routine</span>
+                </button>
+              </div>
+            </article>
+
+            <article className="summary-card" id="wishes">
+              <div className="summary-card-head">
+                <h2>7. Personal wishes</h2>
+                {editButton("Edit personal wishes", "/journal", "wishes")}
+              </div>
+              <div className="summary-items">
+                {compactList(data.wishes, 3).map((wish) => (
+                  <span className="summary-item" key={wish.id}>
+                    <span className="summary-item-icon soft">
+                      <BookOpen size={17} strokeWidth={2} />
+                    </span>
+                    <span>{wish.title || "Untitled wish"}</span>
+                  </span>
+                ))}
+                <button
+                  className="summary-additem"
+                  onClick={go(isOnboarding ? "/journal" : "/journal/new")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />

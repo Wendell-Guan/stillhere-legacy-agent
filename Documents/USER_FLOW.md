@@ -27,7 +27,7 @@
 底部导航栏 (Bottom Nav) 结构更新为：
 
 - **打卡 (Home)**
-- **看板 (Dashboard)**
+- **日记 (Journal)**
 - **我的 (Profile)**
 
 ### 2.1 每日生存确认 (Mood Check-in)
@@ -36,16 +36,18 @@
 - 用户点击心情卡片（Calm、Hopeful 等）并点击“Save check-in”。
 - 该动作重置后台的“断联倒计时”状态机。
 
-### 2.2 日记记录入口与采集 (Voice-First Journal)
+### 2.2 日记列表与记录入口 (Standalone Journal)
 
-- **无缝跳转：** 签到保存后，页面自动 Push/Modal 弹出日记 (Journal) 撰写页，界面提供明确的“跳过”按钮。
-- **盲写/沉浸式录音：** 页面不提供任何文本输入框，直接进入收音状态。屏幕中央仅显示“我在听...” (I'm listening) 以及一个随语音起伏的动态声纹波形图，给予用户明确的录入确定性。
-- 用户完成讲述后，点击结束录制。
+- **独立入口：** Journal 不再由 check-in 自动打开；check-in 只承担生命确认。
+- **列表优先：** 用户从底部导航进入 Journal 后，首先看到按日期倒序排列的日记列表。
+- **右下角新建：** 用户点击底部导航上方右下角的加号按钮后，进入语音记录与 Agent 重写页面。
+- **盲写/沉浸式录音：** 新建页不提供文本输入框，直接进入收音状态。屏幕中央仅显示 “I'm listening” 与随语音变化的视觉反馈。
+- 用户完成讲述后，点击结束录制并进入草稿 review。
 
 ### 2.3 AI 润色、意图拆分与实体链接 (Smart Intent Parsing, Tagging & Linking)
 
 - **多意图拆分 (Intent Routing)：** Agent 在后台不仅对语音转录的文本进行通顺润色，还会通过 LLM 的语义理解能力进行深度意图拆分。它能在一篇漫无目的的日记中，精准剥离出“普通记录”、“资产分配”、“遗嘱说明”以及“社交托付”。
-- **资产提取与链接 (Asset Tagging)：** 识别到资产时打上 `#标签` 并呈蓝色，点击后弹出菜单与 Dashboard 中的实体资产绑定。
+- **资产提取与链接 (Asset Tagging)：** 识别到资产时打上 `#标签` 并呈蓝色，点击后进入 Profile 下的 Legacy Plan 资产上下文。
 - **社交托付识别与提取 (Social Delegation Extraction)：** 当 Agent 识别到特定的嘱托、问候或感谢语义（例如“记得每年给儿子小A祝福生日快乐”、“每年老兵节给老B问候一下”、“我走后别忘了跟护士小C道声谢”），会自动将其高亮为特定视觉样式（例如绿色文本，并带有 ⏰ 倒计时或信封图标）。
 
 #### Routine 自动化参数确认
@@ -58,14 +60,14 @@
 
 用户点击“确认托付”后，该意图即被转换为标准的结构化 Routine 数据，注入后台定时调度系统。
 
-## 3. 状态看板与资产管理 (Dashboard & Asset Management)
+## 3. Legacy Plan 中心 (Profile / My Legacy Plan)
 
-Dashboard 位于底部导航栏的正中央，是整个“代理人系统”的大脑和控制台。
+Dashboard 已从主导航中移除。用户可见的配置中心集中在 Profile 里的 **My Legacy Plan**。
 
 ### 3.1 待办事项引导 (To-Do List & Half-Configured Alert)
 
 - **状态监测：** 由于初期仅通过语音收集了碎片信息，Agent 处于“Half-configured（半配置）”状态。
-- **动态展示：** Dashboard 顶部展示一个醒目的 To-Do List 卡片，明确指出缺失的关键模块（例如：“⚠️ 缺乏紧急联系人配置”、“⚠️ 缺乏个人财产登记”）。
+- **动态展示：** My Legacy Plan 顶部展示 readiness chips 和 attention 状态，明确指出缺失的关键模块（例如：“缺乏紧急联系人配置”、“缺乏个人财产登记”）。
 - **一键导航与消隐：** 点击具体的 To-Do 项可直接跳转至对应表单。当所有核心配置完成后，该 To-Do 列表模块自动隐藏。
 
 ### 3.2 结构化资产登记 (Structured Asset Forms)
@@ -84,28 +86,37 @@ Dashboard 位于底部导航栏的正中央，是整个“代理人系统”的�
 
 ### 3.4 基础状态监控
 
-- 展示 Agent 的 API 消耗余额、服务器状态，以及断联倒计时的健康度。
+- Profile 首页展示账户身份、紧急联系人状态、check-in health、delivery locked 状态，以及断联阈值。
+- Agent/API 用量不再作为 Profile 首屏主卡，仅保留在 Account settings / API usage 中。
 
 ### 3.5 社交托付调度中心 (Social Routines Center)
 
-- **自动化任务看板：** 在 Dashboard 页面提供一个专门的 Tab 或列表，集中展示所有通过 Journal 对话或日记沉淀下来的“社交托付任务”。
+- **自动化任务看板：** 在 My Legacy Plan 页面提供 Future routines 卡片，集中展示所有通过 Journal 对话或日记沉淀下来的“社交托付任务”。
 - **结构化呈现与管理：** 用户可以一目了然地看到即将或未来生效的时间表（例如：列表展示为 `[每年 8月13日] -> 拨打电话给 [小A] -> 传达 [生日祝福]`）。
 - **全局控制：** 即使这些托付是在不同日期的多篇日记里“随口”设立的，用户也能在这个面板里统一进行全局审视、修改频次、更改联系方式、甚至一键暂停/删除某个托付任务，确保 Agent 的行为完全受控。
 
-## 4. 代理人深度配置 (Profile / Legacy Setup)
+## 4. 账户、安全与代理人设置 (Profile)
 
-### 4.1 身份与口吻设定 (Persona Switch)
+Profile 首页现在是轻量账户与安全入口，不再承载完整 Dashboard。
+
+### 4.1 账户身份 (Account Identity)
+
+- 顶部展示 Firebase Auth 用户信息：头像/首字母、显示名或邮箱、登录方式、验证状态。
+- 未配置或测试环境可显示稳定的 demo fallback。
+
+### 4.2 身份与口吻设定 (Persona Switch)
 
 - 用户选择离世后 Agent 的行为模式：
   - **第一人称分身：** 模仿自己。
   - **第三人称管家：** 专业代理人。
+- 该设置不再占用 Profile 首屏，后续应进入 settings 或 Legacy Plan 的 AI drafting preferences。
 
-### 4.2 紧急联系人与阈值管理
+### 4.3 紧急联系人与阈值管理
 
 - 录入紧急联系人电话/WhatsApp。
 - 设定触发预警的断联天数（如 3 天强提醒，7 天联系紧急联系人确认）。
 
-### 4.3 终极密语设定 (The "Open Sesame")
+### 4.4 终极密语设定 (The "Open Sesame")
 
 - 为特定的亲友设定专属验证暗号，用于未来解锁私密的语音/日记留言。
 

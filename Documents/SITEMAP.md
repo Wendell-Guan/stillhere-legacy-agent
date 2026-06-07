@@ -12,16 +12,16 @@
 │
 ├── 1. Public & Auth
 │   ├── /login
-│   │   ├── Continue with Google ──────────────────> /onboarding/live
+│   │   ├── Continue with Google ──────────────────> Firebase Google sign-in
 │   │   ├── Sign in with Email ────────────────────> /login/email
 │   │   └── Forgot password ───────────────────────> # (placeholder)
 │   ├── /login/email
 │   │   ├── Back ──────────────────────────────────> /login
-│   │   └── Submit ────────────────────────────────> /onboarding/live
+│   │   └── Submit ────────────────────────────────> Firebase sign-in/sign-up
 │   └── /auth/verify
 │       ├── Back to sign in ───────────────────────> /login
 │       ├── Continue to check-in ──────────────────> /home
-│       └── Review setup status ───────────────────> /dashboard
+│       └── Review legacy plan ────────────────────> /profile/plan
 │
 ├── 2. Onboarding
 │   ├── /onboarding/live
@@ -54,50 +54,48 @@
 │   │   ├── Journal ───────────────────────────────> /journal
 │   │   └── Profile ───────────────────────────────> /profile
 │   │
-│   ├── 3.1 Check-in
+│   ├── 3.1 Check-in & Journal
 │   │   ├── /home
 │   │   │   ├── Mood radio group: Calm / Hopeful / Tired / Grateful
 │   │   │   └── Save check-in
 │   │   │       └── local saved mood message
 │   │   └── /journal
-│   │       ├── Cancel ────────────────────────────> /home
-│   │       ├── Simulated voice recording/review
-│   │       ├── Routine phrase opens local modal
-│   │       └── Save draft ────────────────────────> local saved state
+│   │       ├── Date-sorted journal list
+│   │       └── Create journal entry ──────────────> /journal/new
+│   │           ├── Cancel ────────────────────────> /journal
+│   │           ├── Simulated voice recording/review
+│   │           ├── Asset tag ─────────────────────> /profile/plan#assets
+│   │           ├── Routine phrase opens local modal
+│   │           └── Save draft ────────────────────> /journal
 │   │
-│   ├── 3.2 Dashboard
+│   ├── 3.2 Deprecated Dashboard Compatibility
 │   │   ├── /dashboard
-│   │   │   ├── Demo setup/liveness data
-│   │   │   ├── Add emergency contact ─────────────> /profile
-│   │   │   ├── Add protected assets ──────────────> /dashboard/assets
-│   │   │   ├── Set recipient unlock phrase ───────> /profile/secret
-│   │   │   └── Check reminder settings ───────────> /profile/settings
+│   │   │   └── redirect ──────────────────────────> /profile
 │   │   ├── /dashboard/assets
-│   │   │   ├── Back ──────────────────────────────> /dashboard
-│   │   │   └── Add New Asset ─────────────────────> /dashboard/assets/new
+│   │   │   └── redirect ──────────────────────────> /profile/plan
 │   │   ├── /dashboard/assets/new
-│   │   │   ├── Back ──────────────────────────────> /dashboard/assets
-│   │   │   └── Save Asset ────────────────────────> /dashboard/assets
+│   │   │   └── redirect ──────────────────────────> /profile/plan
 │   │   ├── /dashboard/routines
-│   │   │   ├── Back ──────────────────────────────> /dashboard
-│   │   │   └── Create New Routine ────────────────> /dashboard/routines/new
+│   │   │   └── redirect ──────────────────────────> /profile/plan
 │   │   └── /dashboard/routines/new
-│   │       ├── Back ──────────────────────────────> /dashboard/routines
-│   │       └── Schedule Routine ──────────────────> /dashboard/routines
+│   │       └── redirect ──────────────────────────> /profile/plan
 │   │
 │   └── 3.3 Profile
 │       ├── /profile
-│       │   ├── LLM API usage card ────────────────> /profile/settings/usage
-│       │   ├── Agent persona toggle ──────────────> local state
-│       │   ├── Emergency contact demo add ────────> local state
+│       │   ├── Account identity from Firebase Auth/demo fallback
+│       │   ├── My Legacy Plan ────────────────────> /profile/plan
+│       │   ├── Emergency contact status
+│       │   ├── Check-in health and locked delivery status
 │       │   ├── Disconnection thresholds summary
-│       │   ├── My legacy plan ────────────────────> /profile/summary
 │       │   ├── Recipient unlock phrase ───────────> /profile/secret
-│       │   └── Account settings ──────────────────> /profile/settings
-│       ├── /profile/summary
+│       │   ├── Account settings ──────────────────> /profile/settings
+│       │   └── API usage ─────────────────────────> /profile/settings/usage
+│       ├── /profile/plan
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   ├── Done ──────────────────────────────> /profile
-│       │   └── Edit cards ────────────────────────> onboarding setup surfaces and /journal
+│       │   └── Cards for people, assets, documents, accounts, bills, routines, wishes
+│       ├── /profile/summary
+│       │   └── redirect ──────────────────────────> /profile/plan
 │       ├── /profile/secret
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   └── Update Phrase ─────────────────────> local button
@@ -127,9 +125,9 @@
 | Route | Module | Current implementation |
 | --- | --- | --- |
 | `/` | Entry | Redirects to `/login`. |
-| `/login` | Public & Auth | Branding, Google CTA to onboarding, email CTA to `/login/email`. |
-| `/login/email` | Public & Auth | Email/password form; submit routes to `/onboarding/live`. |
-| `/auth/verify` | Public & Auth | Account verification placeholder; no private legacy unlock. |
+| `/login` | Public & Auth | Branding, Google sign-in, email CTA to `/login/email`. |
+| `/login/email` | Public & Auth | Firebase email/password sign-in and sign-up form. |
+| `/auth/verify` | Public & Auth | Account verification placeholder; no private legacy unlock; links to `/profile/plan`. |
 | `/onboarding/live` | Onboarding | Live conversation prototype with transcript, extraction chips, waveform, and next step to review. |
 | `/onboarding/review` | Onboarding | Editable important-people review. |
 | `/onboarding/legacy` | Onboarding | Legacy/document collection conversation. |
@@ -137,14 +135,16 @@
 | `/onboarding/summary` | Onboarding | Compatibility view for the shared My Legacy Plan summary; save finishes onboarding. |
 | `/onboarding/success` | Onboarding | Completion screen linking to `/home`. |
 | `/home` | Main App | Daily mood check-in; save action updates local saved mood message. |
-| `/journal` | Main App | Voice journal simulation with review-only transcript and routine modal. |
-| `/dashboard` | Main App | Setup readiness, missing tasks, demo liveness state, locked delivery notice. |
-| `/dashboard/assets` | Main App | Demo asset list and product disclaimer. |
-| `/dashboard/assets/new` | Main App | New asset form; simulated save returns to asset list. |
-| `/dashboard/routines` | Main App | Demo social routines list. |
-| `/dashboard/routines/new` | Main App | New routine form; simulated save returns to routines list. |
-| `/profile` | Main App | Legacy setup hub with API usage card, persona toggle, contact demo, thresholds, and setup links. |
-| `/profile/summary` | Main App | Canonical My Legacy Plan summary for people, documents, property, accounts, subscriptions, and wishes. |
+| `/journal` | Main App | Date-sorted journal list with create-entry FAB. |
+| `/journal/new` | Main App | Voice journal recording/review with inline asset and routine entities. |
+| `/dashboard` | Compatibility | Redirects to `/profile`. |
+| `/dashboard/assets` | Compatibility | Redirects to `/profile/plan`. |
+| `/dashboard/assets/new` | Compatibility | Redirects to `/profile/plan`. |
+| `/dashboard/routines` | Compatibility | Redirects to `/profile/plan`. |
+| `/dashboard/routines/new` | Compatibility | Redirects to `/profile/plan`. |
+| `/profile` | Main App | Account identity, My Legacy Plan CTA, safety status, thresholds, and account links. |
+| `/profile/plan` | Main App | Canonical My Legacy Plan center for people, assets, documents, accounts, subscriptions, routines, and wishes. |
+| `/profile/summary` | Compatibility | Redirects to `/profile/plan`. |
 | `/profile/secret` | Main App | Recipient unlock phrase screen. |
 | `/profile/settings` | Main App | Language, reminders, billing/API quota link, sign out. |
 | `/profile/settings/usage` | Main App | LLM API token usage, budget breakdown, and recent AI calls. |

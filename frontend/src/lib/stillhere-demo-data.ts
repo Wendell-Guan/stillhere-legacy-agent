@@ -83,7 +83,7 @@ export const setupTasks: SetupTask[] = [
     label: "Add protected assets",
     description: "Start the list of accounts, property, and fallback instructions recipients may need.",
     status: "partial",
-    href: "/dashboard/assets",
+    href: "/profile/plan#assets",
     Icon: Briefcase,
   },
   {
@@ -99,7 +99,7 @@ export const setupTasks: SetupTask[] = [
     label: "Review social routines",
     description: "Confirm birthday, thanks, farewell, or check-in routines before they can be scheduled.",
     status: "partial",
-    href: "/dashboard/routines",
+    href: "/profile/plan#routines",
     Icon: Bell,
   },
 ];
