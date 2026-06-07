@@ -27,7 +27,7 @@ test.describe("app shell", () => {
   test.describe("owner route navigation", () => {
     const ownerRoutes = [
       { path: "/home", label: "Check-in" },
-      { path: "/dashboard", label: "Dashboard" },
+      { path: "/journal", label: "Journal" },
       { path: "/profile", label: "Profile" },
     ];
 

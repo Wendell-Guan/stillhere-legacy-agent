@@ -11,6 +11,7 @@ export default function JournalPage() {
   const [isRecording, setIsRecording] = useState(true);
   const [showReview, setShowReview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   const [showRoutineModal, setShowRoutineModal] = useState(false);
 
   useEffect(() => {
@@ -32,7 +33,8 @@ export default function JournalPage() {
   const handleSave = async () => {
     setIsSaving(true);
     await new Promise(r => setTimeout(r, 1000));
-    router.push('/dashboard');
+    setIsSaving(false);
+    setIsSaved(true);
   };
 
   return (
@@ -57,10 +59,10 @@ export default function JournalPage() {
       {!showReview && (
         <div className="flex-1 flex flex-col items-center justify-center relative z-10 px-8">
           <h2 className="text-3xl font-serif font-bold text-[var(--ink)] mb-4 text-center">
-            {isRecording ? "I'm listening..." : "Processing..."}
+            {isRecording ? "Record your 遗嘱" : "Processing..."}
           </h2>
           <p className="text-[var(--muted)] text-center max-w-[250px] leading-relaxed mb-16">
-            Speak naturally. StillHere will draft suggestions for review, not durable setup writes.
+            Speak your final wishes, instructions, and legacy notes. Journal is now separate from the daily life check.
           </p>
 
           {/* Dynamic Waveform Simulation */}
@@ -93,12 +95,12 @@ export default function JournalPage() {
           <div className="bg-white/90 backdrop-blur-xl rounded-3xl p-6 shadow-xl border border-purple-100/50 flex-1 flex flex-col">
             <h3 className="text-sm font-bold text-purple-600 uppercase tracking-wider mb-4 flex items-center gap-2">
               <Check size={16} /> 
-              Review-only transcript & intents
+              Review your 遗嘱 draft
             </h3>
             
             <div className="flex-1 space-y-4 text-lg leading-relaxed text-[var(--ink)] font-medium overflow-y-auto">
               <p>
-                Today was a peaceful day. I spent most of the afternoon gardening. 
+                I want this record to explain my wishes clearly and help my family understand what matters.
               </p>
               <p>
                 Oh, I need to make sure the 
@@ -121,7 +123,7 @@ export default function JournalPage() {
 
             <div className="mt-6 pt-6 border-t border-gray-100 flex gap-3">
               <p className="sr-only">
-                Suggestions require user approval before any later durable setup write.
+                Journal entries are standalone will and legacy notes, separate from the daily check-in.
               </p>
               <button 
                 onClick={() => { setIsRecording(true); setShowReview(false); }}
@@ -131,10 +133,10 @@ export default function JournalPage() {
               </button>
               <button 
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || isSaved}
                 className="flex-[2] py-4 rounded-xl font-bold text-white bg-gradient-to-r from-purple-500 to-purple-600 hover:shadow-lg transition-all flex justify-center items-center gap-2"
               >
-                {isSaving ? "Saving..." : "Save Journal"}
+                {isSaving ? "Saving..." : isSaved ? "Saved" : "Save 遗嘱 draft"}
               </button>
             </div>
           </div>

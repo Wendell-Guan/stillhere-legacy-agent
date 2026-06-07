@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutDashboard, User } from "lucide-react";
+import { BookOpen, Home, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 type NavItem = {
@@ -13,7 +13,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { href: "/home", label: "Check-in", icon: Home },
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/journal", label: "Journal", icon: BookOpen },
   { href: "/profile", label: "Profile", icon: User },
 ];
 
