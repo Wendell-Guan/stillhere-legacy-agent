@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Bell, EyeClosed, Flower, Heart, Leaf, SunMedium } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { StillHereLogo } from "@/components/StillHereLogo";
+import { AppHeader, AppScreen } from "@/components/AppUI";
 import { createCheckIn, type CheckInMood } from "@/lib/stillhere-data";
 
 type Mood = {
@@ -45,25 +45,13 @@ export default function HomePage() {
   };
 
   return (
-    <div className="checkin-screen">
-      <header className="checkin-topbar">
-        <div className="checkin-brand" aria-label="StillHere">
-          <StillHereLogo className="checkin-brand-logo" priority />
-          <span>StillHere</span>
-        </div>
-        <button
-          aria-label="Notifications"
-          className="checkin-icon-button"
-          type="button"
-        >
-          <Bell size={22} strokeWidth={2.2} />
-        </button>
-      </header>
-
-      <section className="checkin-greeting">
-        <h1>Good evening, Wendell</h1>
-        <p>Friday, June 5</p>
-      </section>
+    <AppScreen aria-label="Daily check-in" className="checkin-screen">
+      <AppHeader
+        icon={Bell}
+        iconLabel="Notifications"
+        subtitle="Good evening, Wendell · Friday, June 5"
+        title="Check-in"
+      />
 
       <section className="mood-stage">
         <div className="mood-rainbow" aria-hidden="true" />
@@ -115,6 +103,6 @@ export default function HomePage() {
       </section>
 
       <div className="checkin-florals" aria-hidden="true" />
-    </div>
+    </AppScreen>
   );
 }

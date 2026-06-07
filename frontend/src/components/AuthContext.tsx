@@ -29,6 +29,7 @@ const publicPaths = new Set([
 ]);
 
 const onboardedKey = (uid: string) => `stillhere_onboarded_${uid}`;
+const isDemoAuth = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
 
 export const markOnboarded = (uid: string) => {
   try {
@@ -52,11 +53,16 @@ const hasCompletedOnboarding = (user: User): boolean => {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(isFirebaseConfigured);
+  const [loading, setLoading] = useState(isFirebaseConfigured && !isDemoAuth);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
+    if (isDemoAuth) {
+      sessionStorage.removeItem("firebase_id_token");
+      return;
+    }
+
     if (!isFirebaseConfigured || !auth) {
       sessionStorage.removeItem("firebase_id_token");
       return;
@@ -87,6 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (isDemoAuth) return;
     if (!isFirebaseConfigured) return;
     if (loading) return;
 
@@ -103,6 +110,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setLoading(true);
     try {
+      if (isDemoAuth) {
+        setUser(null);
+        setToken(null);
+        sessionStorage.removeItem("firebase_id_token");
+        router.push("/login");
+        return;
+      }
+
       await auth?.signOut();
       router.push("/login");
     } catch (error) {

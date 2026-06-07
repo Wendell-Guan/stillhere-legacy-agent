@@ -1,47 +1,52 @@
 "use client";
 
-import { ArrowLeft, KeyRound } from "lucide-react";
-import Link from "next/link";
+import { KeyRound } from "lucide-react";
+import {
+  AppButton,
+  AppCard,
+  AppHeader,
+  AppScreen,
+  IconBadge,
+} from "@/components/AppUI";
 import { useStillHereData } from "@/lib/stillhere-data";
 
 export default function SecretPage() {
   const { data, updateSettings } = useStillHereData();
 
   return (
-    <section className="w-full flex-1 pt-8 px-6 pb-24 relative overflow-x-hidden bg-[#fbf2e7]" aria-label="Secret Key">
-      <header className="flex items-center justify-between mb-8">
-        <Link href="/profile" className="w-10 h-10 flex items-center justify-center rounded-full bg-white/50 text-[var(--ink)] hover:bg-white transition-colors">
-          <ArrowLeft size={20} />
-        </Link>
-        <span className="font-serif font-bold text-xl text-[var(--ink)]">Open Sesame</span>
-        <div className="w-10"></div>
-      </header>
+    <AppScreen aria-label="Recipient unlock phrase">
+      <AppHeader backHref="/profile" title="Unlock phrase" variant="detail" />
 
-      <div className="flex flex-col items-center justify-center text-center mt-12 mb-8">
-        <div className="w-20 h-20 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 mb-6 shadow-inner">
-          <KeyRound size={40} />
-        </div>
-        <h2 className="text-2xl font-serif font-bold text-[var(--ink)] mb-3">Recipient unlock phrase</h2>
-        <p className="text-[var(--muted)] text-sm px-4 leading-relaxed">
-          Set a phrase for future scoped recipient unlock flows. This demo does not reveal sensitive legacy data.
-        </p>
+      <div className="app-section-stack">
+        <AppCard>
+          <div className="flex flex-col items-center text-center">
+            <IconBadge className="h-16 w-16" icon={KeyRound} />
+            <h2 className="mt-5 font-serif text-2xl font-bold leading-tight text-[var(--ink)]">
+              Recipient unlock phrase
+            </h2>
+            <p className="mt-3 max-w-[290px] text-sm leading-6 text-[#6f6880]">
+              Set a phrase for future scoped recipient unlock flows. This demo
+              does not reveal sensitive legacy data.
+            </p>
+          </div>
+        </AppCard>
+
+        <AppCard>
+          <label className="block text-sm font-bold text-[var(--ink)]">
+            Secret passphrase
+          </label>
+          <input
+            className="mt-2 min-h-12 w-full rounded-xl border border-[var(--app-line)] bg-[#f8f5fb] px-4 font-mono text-sm text-[var(--ink)] outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[rgba(135,81,181,0.18)]"
+            onChange={(event) =>
+              updateSettings({ secretPassphrase: event.target.value })
+            }
+            type="text"
+            value={data.settings.secretPassphrase}
+          />
+        </AppCard>
+
+        <AppButton className="w-full">Update phrase</AppButton>
       </div>
-
-      <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-purple-100 p-5 shadow-sm mb-6">
-        <label className="block text-sm font-bold text-[var(--ink)] mb-2">Secret Passphrase</label>
-        <input 
-          type="text" 
-          onChange={(event) =>
-            updateSettings({ secretPassphrase: event.target.value })
-          }
-          value={data.settings.secretPassphrase}
-          className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-purple-400 font-mono" 
-        />
-      </div>
-
-      <button className="w-full py-4 rounded-xl font-bold text-white bg-[var(--ink)] shadow-md hover:bg-black transition-colors">
-        Update Phrase
-      </button>
-    </section>
+    </AppScreen>
   );
 }

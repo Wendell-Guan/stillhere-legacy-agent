@@ -82,7 +82,6 @@ test.describe("app shell", () => {
       return {
         frame: read(".app-frame"),
         florals: read(".checkin-florals"),
-        logo: read(".checkin-brand-logo"),
         panel: read(".mood-panel"),
         screen: read(".checkin-screen"),
         grid: read(".mood-grid"),
@@ -94,14 +93,12 @@ test.describe("app shell", () => {
 
     expect(styles.screen).toMatchObject({
       display: "block",
-      paddingTop: "40px",
+      paddingTop: "30px",
       position: "relative",
     });
     expect(styles.screen?.backgroundImage).not.toBe("none");
-    expect(styles.logo?.width).toBe("34px");
-    expect(styles.logo?.height).toBe("34px");
     expect(styles.grid?.display).toBe("grid");
-    expect(styles.save?.height).toBe("64px");
+    expect(styles.save?.height).toBe("52px");
 
     if (!styles.frame || !styles.panel || !styles.florals) {
       throw new Error("Expected Check-in frame, mood panel, and floral layer to render.");

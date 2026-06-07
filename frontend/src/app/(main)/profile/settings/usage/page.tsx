@@ -1,5 +1,6 @@
+"use client";
+
 import {
-  ArrowLeft,
   BarChart3,
   Brain,
   DatabaseZap,
@@ -9,7 +10,12 @@ import {
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import Link from "next/link";
+import {
+  AppCard,
+  AppHeader,
+  AppScreen,
+  IconBadge,
+} from "@/components/AppUI";
 
 type UsageBreakdown = {
   id: string;
@@ -101,20 +107,10 @@ const usageEvents: UsageEvent[] = [
 
 export default function UsagePage() {
   return (
-    <section aria-label="LLM API token usage" className="relative flex-1 overflow-x-hidden px-6 pb-24 pt-8">
-      <header className="mb-7 flex items-center justify-between">
-        <Link
-          aria-label="Back to settings"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/70 text-[var(--ink)] transition hover:bg-white"
-          href="/profile/settings"
-        >
-          <ArrowLeft aria-hidden="true" size={20} />
-        </Link>
-        <span className="font-serif text-xl font-bold text-[var(--ink)]">API usage</span>
-        <div aria-hidden="true" className="w-10" />
-      </header>
+    <AppScreen aria-label="LLM API token usage">
+      <AppHeader backHref="/profile/settings" title="API usage" variant="detail" />
 
-      <section className="rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-[var(--shadow-soft)]">
+      <AppCard>
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold text-[var(--muted)]">
@@ -151,7 +147,7 @@ export default function UsagePage() {
             <p className="mt-1 text-lg font-bold text-[var(--ink)]">318K tokens</p>
           </div>
         </div>
-      </section>
+      </AppCard>
 
       <section className="mt-7">
         <div className="mb-3 flex items-center gap-2">
@@ -161,11 +157,9 @@ export default function UsagePage() {
 
         <div className="space-y-3">
           {usageBreakdown.map(({ id, label, detail, tokens, percent, Icon }) => (
-            <div className="rounded-2xl border border-[var(--border-soft)] bg-white/88 p-4 shadow-sm" key={id}>
+            <AppCard className="p-4" key={id}>
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-[#f8f2fb] text-[var(--accent)]">
-                  <Icon aria-hidden="true" size={20} />
-                </span>
+                <IconBadge icon={Icon} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -179,7 +173,7 @@ export default function UsagePage() {
                   </div>
                 </div>
               </div>
-            </div>
+            </AppCard>
           ))}
         </div>
       </section>
@@ -192,7 +186,7 @@ export default function UsagePage() {
 
         <div className="space-y-3">
           {usageEvents.map(({ id, label, time, model, prompt, response, thinking, total }) => (
-            <div className="rounded-2xl border border-[var(--border-soft)] bg-white/88 p-4 shadow-sm" key={id}>
+            <AppCard className="p-4" key={id}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-semibold text-[var(--ink)]">{label}</h3>
@@ -216,7 +210,7 @@ export default function UsagePage() {
                   <dd className="mt-1 font-bold text-[var(--ink)]">{thinking}</dd>
                 </div>
               </dl>
-            </div>
+            </AppCard>
           ))}
         </div>
       </section>
@@ -225,6 +219,6 @@ export default function UsagePage() {
         Demo counts mirror provider usage metadata after completed model calls. Prompt-size estimates can differ from
         final billing usage.
       </p>
-    </section>
+    </AppScreen>
   );
 }

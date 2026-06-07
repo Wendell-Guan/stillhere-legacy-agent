@@ -4,6 +4,12 @@ import type { CSSProperties, KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Mic, SquareSquare, X } from "lucide-react";
+import {
+  AppButton,
+  AppCard,
+  AppHeader,
+  AppScreen,
+} from "@/components/AppUI";
 
 const waveformHeights = [24, 48, 36, 64, 42, 58, 30, 52, 26];
 
@@ -59,26 +65,17 @@ export default function NewJournalEntryPage() {
   };
 
   return (
-    <section
-      aria-label="New journal entry"
-      className="relative flex w-full flex-1 flex-col overflow-x-hidden bg-[linear-gradient(180deg,#fff6fb_0%,#fffaf4_46%,#f9efe3_100%)]"
-    >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(185,129,255,0.18),transparent_42%)]" />
-
-      <header className="relative z-10 flex items-center justify-between p-5">
-        <button
-          className="text-sm font-medium text-[var(--muted)] transition hover:text-[var(--ink)]"
-          onClick={() => router.push("/journal")}
-          type="button"
-        >
-          Cancel
-        </button>
-        <span className="font-serif font-bold text-[var(--ink)]">Journal</span>
-        <div className="w-12" />
-      </header>
+    <AppScreen aria-label="New journal entry" className="flex flex-col">
+      <AppHeader
+        backLabel="Cancel"
+        backVariant="text"
+        onBack={() => router.push("/journal")}
+        title="Journal"
+        variant="detail"
+      />
 
       {!showReview && (
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-8 pb-8">
+        <div className="flex flex-1 flex-col items-center justify-center px-4 pb-8">
           <h1 className="mb-4 text-center font-serif text-3xl font-bold text-[var(--ink)]">
             {isRecording ? "Record your entry" : "Processing..."}
           </h1>
@@ -117,8 +114,8 @@ export default function NewJournalEntryPage() {
       )}
 
       {showReview && (
-        <div className="relative z-10 flex flex-1 flex-col px-5 pb-6">
-          <div className="flex flex-1 flex-col rounded-[24px] border border-purple-100/50 bg-white/90 p-6 shadow-[0_20px_42px_rgba(80,68,120,0.14)] backdrop-blur-xl">
+        <div className="flex flex-1 flex-col pb-6">
+          <AppCard className="flex flex-1 flex-col rounded-[var(--radius-xl)] p-6">
             <h1 className="mb-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-purple-600">
               <Check size={16} />
               Review your draft
@@ -161,27 +158,26 @@ export default function NewJournalEntryPage() {
                 Journal entries are standalone notes, separate from the daily
                 check-in.
               </p>
-              <button
-                className="flex-1 rounded-xl bg-gray-50 py-4 font-bold text-[var(--muted)] transition-colors hover:bg-gray-100"
+              <AppButton
+                className="flex-1"
                 onClick={() => {
                   setIsRecording(true);
                   setShowReview(false);
                   setIsSaved(false);
                 }}
-                type="button"
+                variant="ghost"
               >
                 Retake
-              </button>
-              <button
-                className="flex-[2] rounded-xl bg-gradient-to-r from-purple-500 to-purple-600 py-4 font-bold text-white transition-all hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-75"
+              </AppButton>
+              <AppButton
+                className="flex-[2]"
                 disabled={isSaving || isSaved}
                 onClick={handleSave}
-                type="button"
               >
                 {isSaving ? "Saving..." : isSaved ? "Saved" : "Save draft"}
-              </button>
+              </AppButton>
             </div>
-          </div>
+          </AppCard>
         </div>
       )}
 
@@ -231,16 +227,15 @@ export default function NewJournalEntryPage() {
               </div>
             </div>
 
-            <button
-              className="w-full rounded-xl bg-[var(--ink)] py-4 font-bold text-white shadow-md transition-colors hover:bg-black"
+            <AppButton
+              className="w-full"
               onClick={() => setShowRoutineModal(false)}
-              type="button"
             >
               Confirm Delegation
-            </button>
+            </AppButton>
           </div>
         </div>
       )}
-    </section>
+    </AppScreen>
   );
 }

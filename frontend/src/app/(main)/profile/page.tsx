@@ -3,7 +3,6 @@
 import {
   AlertTriangle,
   BookOpen,
-  ChevronRight,
   Clock3,
   HeartPulse,
   KeyRound,
@@ -13,83 +12,21 @@ import {
   Settings,
   ShieldAlert,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import type { User as FirebaseUser } from "firebase/auth";
 import Link from "next/link";
 import { useState } from "react";
+import {
+  ActionRow,
+  AppButton,
+  AppCard,
+  AppHeader,
+  AppScreen,
+  IconBadge,
+} from "@/components/AppUI";
 import { useAuth } from "@/components/AuthContext";
 import { livenessSummary, productDisclaimer } from "@/lib/stillhere-demo-data";
 import type { StillHereData } from "@/lib/stillhere-data";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
-
-type IconTone = "accent" | "danger" | "success" | "warning" | "neutral";
-
-type ProfileIconProps = {
-  icon: LucideIcon;
-  tone?: IconTone;
-};
-
-type ProfileActionLinkProps = {
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  title: string;
-  tone?: IconTone;
-};
-
-const cardClass =
-  "rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-sm";
-const interactiveCardClass = `${cardClass} transition hover:-translate-y-0.5 hover:shadow-md`;
-
-const iconToneClass: Record<IconTone, string> = {
-  accent: "bg-purple-50 text-[var(--accent)]",
-  danger: "bg-red-50 text-red-600",
-  neutral: "bg-gray-50 text-[var(--muted)]",
-  success: "bg-emerald-50 text-emerald-700",
-  warning: "bg-amber-50 text-amber-700",
-};
-
-function ProfileIcon({ icon: Icon, tone = "accent" }: ProfileIconProps) {
-  return (
-    <span
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${iconToneClass[tone]}`}
-    >
-      <Icon aria-hidden="true" size={20} strokeWidth={2.2} />
-    </span>
-  );
-}
-
-function ProfileActionLink({
-  description,
-  href,
-  icon,
-  title,
-  tone = "accent",
-}: ProfileActionLinkProps) {
-  return (
-    <Link
-      className={`${interactiveCardClass} flex items-center justify-between gap-4`}
-      href={href}
-    >
-      <span className="flex min-w-0 items-center gap-4">
-        <ProfileIcon icon={icon} tone={tone} />
-        <span className="min-w-0">
-          <span className="block font-bold leading-5 text-[var(--ink)]">
-            {title}
-          </span>
-          <span className="mt-1 block text-sm leading-5 text-[var(--muted)]">
-            {description}
-          </span>
-        </span>
-      </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="shrink-0 text-[var(--muted)]"
-        size={20}
-      />
-    </Link>
-  );
-}
 
 function getAccountName(user: FirebaseUser | null) {
   if (user?.displayName?.trim()) {
@@ -224,19 +161,17 @@ export default function ProfilePage() {
   };
 
   return (
-    <section
+    <AppScreen
       aria-label="StillHere account and safety"
-      className="relative flex-1 overflow-x-hidden px-6 pb-24 pt-10"
     >
-      <header className="mb-5">
-        <h1 className="font-serif text-3xl font-semibold leading-tight text-[var(--ink)]">
-          Profile
-        </h1>
-      </header>
+      <AppHeader
+        subtitle="Account, safety, and legacy controls"
+        title="Profile"
+      />
 
-      <section
+      <AppCard
         aria-label="Account identity"
-        className={`${cardClass} mb-5 overflow-hidden`}
+        className="mb-4 overflow-hidden"
       >
         <div className="flex items-center gap-4">
           <span
@@ -279,16 +214,16 @@ export default function ProfilePage() {
             </span>
           </span>
         </div>
-      </section>
+      </AppCard>
 
-      <section className="space-y-4">
+      <section className="app-section-stack">
         <Link
-          className={`${interactiveCardClass} block`}
+          className="app-card app-card-interactive block"
           href="/profile/plan"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-4">
-              <ProfileIcon icon={BookOpen} />
+              <IconBadge icon={BookOpen} />
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-[var(--ink)]">
                   My Legacy Plan
@@ -298,11 +233,6 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-            <ChevronRight
-              aria-hidden="true"
-              className="mt-1 shrink-0 text-[var(--muted)]"
-              size={20}
-            />
           </div>
 
           <div className="mt-4 flex items-end justify-between gap-4">
@@ -335,9 +265,9 @@ export default function ProfilePage() {
           </div>
         </Link>
 
-        <div className={cardClass}>
+        <AppCard>
           <div className="flex items-start gap-4">
-            <ProfileIcon
+            <IconBadge
               icon={ShieldAlert}
               tone={emergencyContact ? "success" : "danger"}
             />
@@ -352,12 +282,12 @@ export default function ProfilePage() {
               </p>
             </div>
           </div>
-        </div>
+        </AppCard>
 
         <div className="grid grid-cols-1 gap-4">
-          <div className={cardClass}>
+          <AppCard>
             <div className="flex items-start gap-4">
-              <ProfileIcon icon={HeartPulse} tone="success" />
+              <IconBadge icon={HeartPulse} tone="success" />
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-[var(--ink)]">
                   Check-in health is {livenessSummary.label}
@@ -368,11 +298,11 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-          </div>
+          </AppCard>
 
-          <div className={cardClass}>
+          <AppCard>
             <div className="flex items-start gap-4">
-              <ProfileIcon icon={LockKeyhole} tone="neutral" />
+              <IconBadge icon={LockKeyhole} tone="neutral" />
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-[var(--ink)]">
                   Delivery remains locked
@@ -383,12 +313,12 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-          </div>
+          </AppCard>
         </div>
 
-        <div className={cardClass}>
+        <AppCard>
           <div className="flex items-start gap-4">
-            <ProfileIcon icon={Clock3} tone="warning" />
+            <IconBadge icon={Clock3} tone="warning" />
             <div className="min-w-0">
               <h2 className="text-lg font-bold text-[var(--ink)]">
                 Disconnection thresholds
@@ -400,16 +330,16 @@ export default function ProfilePage() {
               </p>
             </div>
           </div>
-        </div>
+        </AppCard>
 
-        <ProfileActionLink
+        <ActionRow
           description="Set a phrase for future scoped unlock flows"
           href="/profile/secret"
           icon={KeyRound}
           title="Recipient unlock phrase"
         />
 
-        <ProfileActionLink
+        <ActionRow
           description="Language and reminder preferences"
           href="/profile/settings"
           icon={Settings}
@@ -423,14 +353,14 @@ export default function ProfilePage() {
       </p>
 
       <section className="mt-5">
-        <button
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"
+        <AppButton
+          className="w-full"
           onClick={() => setShowSignOutConfirm(true)}
-          type="button"
+          variant="danger"
         >
           <LogOut aria-hidden="true" size={17} strokeWidth={2.4} />
           Sign out
-        </button>
+        </AppButton>
       </section>
 
       {showSignOutConfirm ? (
@@ -440,11 +370,9 @@ export default function ProfilePage() {
           className="fixed inset-0 z-[80] flex items-end justify-center bg-black/28 px-5 pb-6 backdrop-blur-sm"
           role="dialog"
         >
-          <div className="w-full max-w-[390px] rounded-2xl border border-red-100 bg-white p-5 shadow-[0_22px_60px_rgba(80,40,40,0.22)]">
+          <div className="w-full max-w-[390px] rounded-[var(--radius-xl)] border border-red-100 bg-white p-5 shadow-[0_22px_60px_rgba(80,40,40,0.22)]">
             <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
-                <AlertTriangle aria-hidden="true" size={21} strokeWidth={2.4} />
-              </span>
+              <IconBadge icon={AlertTriangle} tone="danger" />
               <div className="min-w-0">
                 <h2 id="signout-title" className="text-lg font-bold text-[var(--ink)]">
                   Sign out?
@@ -456,26 +384,26 @@ export default function ProfilePage() {
               </div>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <button
-                className="rounded-xl border border-[var(--border-soft)] bg-white px-4 py-3 text-sm font-bold text-[var(--muted)]"
+              <AppButton
+                className="w-full"
                 disabled={isSigningOut}
                 onClick={() => setShowSignOutConfirm(false)}
-                type="button"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
-                className="rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-60"
+              </AppButton>
+              <AppButton
+                className="w-full"
                 disabled={isSigningOut}
                 onClick={() => void confirmSignOut()}
-                type="button"
+                variant="danger"
               >
                 {isSigningOut ? "Signing out..." : "Sign out"}
-              </button>
+              </AppButton>
             </div>
           </div>
         </div>
       ) : null}
-    </section>
+    </AppScreen>
   );
 }
