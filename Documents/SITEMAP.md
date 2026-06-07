@@ -2,7 +2,7 @@
 
 本文档定义当前代码库已经实现的页面结构与路由动线。来源为
 `frontend/src/app/**/page.tsx`、`frontend/src/app/(main)/layout.tsx`、以及
-`backend/app/main.py`。`frontend_deprecated/` 与 `node_modules/` 不计入当前站点。
+当前存在的后端文件。`frontend_deprecated/` 与 `node_modules/` 不计入当前站点。
 
 ```
 [ StillHere Current Sitemap ]
@@ -40,9 +40,9 @@
 │   │   └── Save & continue ───────────────────────> /onboarding/summary
 │   ├── /onboarding/summary
 │   │   ├── Back ──────────────────────────────────> /onboarding/property
-│   │   ├── Edit later ────────────────────────────> /onboarding/success
-│   │   ├── Add more ──────────────────────────────> local button, no route
-│   │   └── Save & continue ───────────────────────> /onboarding/success
+│   │   ├── Edit details ──────────────────────────> /onboarding/legacy
+│   │   ├── Add more ──────────────────────────────> /onboarding/review
+│   │   └── Save & finish ─────────────────────────> /onboarding/success
 │   └── /onboarding/success
 │       ├── Go to Daily Check-in ──────────────────> /home
 │       └── I'll add more later ───────────────────> /home
@@ -51,7 +51,7 @@
 │   │
 │   ├── Bottom Nav
 │   │   ├── Check-in ──────────────────────────────> /home
-│   │   ├── Dashboard ─────────────────────────────> /dashboard
+│   │   ├── Journal ───────────────────────────────> /journal
 │   │   └── Profile ───────────────────────────────> /profile
 │   │
 │   ├── 3.1 Check-in
@@ -63,7 +63,7 @@
 │   │       ├── Cancel ────────────────────────────> /home
 │   │       ├── Simulated voice recording/review
 │   │       ├── Routine phrase opens local modal
-│   │       └── Save Journal ──────────────────────> /dashboard
+│   │       └── Save draft ────────────────────────> local saved state
 │   │
 │   ├── 3.2 Dashboard
 │   │   ├── /dashboard
@@ -91,8 +91,13 @@
 │       │   ├── Agent persona toggle ──────────────> local state
 │       │   ├── Emergency contact demo add ────────> local state
 │       │   ├── Disconnection thresholds summary
+│       │   ├── My legacy plan ────────────────────> /profile/summary
 │       │   ├── Recipient unlock phrase ───────────> /profile/secret
 │       │   └── Account settings ──────────────────> /profile/settings
+│       ├── /profile/summary
+│       │   ├── Back ──────────────────────────────> /profile
+│       │   ├── Done ──────────────────────────────> /profile
+│       │   └── Edit cards ────────────────────────> onboarding setup surfaces and /journal
 │       ├── /profile/secret
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   └── Update Phrase ─────────────────────> local button
@@ -114,11 +119,7 @@
 │   │   └── Unlock scoped demo preview ────────────> local benign preview
 │
 └── 5. Backend API
-    ├── GET  /health
-    ├── POST /api/check-ins
-    ├── GET  /api/liveness
-    ├── GET  /api/verification/{token}
-    └── POST /api/verification/{token}
+    └── No backend implementation is currently present in this checkout
 ```
 
 ## Route Index
@@ -133,7 +134,7 @@
 | `/onboarding/review` | Onboarding | Editable important-people review. |
 | `/onboarding/legacy` | Onboarding | Legacy/document collection conversation. |
 | `/onboarding/property` | Onboarding | Editable property details form. |
-| `/onboarding/summary` | Onboarding | Setup summary across people, documents, property, digital accounts, bills, and wishes. |
+| `/onboarding/summary` | Onboarding | Compatibility view for the shared My Legacy Plan summary; save finishes onboarding. |
 | `/onboarding/success` | Onboarding | Completion screen linking to `/home`. |
 | `/home` | Main App | Daily mood check-in; save action updates local saved mood message. |
 | `/journal` | Main App | Voice journal simulation with review-only transcript and routine modal. |
@@ -143,6 +144,7 @@
 | `/dashboard/routines` | Main App | Demo social routines list. |
 | `/dashboard/routines/new` | Main App | New routine form; simulated save returns to routines list. |
 | `/profile` | Main App | Legacy setup hub with API usage card, persona toggle, contact demo, thresholds, and setup links. |
+| `/profile/summary` | Main App | Canonical My Legacy Plan summary for people, documents, property, accounts, subscriptions, and wishes. |
 | `/profile/secret` | Main App | Recipient unlock phrase screen. |
 | `/profile/settings` | Main App | Language, reminders, billing/API quota link, sign out. |
 | `/profile/settings/usage` | Main App | LLM API token usage, budget breakdown, and recent AI calls. |
@@ -151,10 +153,5 @@
 
 ## API Index
 
-| Endpoint | Method | Frontend wiring | Current implementation |
-| --- | --- | --- | --- |
-| `/health` | GET | Ops/dev | Returns healthy status. |
-| `/api/check-ins` | POST | Not wired by current frontend | Creates a check-in for mock owner `demo-owner-id`. |
-| `/api/liveness` | GET | Not wired by current frontend | Returns liveness state for mock owner. |
-| `/api/verification/{token}` | GET | Not wired by current frontend | Validates token and returns safe context only. |
-| `/api/verification/{token}` | POST | Not wired by current frontend | Records contact status, relationship confirmation, and optional note. |
+No backend implementation is currently present in this checkout, and the current
+frontend does not call backend endpoints.

@@ -1,7 +1,7 @@
 # StillHere Site Map
 
 This document reflects the current implementation in `frontend/src/app` and the
-FastAPI routes in `backend/app`. It excludes `frontend_deprecated/` and
+currently present backend files. It excludes `frontend_deprecated/` and
 third-party files under `node_modules/`.
 
 ## 1. Public, Auth, and Entry Routes
@@ -48,11 +48,13 @@ The implemented onboarding path is a sequential prototype:
   - Back button routes to `/onboarding/legacy`.
   - "Skip for now" and "Save & continue" both route to `/onboarding/summary`.
 - `/onboarding/summary`
-  - Review summary screen.
-  - Shows setup progress and cards for people, documents, property, digital accounts, bills, and wishes.
+  - Onboarding compatibility view for the shared "My Legacy Plan" summary.
+  - Shows cards for people, documents, property, digital accounts, bills, and wishes.
   - Back button routes to `/onboarding/property`.
-  - "Edit later" and "Save & continue" both route to `/onboarding/success`.
-  - "Add more" is currently a local button without navigation.
+  - Edit controls route to existing setup surfaces such as `/onboarding/review`, `/onboarding/legacy`, `/onboarding/property`, and `/journal`.
+  - "Edit details" routes to `/onboarding/legacy`.
+  - "Add more" routes to `/onboarding/review`.
+  - "Save & finish" routes to `/onboarding/success`.
 - `/onboarding/success`
   - Completion screen.
   - "Go to Daily Check-in" and "I'll add more later" both route to `/home`.
@@ -65,7 +67,7 @@ bottom navigation unless the page visually overrides the space.
 Bottom navigation:
 
 - `/home` labeled "Check-in"
-- `/dashboard` labeled "Dashboard"
+- `/journal` labeled "Journal"
 - `/profile` labeled "Profile"
 
 ### 3.1 `/home` - Daily Check-In
@@ -79,9 +81,10 @@ Bottom navigation:
 
 - Voice-journal style recording screen.
 - Simulates listening, processing, and a review-only transcript.
+- Presents journal entries as standalone legacy/will notes, separate from daily check-in.
 - Shows detected asset/routine suggestions without making durable setup writes.
 - "Cancel" routes to `/home`.
-- "Save Journal" routes to `/dashboard`.
+- "Save" sets local saved state and does not navigate away.
 - Routine phrase opens a local confirmation modal.
 
 ### 3.3 `/dashboard` - Setup Readiness and Liveness
@@ -121,11 +124,16 @@ Bottom navigation:
   - Emergency contact demo add button.
   - Disconnection threshold summary.
 - Setup links:
+  - `/profile/summary`
   - `/profile/secret`
   - `/profile/settings`
 
 ### 3.6 Profile Subroutes
 
+- `/profile/summary`
+  - Canonical "My Legacy Plan" configuration summary inside the main app shell.
+  - Back button and "Done" route to `/profile`.
+  - Edit controls route to existing setup surfaces for people, documents, property, subscriptions, and wishes.
 - `/profile/secret`
   - Recipient unlock phrase screen.
   - Back link routes to `/profile`.
@@ -154,22 +162,6 @@ Bottom navigation:
   - Does not expose passwords or private secrets.
 ## 5. Backend API Surfaces
 
-Implemented FastAPI routes in `backend/app/main.py`:
-
-- `GET /health`
-  - Health check returning `{ "status": "healthy" }`.
-- `POST /api/check-ins`
-  - Creates an owner check-in with mood, optional note, and source.
-  - Current owner identity is a Phase 4 mock dependency returning `demo-owner-id`.
-- `GET /api/liveness`
-  - Returns liveness state for the current mock owner.
-- `GET /api/verification/{token}`
-  - Validates a verification token and returns safe context only.
-  - Explicitly excludes private legacy payloads.
-- `POST /api/verification/{token}`
-  - Records emergency-contact verification submission.
-
-Current frontend wiring:
-
+- No `backend/` implementation is currently present in this checkout.
 - No `frontend/src/lib/api-client.ts` exists in the current tree.
-- The current frontend pages do not call these backend endpoints yet.
+- The current frontend pages do not call backend endpoints yet.
