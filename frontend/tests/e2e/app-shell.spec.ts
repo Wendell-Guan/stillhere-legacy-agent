@@ -47,6 +47,53 @@ test.describe("app shell", () => {
     }
   });
 
+  test("/home renders the styled mood check-in surface", async ({ page }) => {
+    await page.goto("/home");
+
+    await expect(
+      page.getByRole("heading", { name: /today's mood check-in/i }),
+    ).toBeVisible();
+
+    const styles = await page.evaluate(() => {
+      const read = (selector: string) => {
+        const element = document.querySelector(selector);
+
+        if (!element) {
+          return null;
+        }
+
+        const style = window.getComputedStyle(element);
+
+        return {
+          backgroundImage: style.backgroundImage,
+          display: style.display,
+          height: style.height,
+          paddingTop: style.paddingTop,
+          position: style.position,
+          width: style.width,
+        };
+      };
+
+      return {
+        logo: read(".checkin-brand-logo"),
+        screen: read(".checkin-screen"),
+        grid: read(".mood-grid"),
+        save: read(".save-checkin"),
+      };
+    });
+
+    expect(styles.screen).toMatchObject({
+      display: "block",
+      paddingTop: "40px",
+      position: "relative",
+    });
+    expect(styles.screen?.backgroundImage).not.toBe("none");
+    expect(styles.logo?.width).toBe("34px");
+    expect(styles.logo?.height).toBe("34px");
+    expect(styles.grid?.display).toBe("grid");
+    expect(styles.save?.height).toBe("64px");
+  });
+
   test("dashboard shows setup completeness and missing tasks", async ({ page }) => {
     await page.goto("/dashboard");
 
