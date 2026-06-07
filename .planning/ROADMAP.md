@@ -21,7 +21,7 @@ StillHere v1 moves from reference material to a product-shaped demo/MVP in five 
 
 ### Phase 1: UI Foundation and Product Shell
 
-**Goal:** User can navigate a polished StillHere product shell covering the full documented flow, with the current frontend treated only as visual/reference input.
+**Goal:** As a StillHere owner, I want to navigate the full product shell, so that I can see setup readiness and safe verification flows.
 **Mode:** mvp
 **UI hint:** yes
 **Depends on:** Nothing (first phase)
