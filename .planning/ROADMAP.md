@@ -12,7 +12,7 @@ StillHere's roadmap is now being managed manually to match the team's actual col
 - Decimal phases (2.1, 2.2): Urgent insertions marked with INSERTED
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
-- [ ] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data.
+- [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
 - [ ] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes.
 
 ## Phase Details
@@ -60,7 +60,7 @@ Plans:
   3. Emma/Daniel demo records are deduped or seeded idempotently, and demo data is separated from real account initialization.
   4. A newly authenticated real user starts with empty owner-scoped setup, journal, check-in, and audit data while the UI/API handle blank states cleanly.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 
@@ -71,7 +71,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
-- [ ] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
+- [x] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
 
 **Cross-cutting constraints:**
 
@@ -107,7 +107,7 @@ Phases execute in numeric order: 1 -> 2 -> 3
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
-| 2. Authenticated Account Isolation and Clean User Data | 2/3 | In Progress|  |
+| 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 0/3 | Not started | - |
 
 ## Backlog
