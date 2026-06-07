@@ -58,6 +58,16 @@ MongoDB MCP can help a reviewer inspect the collections after seeding:
 
 MCP credentials should be least-privilege demo credentials. Do not export MCP logs or query output that includes real owner data, connection strings, or secrets.
 
+## Owner Review Model
+
+Elderly owners should see simple cards, not MongoDB MCP. A future UI card can ask the owner to confirm / modify / ignore each suggestion:
+
+- `confirm` accepts the proposal as-is and lets the backend validate before writing formal setup.
+- `modify` edits key fields, then submits an `edit_confirm` action for backend validation and setup write.
+- `ignore` dismisses the suggestion and never writes formal setup.
+
+This backend slice implements the confirm / modify / ignore semantics for those cards. Duplicate detection returns warnings, but it does not auto-merge or overwrite an existing setup item without owner confirmation.
+
 ## Phase 03 Decision Mapping
 
 - D-01/D-04: The seed path creates MongoDB-visible evidence beyond the readiness report.

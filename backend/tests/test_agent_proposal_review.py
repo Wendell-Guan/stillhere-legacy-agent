@@ -1,4 +1,5 @@
 import pytest
+from fastapi import HTTPException
 
 from app.models.stillhere import (
     AgentProposalRecord,
@@ -81,6 +82,24 @@ def _routine_proposal(user_id: str = "owner_a", proposal_id: str = "proposal_rou
 
 
 @pytest.mark.asyncio
+async def test_pending_proposal_list_is_owner_scoped(fake_db, monkeypatch):
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    ignored = _contact_proposal("owner_a", "proposal_ignored")
+    ignored["status"] = "ignored"
+    fake_db["agent_proposals"].documents.extend(
+        [
+            _contact_proposal("owner_a", "proposal_owner_a"),
+            _contact_proposal("owner_b", "proposal_owner_b"),
+            ignored,
+        ]
+    )
+
+    proposals = await agent_proposals.list_pending_proposals("owner_a")
+
+    assert [proposal.id for proposal in proposals] == ["proposal_owner_a"]
+
+
+@pytest.mark.asyncio
 async def test_confirm_contact_writes_formal_setup_and_state_only_audit(fake_db, monkeypatch):
     monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["agent_proposals"].documents.append(_contact_proposal())
@@ -101,6 +120,8 @@ async def test_confirm_contact_writes_formal_setup_and_state_only_audit(fake_db,
     assert "agent.proposal.setup_written" in actions
     serialized = str(fake_db["audit_logs"].documents)
     assert "Sibling helper" not in serialized
+    assert "raw transcript" not in serialized.lower()
+    assert "password" not in serialized.lower()
 
 
 @pytest.mark.asyncio
@@ -195,6 +216,23 @@ async def test_duplicate_warning_does_not_auto_merge(fake_db, monkeypatch):
         "existing_contact",
         "contact_sibling",
     }
+
+
+@pytest.mark.asyncio
+async def test_owner_b_cannot_review_owner_a_proposal(fake_db, monkeypatch):
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    fake_db["agent_proposals"].documents.append(_contact_proposal("owner_a", "proposal_owner_a"))
+
+    with pytest.raises(HTTPException) as exc:
+        await agent_proposals.review_agent_proposal(
+            actor=_owner_actor("owner_b"),
+            proposal_id="proposal_owner_a",
+            request=ProposalReviewRequest(action="confirm"),
+            request_id="req_cross_owner",
+        )
+
+    assert exc.value.status_code == 404
+    assert fake_db["contacts"].documents == []
 
 
 @pytest.mark.asyncio
