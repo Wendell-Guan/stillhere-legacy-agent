@@ -28,6 +28,27 @@ const publicPaths = new Set([
   "/verify-death",
 ]);
 
+const onboardedKey = (uid: string) => `stillhere_onboarded_${uid}`;
+
+export const markOnboarded = (uid: string) => {
+  try {
+    localStorage.setItem(onboardedKey(uid), "1");
+  } catch {
+    // ignore storage errors (private mode, etc.)
+  }
+};
+
+// Decide whether a signed-in user should land on /home or be sent through onboarding.
+// Source of truth is the explicit completion flag set when the user reaches the
+// onboarding success screen. No flag => they have not finished onboarding yet.
+const hasCompletedOnboarding = (user: User): boolean => {
+  try {
+    return Boolean(localStorage.getItem(onboardedKey(user.uid)));
+  } catch {
+    return false;
+  }
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -74,7 +95,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user && !isPublicPath) {
       router.push("/login");
     } else if (user && isPublicPath) {
-      router.push("/home");
+      // First-time users go through onboarding; returning users go home.
+      router.push(hasCompletedOnboarding(user) ? "/home" : "/onboarding/live");
     }
   }, [user, loading, pathname, router]);
 

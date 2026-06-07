@@ -1,9 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Leaf } from "lucide-react";
+import { markOnboarded, useAuth } from "@/components/AuthContext";
 
 export default function OnboardingSuccessPage() {
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      markOnboarded(user.uid);
+    }
+  }, [user]);
+
   return (
     <main className="allset-page">
       <section className="allset-phone" aria-label={"You're all set"}>
