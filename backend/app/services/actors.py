@@ -8,7 +8,7 @@ import hmac
 import json
 from typing import Any, Literal
 
-from fastapi import Depends, Header, HTTPException, Security, status
+from fastapi import Depends, Header, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.auth import verify_firebase_token
@@ -157,35 +157,77 @@ def resolve_scoped_actor_token(
 
 
 async def get_emergency_contact_actor(
+    request: Request,
     cred: HTTPAuthorizationCredentials | None = Security(scoped_security),
 ) -> ActorContext:
     if cred is None:
+        await _record_actor_failure_safely(
+            actor_type="emergency_contact",
+            action="verify-contact",
+            route=request.url.path,
+            request=request,
+            reason="missing scoped actor token",
+            auth_method="signed_verification_token",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing scoped actor token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return _resolve_scoped_actor_dependency(
-        cred.credentials,
-        expected_actor_type="emergency_contact",
-        expected_action="verify-contact",
-    )
+    try:
+        return resolve_scoped_actor_token(
+            cred.credentials,
+            expected_actor_type="emergency_contact",
+            expected_action="verify-contact",
+        )
+    except PermissionError as exc:
+        await _record_actor_failure_safely(
+            actor_type="emergency_contact",
+            action="verify-contact",
+            route=request.url.path,
+            request=request,
+            reason=str(exc),
+            actor_id=cred.credentials,
+            auth_method="signed_verification_token",
+        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
 
 async def get_recipient_actor(
+    request: Request,
     cred: HTTPAuthorizationCredentials | None = Security(scoped_security),
 ) -> ActorContext:
     if cred is None:
+        await _record_actor_failure_safely(
+            actor_type="recipient",
+            action="unlock",
+            route=request.url.path,
+            request=request,
+            reason="missing scoped actor token",
+            auth_method="signed_unlock_token",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing scoped actor token",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return _resolve_scoped_actor_dependency(
-        cred.credentials,
-        expected_actor_type="recipient",
-        expected_action="unlock",
-    )
+    try:
+        return resolve_scoped_actor_token(
+            cred.credentials,
+            expected_actor_type="recipient",
+            expected_action="unlock",
+        )
+    except PermissionError as exc:
+        await _record_actor_failure_safely(
+            actor_type="recipient",
+            action="unlock",
+            route=request.url.path,
+            request=request,
+            reason=str(exc),
+            actor_id=cred.credentials,
+            auth_method="signed_unlock_token",
+        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
 
 def resolve_service_job_secret(provided_secret: str | None) -> ActorContext:
@@ -206,6 +248,7 @@ def resolve_service_job_secret(provided_secret: str | None) -> ActorContext:
 
 
 async def get_service_job_actor(
+    request: Request,
     x_stillhere_service_secret: str | None = Header(
         default=None,
         alias="X-StillHere-Service-Secret",
@@ -214,23 +257,45 @@ async def get_service_job_actor(
     try:
         return resolve_service_job_secret(x_stillhere_service_secret)
     except PermissionError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-
-
-def _resolve_scoped_actor_dependency(
-    token: str,
-    *,
-    expected_actor_type: Literal["emergency_contact", "recipient"],
-    expected_action: str,
-) -> ActorContext:
-    try:
-        return resolve_scoped_actor_token(
-            token,
-            expected_actor_type=expected_actor_type,
-            expected_action=expected_action,
+        await _record_actor_failure_safely(
+            actor_type="service_job",
+            action="service-job",
+            route=request.url.path,
+            request=request,
+            reason=str(exc),
+            actor_id=x_stillhere_service_secret or "missing",
+            owner_user_id="system",
+            auth_method="internal_service_secret",
         )
-    except PermissionError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+async def _record_actor_failure_safely(
+    *,
+    actor_type: str,
+    action: str,
+    route: str,
+    request: Request,
+    reason: str,
+    actor_id: str = "unknown",
+    owner_user_id: str = "unknown",
+    auth_method: str = "unknown",
+) -> None:
+    from app.services.audit import record_actor_failure, request_id_from_headers
+
+    try:
+        await record_actor_failure(
+            actor_type=actor_type,
+            actor_id=actor_id,
+            owner_user_id=owner_user_id,
+            auth_method=auth_method,
+            action=action,
+            route=route,
+            request_id=request_id_from_headers(request.headers),
+            reason=reason,
+        )
+    except RuntimeError:
+        return
 
 
 def _minimal_claims(payload: dict[str, Any], keys: list[str]) -> dict[str, Any]:

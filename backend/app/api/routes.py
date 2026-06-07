@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -13,6 +13,7 @@ from app.models.stillhere import (
     StillHereSnapshot,
 )
 from app.services.actors import ActorContext, require_owner_actor
+from app.services.audit import record_audit_event, request_id_from_headers
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, save_snapshot
 
@@ -37,12 +38,21 @@ async def bootstrap(actor: ActorContext = Depends(require_owner_actor)) -> Still
 
 @router.put("/api/onboarding/snapshot", response_model=SnapshotSaveResponse)
 async def put_onboarding_snapshot(
+    request: Request,
     snapshot: StillHereSnapshot,
     actor: ActorContext = Depends(require_owner_actor)
 ) -> SnapshotSaveResponse:
     user_id = actor.owner_user_id
     counts = await save_snapshot(user_id, snapshot)
     saved_snapshot = await load_snapshot(user_id)
+    await record_audit_event(
+        actor=actor,
+        action="snapshot.save",
+        route="/api/onboarding/snapshot",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload=snapshot,
+    )
 
     return SnapshotSaveResponse(
         ok=True,
@@ -54,6 +64,7 @@ async def put_onboarding_snapshot(
 
 @router.post("/api/check-ins", response_model=CheckInRecord)
 async def create_check_in(
+    request: Request,
     payload: CheckInCreate,
     actor: ActorContext = Depends(require_owner_actor)
 ) -> CheckInRecord:
@@ -80,12 +91,21 @@ async def create_check_in(
             }
         },
     )
+    await record_audit_event(
+        actor=actor,
+        action="checkin.create",
+        route="/api/check-ins",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload=payload,
+    )
 
     return record
 
 
 @router.post("/api/agent/readiness-report", response_model=ReadinessReport)
 async def create_readiness_report(
+    request: Request,
     actor: ActorContext = Depends(require_owner_actor),
 ) -> ReadinessReport:
     user_id = actor.owner_user_id
@@ -100,6 +120,18 @@ async def create_readiness_report(
             "result": report.model_dump(mode="json"),
             "createdAt": datetime.now(timezone.utc),
         }
+    )
+    await record_audit_event(
+        actor=actor,
+        action="agent.readiness_report",
+        route="/api/agent/readiness-report",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "missingItems": [item.code for item in report.missingItems],
+            "riskCount": len(report.risks),
+            "nextActionCount": len(report.nextActions),
+        },
     )
 
     return report

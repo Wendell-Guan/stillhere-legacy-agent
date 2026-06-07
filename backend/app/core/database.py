@@ -88,3 +88,5 @@ async def ensure_indexes() -> None:
     await db["liveness_state"].create_index([("userId", 1)], unique=True)
     await db["checkins"].create_index([("userId", 1), ("checkedInAt", -1)])
     await db["audit_logs"].create_index([("userId", 1), ("createdAt", -1)])
+    await db["audit_logs"].create_index([("requestId", 1)])
+    await db["audit_logs"].create_index([("actorType", 1), ("createdAt", -1)])
