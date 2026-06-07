@@ -91,13 +91,13 @@ Plans:
   3. Audit events capture agent proposal, user review, accept/edit/reject decisions, and backend validation before any durable setup write.
   4. Demo evidence shows MongoDB-backed agent memory/audit behavior clearly enough for competition review, even if later phases expand full voice or delivery automation.
 
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 
 **Wave 1**
 
-- [ ] 03-01: MongoDB MCP / Agent Builder evidence design, collections, and local demo path
+- [x] 03-01: MongoDB MCP / Agent Builder evidence design, collections, and local demo path
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -116,7 +116,7 @@ Phases execute in numeric order: 1 -> 2 -> 3
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
 | 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
-| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 0/3 | Not started | - |
+| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 1/3 | In Progress|  |
 
 ## Backlog
 
