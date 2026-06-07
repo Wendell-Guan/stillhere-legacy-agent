@@ -74,7 +74,7 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 - [ ] **AI-02**: System can produce or consume voice through a real STT/TTS-capable path rather than only static mock text.
 - [x] **AI-03**: System can send approved transcript or journal content to Gemini/Google ADK for structured intent extraction.
 - [x] **AI-04**: System can extract reviewable suggestions for assets, people, routines, profile facts, and legacy instructions from natural language.
-- [ ] **AI-05**: User can accept, edit, reject, or delete AI-generated suggestions before they become durable setup records.
+- [x] **AI-05**: User can accept, edit, reject, or delete AI-generated suggestions before they become durable setup records.
 - [x] **AI-06**: System can store non-secret memory summaries or embeddings in MongoDB Atlas Vector Search when useful without embedding raw sensitive payloads.
 
 ### Notifications and Delivery
@@ -193,7 +193,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AI-02 | Phase 5 | Pending |
 | AI-03 | Phase 5 | Complete |
 | AI-04 | Phase 5 | Complete |
-| AI-05 | Phase 5 | Pending |
+| AI-05 | Phase 5 | Complete |
 | AI-06 | Phase 5 | Complete |
 | NOTF-01 | Phase 4 | Pending |
 | NOTF-02 | Phase 4 | Pending |
