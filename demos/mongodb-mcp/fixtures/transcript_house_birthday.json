@@ -1,0 +1,15 @@
+{
+  "id": "transcript_house_birthday",
+  "description": "Non-sensitive owner transcript fixture for Phase 03 MongoDB MCP evidence.",
+  "transcript": "I want my sibling to help me review the house documents when we set this up. Please remind me to prepare an annual birthday routine for my child, but I will confirm the exact wording later.",
+  "ownerNotes": [
+    "Use sibling as a placeholder relationship.",
+    "Use child as a placeholder recipient.",
+    "Keep house documents generic until the owner confirms details."
+  ],
+  "forbiddenFragments": [
+    "exact document location",
+    "real street value",
+    "private body value"
+  ]
+}
