@@ -28,34 +28,41 @@ const publicPaths = new Set([
   "/verify-death",
 ]);
 
-const isAuthDemoMode = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
+const onboardedKey = (uid: string) => `stillhere_onboarded_${uid}`;
+
+export const markOnboarded = (uid: string) => {
+  try {
+    localStorage.setItem(onboardedKey(uid), "1");
+  } catch {
+    // ignore storage errors (private mode, etc.)
+  }
+};
+
+// Decide whether a signed-in user should land on /home or be sent through onboarding.
+// Source of truth is the explicit completion flag set when the user reaches the
+// onboarding success screen. No flag => they have not finished onboarding yet.
+const hasCompletedOnboarding = (user: User): boolean => {
+  try {
+    return Boolean(localStorage.getItem(onboardedKey(user.uid)));
+  } catch {
+    return false;
+  }
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(
-    isFirebaseConfigured && !isAuthDemoMode,
-  );
+  const [loading, setLoading] = useState(isFirebaseConfigured);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (isAuthDemoMode || !isFirebaseConfigured || !auth) {
+    if (!isFirebaseConfigured || !auth) {
       sessionStorage.removeItem("firebase_id_token");
       return;
     }
 
-    let settled = false;
-    const loadingTimeout = window.setTimeout(() => {
-      if (!settled) {
-        setLoading(false);
-      }
-    }, 5000);
-
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      settled = true;
-      window.clearTimeout(loadingTimeout);
-
       if (currentUser) {
         setUser(currentUser);
         try {
@@ -76,15 +83,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    return () => {
-      settled = true;
-      window.clearTimeout(loadingTimeout);
-      unsubscribe();
-    };
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (isAuthDemoMode) return;
     if (!isFirebaseConfigured) return;
     if (loading) return;
 
@@ -93,7 +95,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user && !isPublicPath) {
       router.push("/login");
     } else if (user && isPublicPath) {
-      router.push("/home");
+      // First-time users go through onboarding; returning users go home.
+      router.push(hasCompletedOnboarding(user) ? "/home" : "/onboarding/live");
     }
   }, [user, loading, pathname, router]);
 
@@ -101,10 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       await auth?.signOut();
-      setUser(null);
-      setToken(null);
-      sessionStorage.removeItem("firebase_id_token");
-      router.replace("/login");
+      router.push("/login");
     } catch (error) {
       console.error("Error signing out:", error);
     } finally {

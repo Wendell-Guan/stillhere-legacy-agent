@@ -2,8 +2,24 @@
 
 import { ArrowLeft, Bell, ChevronRight, CreditCard, Globe } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useAuth } from "@/components/AuthContext";
 
 export default function SettingsPage() {
+  const router = useRouter();
+  const { logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      router.push("/login");
+    }
+  };
+
   return (
     <section className="w-full flex-1 pt-8 px-6 pb-24 relative overflow-x-hidden bg-[#fbf2e7]" aria-label="Settings">
       <header className="flex items-center justify-between mb-8">
@@ -62,9 +78,14 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-12 text-center">
-        <Link href="/login" className="text-red-500 font-bold text-sm hover:underline">
-          Sign Out
-        </Link>
+        <button
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="text-red-500 font-bold text-sm hover:underline disabled:opacity-60"
+          type="button"
+        >
+          {signingOut ? "Signing out..." : "Sign Out"}
+        </button>
       </div>
     </section>
   );
