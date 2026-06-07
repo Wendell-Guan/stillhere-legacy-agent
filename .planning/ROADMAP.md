@@ -95,8 +95,16 @@ Plans:
 
 Plans:
 
+**Wave 1**
+
 - [ ] 03-01: MongoDB MCP / Agent Builder evidence design, collections, and local demo path
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 03-02: Agent memory/audit write path with owner scoping, redaction, and backend validation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
 
 ## Progress
@@ -122,4 +130,5 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 **Plans:** 0 plans
 
 Plans:
+
 - [ ] TBD (run /gsd-plan-phase 03.1 to break down)
