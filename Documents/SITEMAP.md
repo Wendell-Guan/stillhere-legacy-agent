@@ -1,79 +1,160 @@
-# Legacy Agent / StillHere — Site Map
+# StillHere — Sitemap
 
-本文档定义 StillHere 的完整页面结构与路由动线。
+本文档定义当前代码库已经实现的页面结构与路由动线。来源为
+`frontend/src/app/**/page.tsx`、`frontend/src/app/(main)/layout.tsx`、以及
+`backend/app/main.py`。`frontend_deprecated/` 与 `node_modules/` 不计入当前站点。
 
 ```
-[ Legacy Agent / StillHere - Site Map ]
+[ StillHere Current Sitemap ]
 │
-├── 1. 公共与认证模块 (Public & Auth)
+├── 0. Entry
+│   └── /  ─────────────── redirect ───────────────> /login
+│
+├── 1. Public & Auth
 │   ├── /login
-│   │   └── 登录/注册面板 (语言探测切换、Google OAuth/邮箱验证)
+│   │   ├── Continue with Google ──────────────────> /onboarding/live
+│   │   ├── Sign in with Email ────────────────────> /login/email
+│   │   └── Forgot password ───────────────────────> # (placeholder)
+│   ├── /login/email
+│   │   ├── Back ──────────────────────────────────> /login
+│   │   └── Submit ────────────────────────────────> /onboarding/live
 │   └── /auth/verify
-│       └── 后台密钥生成与真人验证过渡页
+│       ├── Back to sign in ───────────────────────> /login
+│       ├── Continue to check-in ──────────────────> /home
+│       └── Review setup status ───────────────────> /dashboard
 │
-├── 2. 初始引导模块 (Onboarding)
+├── 2. Onboarding
 │   ├── /onboarding/live
-│   │   └── 沉浸式语音收集页 (类似 Gemini Live 体验)
-│   │       ├── TTS 语音播报 + 文本 Transcript
-│   │       └── 麦克风实时监听与流式 STT 转录
+│   │   ├── Back ──────────────────────────────────> /login
+│   │   └── Pause to send ─────────────────────────> /onboarding/review
+│   ├── /onboarding/review
+│   │   ├── Back ──────────────────────────────────> /onboarding/live
+│   │   ├── Edit later ────────────────────────────> /onboarding/legacy
+│   │   └── Save family ───────────────────────────> /onboarding/legacy
+│   ├── /onboarding/legacy
+│   │   ├── Back ──────────────────────────────────> /onboarding/review
+│   │   └── Pause to send ─────────────────────────> /onboarding/property
+│   ├── /onboarding/property
+│   │   ├── Back ──────────────────────────────────> /onboarding/legacy
+│   │   ├── Skip for now ──────────────────────────> /onboarding/summary
+│   │   └── Save & continue ───────────────────────> /onboarding/summary
+│   ├── /onboarding/summary
+│   │   ├── Back ──────────────────────────────────> /onboarding/property
+│   │   ├── Edit later ────────────────────────────> /onboarding/success
+│   │   ├── Add more ──────────────────────────────> local button, no route
+│   │   └── Save & continue ───────────────────────> /onboarding/success
 │   └── /onboarding/success
-│       └── 动线分流页 ("我了解了！")
-│           ├── [按钮：配置遗产] ───────> 导向 3.3 /profile 深度配置
-│           └── [按钮：先探索一下] ─────> 导向 3.1 /home 核心主页
+│       ├── Go to Daily Check-in ──────────────────> /home
+│       └── I'll add more later ───────────────────> /home
 │
-├── 3. 核心主应用 (Main App - 底部导航栏 Bottom Nav)
+├── 3. Main App Shell (bottom nav)
 │   │
-│   ├── 3.1 /home (打卡首页 - 左侧 Tab)
-│   │   ├── 首页视图 (Today's Mood Check-in 状态卡片)
-│   │   └── /home/journal (日记撰写系统 - Modal/弹窗覆盖)
-│   │       ├── 语音盲写视图 ("我在听..." + 动态声纹)
-│   │       └── 确认与处理视图
-│   │           ├── 智能重写文本预览
-│   │           ├── 资产实体链接菜单 (点击 #蓝色标签 弹出底层资产关联)
-│   │           └── 社交托付卡片 (点击 绿色文本 弹出 Routine 参数确认)
+│   ├── Bottom Nav
+│   │   ├── Check-in ──────────────────────────────> /home
+│   │   ├── Dashboard ─────────────────────────────> /dashboard
+│   │   └── Profile ───────────────────────────────> /profile
 │   │
-│   ├── 3.2 /dashboard (控制看板 - 中间 Tab)
-│   │   ├── 顶部预警区域 (To-Do List: 半配置状态快速补全导航)
-│   │   ├── 基础运行状态看板 (API余额监控、断联健康度)
-│   │   ├── /dashboard/assets (结构化资产管理 Tab)
-│   │   │   ├── 房产登记区
-│   │   │   ├── 载具登记区
-│   │   │   ├── 银行账户登记区
-│   │   │   ├── 加密货币登记区
-│   │   │   └── 纯文本 Fallback 兜底输入区
-│   │   └── /dashboard/routines (社交托付调度中心 Tab)
-│   │       └── 定时任务列表 (查阅/修改/暂停特定的问候、告别电话)
+│   ├── 3.1 Check-in
+│   │   ├── /home
+│   │   │   ├── Mood radio group: Calm / Hopeful / Tired / Grateful
+│   │   │   └── Save check-in
+│   │   │       └── local saved mood message
+│   │   └── /journal
+│   │       ├── Cancel ────────────────────────────> /home
+│   │       ├── Simulated voice recording/review
+│   │       ├── Routine phrase opens local modal
+│   │       └── Save Journal ──────────────────────> /dashboard
 │   │
-│   └── 3.3 /profile (代理人与配置 - 右侧 Tab)
-│       ├── /profile/persona   -> 身份设定 (第一人称分身 vs 第三人称管家)
-│       ├── /profile/emergency -> 紧急联系人与断联阈值 (3天强提醒/7天确认)
-│       ├── /profile/secret    -> 终极密语设定 (录入"芝麻开门"等暗号与对应彩蛋)
-│       └── /profile/settings  -> 基础账户设置 (系统语言、通知权限、代付链接)
+│   ├── 3.2 Dashboard
+│   │   ├── /dashboard
+│   │   │   ├── Demo setup/liveness data
+│   │   │   ├── Add emergency contact ─────────────> /profile
+│   │   │   ├── Add protected assets ──────────────> /dashboard/assets
+│   │   │   ├── Set recipient unlock phrase ───────> /profile/secret
+│   │   │   └── Check reminder settings ───────────> /profile/settings
+│   │   ├── /dashboard/assets
+│   │   │   ├── Back ──────────────────────────────> /dashboard
+│   │   │   └── Add New Asset ─────────────────────> /dashboard/assets/new
+│   │   ├── /dashboard/assets/new
+│   │   │   ├── Back ──────────────────────────────> /dashboard/assets
+│   │   │   └── Save Asset ────────────────────────> /dashboard/assets
+│   │   ├── /dashboard/routines
+│   │   │   ├── Back ──────────────────────────────> /dashboard
+│   │   │   └── Create New Routine ────────────────> /dashboard/routines/new
+│   │   └── /dashboard/routines/new
+│   │       ├── Back ──────────────────────────────> /dashboard/routines
+│   │       └── Schedule Routine ──────────────────> /dashboard/routines
+│   │
+│   └── 3.3 Profile
+│       ├── /profile
+│       │   ├── LLM API usage card ────────────────> /profile/settings/usage
+│       │   ├── Agent persona toggle ──────────────> local state
+│       │   ├── Emergency contact demo add ────────> local state
+│       │   ├── Disconnection thresholds summary
+│       │   ├── Recipient unlock phrase ───────────> /profile/secret
+│       │   └── Account settings ──────────────────> /profile/settings
+│       ├── /profile/secret
+│       │   ├── Back ──────────────────────────────> /profile
+│       │   └── Update Phrase ─────────────────────> local button
+│       ├── /profile/settings
+│       │   ├── Back ──────────────────────────────> /profile
+│       │   ├── Language selector ─────────────────> local control
+│       │   ├── Daily Reminders toggle ────────────> local control
+│       │   ├── Billing & API Quota ───────────────> /profile/settings/usage
+│       │   └── Sign Out ──────────────────────────> /login
+│       └── /profile/settings/usage
+│           └── Back ──────────────────────────────> /profile/settings
 │
-└── 4. 离世触发模块 (Escalation & Execution - 隐性路由)
-    ├── /verify-death (外部专属链接)
-    │   └── 紧急联系人双向验证页 (查收通知后登入，点击确认并上传证明)
-    └── /legacy-portal (继承人查阅大厅)
-        └── 结构化资产清单与 Agent 留言交互查阅处
+├── 4. Verification & Recipient Surfaces
+│   ├── /verify-death
+│   │   ├── Back to sign in ───────────────────────> /login
+│   │   └── Submit simulated verification ─────────> local locked-state result
+│   ├── /legacy-portal
+│   │   ├── Back to sign in ───────────────────────> /login
+│   │   └── Unlock scoped demo preview ────────────> local benign preview
+│
+└── 5. Backend API
+    ├── GET  /health
+    ├── POST /api/check-ins
+    ├── GET  /api/liveness
+    ├── GET  /api/verification/{token}
+    └── POST /api/verification/{token}
 ```
 
-## 路由清单 (Route Index)
+## Route Index
 
-| 路由 | 模块 | 说明 |
+| Route | Module | Current implementation |
 | --- | --- | --- |
-| `/login` | Public & Auth | 登录/注册面板（语言探测、Google OAuth/邮箱验证） |
-| `/auth/verify` | Public & Auth | 后台密钥生成与真人验证过渡页 |
-| `/onboarding/live` | Onboarding | 沉浸式语音收集页（TTS + 流式 STT） |
-| `/onboarding/success` | Onboarding | 动线分流页 |
-| `/home` | Main App | 打卡首页（Today's Mood Check-in） |
-| `/home/journal` | Main App | 日记撰写系统（Modal） |
-| `/dashboard` | Main App | 控制看板（预警 + 运行状态） |
-| `/dashboard/assets` | Main App | 结构化资产管理 |
-| `/dashboard/routines` | Main App | 社交托付调度中心 |
-| `/profile` | Main App | 代理人与配置 |
-| `/profile/persona` | Main App | 身份设定（第一人称分身 / 第三人称管家） |
-| `/profile/emergency` | Main App | 紧急联系人与断联阈值 |
-| `/profile/secret` | Main App | 终极密语设定 |
-| `/profile/settings` | Main App | 基础账户设置 |
-| `/verify-death` | Escalation | 紧急联系人双向验证页（外部专属链接） |
-| `/legacy-portal` | Escalation | 继承人查阅大厅 |
+| `/` | Entry | Redirects to `/login`. |
+| `/login` | Public & Auth | Branding, Google CTA to onboarding, email CTA to `/login/email`. |
+| `/login/email` | Public & Auth | Email/password form; submit routes to `/onboarding/live`. |
+| `/auth/verify` | Public & Auth | Account verification placeholder; no private legacy unlock. |
+| `/onboarding/live` | Onboarding | Live conversation prototype with transcript, extraction chips, waveform, and next step to review. |
+| `/onboarding/review` | Onboarding | Editable important-people review. |
+| `/onboarding/legacy` | Onboarding | Legacy/document collection conversation. |
+| `/onboarding/property` | Onboarding | Editable property details form. |
+| `/onboarding/summary` | Onboarding | Setup summary across people, documents, property, digital accounts, bills, and wishes. |
+| `/onboarding/success` | Onboarding | Completion screen linking to `/home`. |
+| `/home` | Main App | Daily mood check-in; save action updates local saved mood message. |
+| `/journal` | Main App | Voice journal simulation with review-only transcript and routine modal. |
+| `/dashboard` | Main App | Setup readiness, missing tasks, demo liveness state, locked delivery notice. |
+| `/dashboard/assets` | Main App | Demo asset list and product disclaimer. |
+| `/dashboard/assets/new` | Main App | New asset form; simulated save returns to asset list. |
+| `/dashboard/routines` | Main App | Demo social routines list. |
+| `/dashboard/routines/new` | Main App | New routine form; simulated save returns to routines list. |
+| `/profile` | Main App | Legacy setup hub with API usage card, persona toggle, contact demo, thresholds, and setup links. |
+| `/profile/secret` | Main App | Recipient unlock phrase screen. |
+| `/profile/settings` | Main App | Language, reminders, billing/API quota link, sign out. |
+| `/profile/settings/usage` | Main App | LLM API token usage, budget breakdown, and recent AI calls. |
+| `/verify-death` | Verification | Public simulated contact verification; delivery remains locked. |
+| `/legacy-portal` | Recipient | Public scoped demo preview; no passwords or private secrets. |
+
+## API Index
+
+| Endpoint | Method | Frontend wiring | Current implementation |
+| --- | --- | --- | --- |
+| `/health` | GET | Ops/dev | Returns healthy status. |
+| `/api/check-ins` | POST | Not wired by current frontend | Creates a check-in for mock owner `demo-owner-id`. |
+| `/api/liveness` | GET | Not wired by current frontend | Returns liveness state for mock owner. |
+| `/api/verification/{token}` | GET | Not wired by current frontend | Validates token and returns safe context only. |
+| `/api/verification/{token}` | POST | Not wired by current frontend | Records contact status, relationship confirmation, and optional note. |
