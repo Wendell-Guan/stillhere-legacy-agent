@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Globe, Bell, CreditCard } from "lucide-react";
+import { ArrowLeft, Bell, ChevronRight, CreditCard, Globe } from "lucide-react";
 import Link from "next/link";
 
 export default function SettingsPage() {
@@ -43,13 +43,22 @@ export default function SettingsPage() {
         </div>
 
         {/* Billing */}
-        <div className="bg-white/90 backdrop-blur-md rounded-2xl border border-purple-100 p-5 shadow-sm flex items-center justify-between cursor-pointer">
+        <Link
+          className="bg-white/90 backdrop-blur-md rounded-2xl border border-purple-100 p-5 shadow-sm flex items-center justify-between transition hover:shadow-md"
+          href="/profile/settings/usage"
+        >
           <div className="flex items-center gap-3">
             <CreditCard className="text-[var(--muted)]" size={20} />
-            <span className="font-bold text-[var(--ink)]">Billing & API Quota</span>
+            <div>
+              <span className="font-bold text-[var(--ink)] block">Billing & API Quota</span>
+              <span className="text-xs text-[var(--muted)]">LLM token tracking and budget</span>
+            </div>
           </div>
-          <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded">Active</span>
-        </div>
+          <span className="flex items-center gap-2">
+            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded">36% used</span>
+            <ChevronRight aria-hidden="true" className="text-[var(--muted)]" size={17} />
+          </span>
+        </Link>
       </div>
 
       <div className="mt-12 text-center">
