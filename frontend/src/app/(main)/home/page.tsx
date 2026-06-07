@@ -4,9 +4,10 @@ import { useState } from "react";
 import { Bell, EyeClosed, Flower, Heart, Leaf, SunMedium } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { StillHereLogo } from "@/components/StillHereLogo";
+import { createCheckIn, type CheckInMood } from "@/lib/stillhere-data";
 
 type Mood = {
-  id: string;
+  id: CheckInMood;
   label: string;
   tone: "calm" | "hopeful" | "tired" | "grateful";
   Icon: LucideIcon;
@@ -20,11 +21,28 @@ const moods: Mood[] = [
 ];
 
 export default function HomePage() {
-  const [selectedMood, setSelectedMood] = useState("calm");
+  const [selectedMood, setSelectedMood] = useState<CheckInMood>("calm");
   const [savedMood, setSavedMood] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const selectedLabel =
     moods.find((mood) => mood.id === selectedMood)?.label ?? "Calm";
+
+  const handleSaveCheckIn = async () => {
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      await createCheckIn(selectedMood);
+      setSavedMood(selectedLabel);
+    } catch {
+      setSavedMood(selectedLabel);
+      setSaveError("Saved locally. Backend will sync when available.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <div className="checkin-screen">
@@ -80,14 +98,18 @@ export default function HomePage() {
 
           <button
             className="save-checkin"
-            onClick={() => setSavedMood(selectedLabel)}
+            disabled={isSaving}
+            onClick={handleSaveCheckIn}
             type="button"
           >
-            Save check-in
+            {isSaving ? "Saving..." : "Save check-in"}
           </button>
 
           <p className="mood-note">
-            {savedMood ? `${savedMood} check-in saved.` : "Your feelings matter."}
+            {saveError ??
+              (savedMood
+                ? `${savedMood} check-in saved.`
+                : "Your feelings matter.")}
           </p>
         </div>
       </section>

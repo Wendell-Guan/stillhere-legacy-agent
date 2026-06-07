@@ -1,0 +1,73 @@
+from collections.abc import Awaitable
+from inspect import isawaitable
+from typing import Any
+
+from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.core.config import get_settings
+
+
+_client: AsyncMongoClient[dict[str, Any]] | None = None
+
+
+def get_mongo_client() -> AsyncMongoClient[dict[str, Any]]:
+    global _client
+
+    settings = get_settings()
+    if not settings.is_mongo_configured:
+        raise RuntimeError("MONGODB_URI is not configured")
+
+    if _client is None:
+        _client = AsyncMongoClient(settings.mongodb_uri)
+
+    return _client
+
+
+def get_database() -> AsyncDatabase[dict[str, Any]]:
+    settings = get_settings()
+    return get_mongo_client()[settings.mongodb_db]
+
+
+async def ping_database() -> dict[str, Any]:
+    db = get_database()
+    return await db.command("ping")
+
+
+async def close_mongo_client() -> None:
+    global _client
+
+    if _client is None:
+        return
+
+    maybe_awaitable: Awaitable[None] | None = _client.close()
+    if isawaitable(maybe_awaitable):
+        await maybe_awaitable
+
+    _client = None
+
+
+async def ensure_indexes() -> None:
+    db = get_database()
+    scoped_collections = [
+        "contacts",
+        "assets",
+        "bills_subscriptions",
+        "digital_accounts",
+        "wishes",
+        "routines",
+        "checkins",
+        "agent_runs",
+        "memory_chunks",
+    ]
+
+    for name in scoped_collections:
+        await db[name].create_index([("userId", 1)])
+
+    for name in scoped_collections[:-3]:
+        await db[name].create_index([("userId", 1), ("id", 1)], unique=True)
+
+    await db["users"].create_index([("firebaseUid", 1)], unique=True, sparse=True)
+    await db["profile_settings"].create_index([("userId", 1)], unique=True)
+    await db["checkins"].create_index([("userId", 1), ("checkedInAt", -1)])
+

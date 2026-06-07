@@ -1,8 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "stillhere.editable-demo.v1";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"
+).replace(/\/$/, "");
+const SNAPSHOT_SYNC_DELAY_MS = 650;
+
+let snapshotSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+export type CheckInMood = "calm" | "hopeful" | "tired" | "grateful";
+
+export type StillHereSyncStatus =
+  | "loading"
+  | "saving"
+  | "synced"
+  | "local-only";
 
 export type ContactRole =
   | "family_member"
@@ -97,6 +111,35 @@ export type StillHereData = {
   wishes: PersonalWish[];
   routines: Routine[];
   settings: ProfileSettings;
+};
+
+export type CheckInRecord = {
+  id: string;
+  mood: CheckInMood;
+  note: string;
+  checkedInAt: string;
+};
+
+export type ReadinessMissingItem = {
+  code: string;
+  label: string;
+  severity: "low" | "medium" | "high";
+};
+
+export type ReadinessReport = {
+  userId: string;
+  completionScore: number;
+  missingItems: ReadinessMissingItem[];
+  risks: string[];
+  nextActions: string[];
+  generatedAt: string;
+};
+
+type SnapshotSaveResponse = {
+  ok: boolean;
+  userId: string;
+  counts: Record<string, number>;
+  snapshot: StillHereData;
 };
 
 export function createId(prefix: string) {
@@ -304,6 +347,213 @@ function mergeData(raw: unknown): StillHereData {
   };
 }
 
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Backend is unavailable";
+}
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+
+  if (init?.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  // Inject Firebase ID Token if authenticated
+  if (typeof window !== "undefined") {
+    const token = sessionStorage.getItem("firebase_id_token");
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error(`${response.status} ${response.statusText}`);
+  }
+
+  return (await response.json()) as T;
+}
+
+function persistLocalSnapshot(snapshot: StillHereData) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+}
+
+function readLocalSnapshot() {
+  if (typeof window === "undefined") {
+    return defaultStillHereData;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      return mergeData(JSON.parse(raw));
+    }
+  } catch {
+    return defaultStillHereData;
+  }
+
+  return defaultStillHereData;
+}
+
+function countFilled(values: string[]) {
+  return values.filter((value) => value.trim()).length;
+}
+
+function snapshotCompleteness(snapshot: StillHereData) {
+  return (
+    snapshot.contacts.reduce(
+      (total, contact) =>
+        total +
+        countFilled([
+          contact.name,
+          contact.relationship,
+          contact.phone,
+          contact.email,
+          contact.whatsapp,
+        ]) +
+        contact.roles.length,
+      0,
+    ) +
+    snapshot.assets.reduce(
+      (total, asset) =>
+        total +
+        countFilled([
+          asset.title,
+          asset.address,
+          asset.documentsLocation,
+          asset.notes,
+          asset.accessDetails,
+          asset.beneficiaryContactId,
+        ]),
+      0,
+    ) +
+    snapshot.bills.reduce(
+      (total, bill) =>
+        total +
+        countFilled([
+          bill.serviceName,
+          bill.category,
+          bill.amount,
+          bill.accountEmail,
+          bill.cancelInstructions,
+          bill.notes,
+        ]),
+      0,
+    ) +
+    snapshot.digitalAccounts.reduce(
+      (total, account) =>
+        total +
+        countFilled([
+          account.serviceName,
+          account.accountEmail,
+          account.username,
+          account.loginUrl,
+          account.recoveryInstructions,
+        ]),
+      0,
+    ) +
+    snapshot.wishes.reduce(
+      (total, wish) =>
+        total +
+        countFilled([
+          wish.title,
+          wish.recipientContactId,
+          wish.message,
+          wish.channel,
+        ]),
+      0,
+    ) +
+    snapshot.routines.reduce(
+      (total, routine) =>
+        total +
+        countFilled([
+          routine.title,
+          routine.recipient,
+          routine.recipientContactId,
+          routine.dateRule,
+          routine.actionMessage,
+        ]) +
+        (routine.useVoiceClone ? 1 : 0),
+      0,
+    ) +
+    countFilled([
+      snapshot.settings.secretPassphrase,
+      snapshot.settings.language,
+      snapshot.settings.billingApiQuotaStatus,
+    ])
+  );
+}
+
+function chooseInitialSnapshot(local: StillHereData, remote: StillHereData) {
+  return snapshotCompleteness(local) >= snapshotCompleteness(remote)
+    ? local
+    : remote;
+}
+
+function queueSnapshotSave(
+  snapshot: StillHereData,
+  callbacks: {
+    onSuccess?: () => void;
+    onError?: (message: string) => void;
+  } = {},
+) {
+  if (snapshotSaveTimer) {
+    clearTimeout(snapshotSaveTimer);
+  }
+
+  snapshotSaveTimer = setTimeout(() => {
+    snapshotSaveTimer = null;
+    void saveStillHereSnapshot(snapshot)
+      .then(() => callbacks.onSuccess?.())
+      .catch((error: unknown) => callbacks.onError?.(errorMessage(error)));
+  }, SNAPSHOT_SYNC_DELAY_MS);
+}
+
+export async function fetchStillHereSnapshot() {
+  const snapshot = await apiRequest<StillHereData>("/api/me/bootstrap");
+  return mergeData(snapshot);
+}
+
+export async function saveStillHereSnapshot(snapshot: StillHereData) {
+  const response = await apiRequest<SnapshotSaveResponse>(
+    "/api/onboarding/snapshot",
+    {
+      method: "PUT",
+      body: JSON.stringify(snapshot),
+    },
+  );
+
+  return mergeData(response.snapshot);
+}
+
+export async function createCheckIn(
+  mood: CheckInMood,
+  note = "",
+): Promise<CheckInRecord> {
+  return apiRequest<CheckInRecord>("/api/check-ins", {
+    method: "POST",
+    body: JSON.stringify({
+      mood,
+      note,
+      checkedInAt: new Date().toISOString(),
+    }),
+  });
+}
+
+export async function fetchReadinessReport() {
+  return apiRequest<ReadinessReport>("/api/agent/readiness-report", {
+    method: "POST",
+  });
+}
+
 export function contactLabel(contact?: Contact) {
   if (!contact) {
     return "Unassigned";
@@ -315,47 +565,139 @@ export function contactLabel(contact?: Contact) {
 }
 
 export function useStillHereData() {
-  const [data, setData] = useState<StillHereData>(() => {
-    if (typeof window === "undefined") {
-      return defaultStillHereData;
-    }
-
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return mergeData(JSON.parse(raw));
-      }
-    } catch {
-      return defaultStillHereData;
-    }
-
-    return defaultStillHereData;
-  });
+  const [data, setDataState] = useState<StillHereData>(readLocalSnapshot);
+  const [syncStatus, setSyncStatus] =
+    useState<StillHereSyncStatus>("loading");
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+  const activeRef = useRef(true);
+  const dataRef = useRef(data);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    dataRef.current = data;
+    persistLocalSnapshot(data);
+  }, [data]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function bootstrapBackend() {
+      if (typeof window === "undefined") {
+        return;
+      }
+
+      try {
+        const remoteSnapshot = await fetchStillHereSnapshot();
+        if (cancelled) {
+          return;
+        }
+
+        const localSnapshot = dataRef.current;
+        const nextSnapshot = chooseInitialSnapshot(localSnapshot, remoteSnapshot);
+        const shouldPushLocalSnapshot = nextSnapshot === localSnapshot;
+
+        dataRef.current = nextSnapshot;
+        persistLocalSnapshot(nextSnapshot);
+        setDataState(nextSnapshot);
+
+        if (shouldPushLocalSnapshot) {
+          await saveStillHereSnapshot(nextSnapshot);
+        }
+
+        if (!cancelled) {
+          setSyncStatus("synced");
+          setLastSyncError(null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSyncStatus("local-only");
+          setLastSyncError(errorMessage(error));
+        }
+      }
     }
 
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }, [data]);
+    void bootstrapBackend();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const commitData = (
     updater: StillHereData | ((current: StillHereData) => StillHereData),
   ) => {
-    setData((current) => {
-      const next = typeof updater === "function" ? updater(current) : updater;
+    const current = dataRef.current;
+    const next = typeof updater === "function" ? updater(current) : updater;
 
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      }
+    dataRef.current = next;
+    persistLocalSnapshot(next);
+    setDataState(next);
+    setSyncStatus("saving");
+    setLastSyncError(null);
 
-      return next;
+    queueSnapshotSave(next, {
+      onSuccess: () => {
+        if (!activeRef.current) {
+          return;
+        }
+
+        setSyncStatus("synced");
+        setLastSyncError(null);
+      },
+      onError: (message) => {
+        if (!activeRef.current) {
+          return;
+        }
+
+        setSyncStatus("local-only");
+        setLastSyncError(message);
+      },
     });
+  };
+
+  const refreshFromBackend = async () => {
+    setSyncStatus("loading");
+    setLastSyncError(null);
+
+    try {
+      const snapshot = await fetchStillHereSnapshot();
+      dataRef.current = snapshot;
+      persistLocalSnapshot(snapshot);
+      setDataState(snapshot);
+      setSyncStatus("synced");
+    } catch (error) {
+      setSyncStatus("local-only");
+      setLastSyncError(errorMessage(error));
+    }
+  };
+
+  const saveNow = async () => {
+    setSyncStatus("saving");
+    setLastSyncError(null);
+
+    try {
+      const snapshot = await saveStillHereSnapshot(dataRef.current);
+      dataRef.current = snapshot;
+      persistLocalSnapshot(snapshot);
+      setDataState(snapshot);
+      setSyncStatus("synced");
+    } catch (error) {
+      setSyncStatus("local-only");
+      setLastSyncError(errorMessage(error));
+    }
   };
 
   return {
     data,
+    syncStatus,
+    lastSyncError,
+    refreshFromBackend,
+    saveNow,
     setData: commitData,
     updateSettings: (patch: Partial<ProfileSettings>) =>
       commitData((current) => ({

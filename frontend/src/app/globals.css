@@ -2508,6 +2508,11 @@ button {
   width: 100%;
 }
 
+.save-checkin:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
 .mood-note {
   color: #a3a8ba;
   font-size: 15px;
