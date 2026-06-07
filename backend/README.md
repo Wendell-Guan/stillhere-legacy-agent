@@ -76,6 +76,59 @@ Prefer the Cloud Run service account and Application Default Credentials for
 Firebase Admin. If a local key file is used only for development, keep it out of
 git and point `GOOGLE_APPLICATION_CREDENTIALS` at the local file path.
 
+## Actor and Audit Contract
+
+Protected code uses `ActorContext` instead of trusting request-body owner fields.
+The current actor classes are:
+
+| Actor class | Current auth source | Scope |
+|-------------|---------------------|-------|
+| `owner` | Verified Firebase ID token | `owner_user_id` is the Firebase `uid`. |
+| `emergency_contact` | Signed scoped verification token using `ACTOR_TOKEN_SECRET` | May verify contact-specific actions for one owner scope. |
+| `recipient` | Signed scoped unlock token using `ACTOR_TOKEN_SECRET` | May attempt recipient unlock actions for one owner scope. |
+| `service_job` | `X-StillHere-Service-Secret` matched against `SERVICE_JOB_SECRET` | Internal job actor; Cloud Scheduler OIDC validation is the production extension point. |
+
+`ACTOR_TOKEN_SECRET` and `SERVICE_JOB_SECRET` must be provided through local
+environment variables, Secret Manager, or Cloud Run secret bindings. Do not
+commit real values.
+
+Owner routes currently require the `owner` actor:
+
+- `GET /api/me/bootstrap`
+- `PUT /api/onboarding/snapshot`
+- `POST /api/check-ins`
+- `POST /api/agent/readiness-report`
+
+The backend ignores client-supplied owner identifiers for authorization. Owner
+scope comes from `ActorContext.owner_user_id`.
+
+### Audit Logs
+
+Protected writes create documents in `audit_logs` with this shape:
+
+```txt
+userId
+actorType
+actorIdHash
+authMethod
+action
+route
+result
+requestId
+createdAt
+payloadSummary
+reason
+```
+
+`payloadSummary` contains field names, top-level field names, list counts, and
+sensitive field names. It must not contain raw legacy payload values, unlock
+phrases, private messages, asset access details, or passphrases.
+
+Phase 3 MongoDB MCP / Agent Builder evidence should reuse non-secret
+`audit_logs` records and future non-secret memory records. Agent memory and
+review evidence must remain owner-scoped and should reference redacted metadata
+or audit event IDs instead of storing sensitive setup payloads.
+
 ## MVP Endpoints
 
 ```txt
