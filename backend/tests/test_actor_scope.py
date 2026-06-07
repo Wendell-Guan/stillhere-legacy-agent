@@ -56,6 +56,34 @@ def test_owner_bootstrap_reads_only_token_subject(client, fake_db, firebase_toke
     assert fake_db["contacts"].operations[-1] == ("find", {"userId": "owner_a"})
 
 
+def test_new_owner_bootstrap_returns_blank_snapshot_with_safe_settings(
+    client,
+    firebase_tokens,
+):
+    firebase_tokens["new-owner-token"] = {
+        "uid": "new_owner",
+        "email": "new@example.com",
+        "name": "New Owner",
+    }
+
+    response = client.get(
+        "/api/me/bootstrap",
+        headers={"Authorization": "Bearer new-owner-token"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["contacts"] == []
+    assert body["assets"] == []
+    assert body["bills"] == []
+    assert body["digitalAccounts"] == []
+    assert body["wishes"] == []
+    assert body["routines"] == []
+    assert body["settings"]["secretPassphrase"] == ""
+    assert "demo" not in response.text.lower()
+    assert "red fox" not in response.text.lower()
+
+
 def test_owner_snapshot_save_ignores_client_user_id_and_preserves_other_owner(
     client,
     fake_db,
