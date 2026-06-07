@@ -89,11 +89,11 @@
 │       │   ├── Disconnection thresholds summary
 │       │   ├── Recipient unlock phrase ───────────> /profile/secret
 │       │   ├── Account settings ──────────────────> /profile/settings
-│       │   └── API usage ─────────────────────────> /profile/settings/usage
+│       │   └── Sign out ──────────────────────────> confirmation dialog -> /login
 │       ├── /profile/plan
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   ├── Done ──────────────────────────────> /profile
-│       │   └── Cards for people, assets, documents, accounts, bills, routines, wishes
+│       │   └── Edit cards ────────────────────────> in-place editor sheet
 │       ├── /profile/summary
 │       │   └── redirect ──────────────────────────> /profile/plan
 │       ├── /profile/secret
@@ -103,8 +103,7 @@
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   ├── Language selector ─────────────────> local control
 │       │   ├── Daily Reminders toggle ────────────> local control
-│       │   ├── Billing & API Quota ───────────────> /profile/settings/usage
-│       │   └── Sign Out ──────────────────────────> /login
+│       │   └── Billing & API Quota ───────────────> /profile/settings/usage
 │       └── /profile/settings/usage
 │           └── Back ──────────────────────────────> /profile/settings
 │
@@ -142,8 +141,8 @@
 | `/dashboard/assets/new` | Compatibility | Redirects to `/profile/plan`. |
 | `/dashboard/routines` | Compatibility | Redirects to `/profile/plan`. |
 | `/dashboard/routines/new` | Compatibility | Redirects to `/profile/plan`. |
-| `/profile` | Main App | Account identity, My Legacy Plan CTA, safety status, thresholds, and account links. |
-| `/profile/plan` | Main App | Canonical My Legacy Plan center for people, assets, documents, accounts, subscriptions, routines, and wishes. |
+| `/profile` | Main App | Account identity card, My Legacy Plan CTA, safety status, thresholds, account settings, and confirmed sign out. |
+| `/profile/plan` | Main App | Canonical My Legacy Plan center with in-place editors for people, assets, documents, accounts, subscriptions, routines, and wishes. |
 | `/profile/summary` | Compatibility | Redirects to `/profile/plan`. |
 | `/profile/secret` | Main App | Recipient unlock phrase screen. |
 | `/profile/settings` | Main App | Language, reminders, billing/API quota link, sign out. |

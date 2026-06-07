@@ -151,7 +151,7 @@ test.describe("app shell", () => {
     await page.goto("/dashboard");
 
     await page.waitForURL("**/profile");
-    await expect(page.getByRole("heading", { name: /Account identity/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
 
@@ -170,7 +170,8 @@ test.describe("app shell", () => {
   test("profile shows account identity and plan entry points", async ({ page }) => {
     await page.goto("/profile");
 
-    await expect(page.getByRole("heading", { name: /Account identity/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Account identity/i })).toHaveCount(0);
     await expect(page.getByText(/Legacy setup/i)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /StillHere owner/i })).toBeVisible();
     await expect(page.getByText("Demo account")).toBeVisible();
@@ -180,11 +181,25 @@ test.describe("app shell", () => {
     );
     await expect(page.getByText(/Emergency contact/i)).toBeVisible();
     await expect(page.getByText(/Delivery remains locked/i)).toBeVisible();
-    await expect(page.getByRole("link", { name: /API usage/i })).toHaveAttribute(
-      "href",
-      "/profile/settings/usage",
-    );
+    await expect(page.getByRole("link", { name: /API usage/i })).toHaveCount(0);
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
+  });
+
+  test("profile sign out requires confirmation", async ({ page }) => {
+    await page.goto("/profile");
+
+    await page.getByRole("button", { name: /^Sign out$/ }).click();
+    await expect(page.getByRole("dialog", { name: /Sign out/i })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog", { name: /Sign out/i })).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Sign out$/ }).click();
+    await page
+      .getByRole("dialog", { name: /Sign out/i })
+      .getByRole("button", { name: /^Sign out$/ })
+      .click();
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test("profile plan is the permanent legacy plan hub", async ({ page }) => {
@@ -199,6 +214,13 @@ test.describe("app shell", () => {
     await expect(page.getByText(/Agent is listening/i)).toHaveCount(0);
     await expect(page.getByText(/Future routines/i)).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+
+    await page.getByRole("button", { name: /Edit important people/i }).click();
+    const editor = page.getByRole("dialog", { name: /Edit Important people/i });
+    await expect(editor).toBeVisible();
+    await editor.getByLabel("Name").first().fill("Lily Chen");
+    await editor.getByRole("button", { name: "Done" }).click();
+    await expect(editor).toHaveCount(0);
 
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page).toHaveURL(/\/profile$/);

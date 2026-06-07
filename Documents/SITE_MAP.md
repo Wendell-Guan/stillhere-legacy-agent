@@ -105,10 +105,10 @@ Bottom navigation:
 - Top section uses Firebase Auth context when available, with a demo fallback.
 - Main "My Legacy Plan" card links to `/profile/plan`.
 - Shows emergency contact status, check-in health, locked delivery copy, and disconnection thresholds.
+- Bottom red "Sign out" action requires confirmation before returning to `/login`.
 - Secondary links:
   - `/profile/secret`
   - `/profile/settings`
-  - `/profile/settings/usage`
 
 ### 3.5 Profile Subroutes
 
@@ -116,7 +116,7 @@ Bottom navigation:
   - Canonical "My Legacy Plan" configuration center inside the main app shell.
   - Shows readiness chips and cards for people, property/assets, documents, digital accounts, bills, routines, and wishes.
   - Back button and "Done" route to `/profile`.
-  - Profile-mode edit controls stay in the profile plan context instead of routing to onboarding.
+  - Profile-mode edit controls open an in-place editor sheet for the selected plan section.
 - `/profile/summary`
   - Compatibility route that redirects to `/profile/plan`.
 - `/profile/secret`
@@ -124,10 +124,9 @@ Bottom navigation:
   - Back link routes to `/profile`.
   - Demo phrase is editable in the UI.
 - `/profile/settings`
-  - Language selector, daily reminders toggle, billing/API quota link, and sign-out link.
+  - Language selector, daily reminders toggle, and billing/API quota link.
   - Back link routes to `/profile`.
   - Billing/API quota links to `/profile/settings/usage`.
-  - Sign out links to `/login`.
 - `/profile/settings/usage`
   - LLM API token usage dashboard.
   - Shows monthly budget usage, breakdown, and recent AI calls.

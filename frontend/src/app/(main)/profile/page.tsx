@@ -1,20 +1,22 @@
 "use client";
 
 import {
+  AlertTriangle,
   BookOpen,
   ChevronRight,
   Clock3,
   HeartPulse,
   KeyRound,
   LockKeyhole,
+  LogOut,
   Mail,
-  ReceiptText,
   Settings,
   ShieldAlert,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { User as FirebaseUser } from "firebase/auth";
 import Link from "next/link";
+import { useState } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { livenessSummary, productDisclaimer } from "@/lib/stillhere-demo-data";
 import type { StillHereData } from "@/lib/stillhere-data";
@@ -200,6 +202,8 @@ function getPlanReadiness(data: StillHereData) {
 export default function ProfilePage() {
   const { user, logout } = useAuth();
   const { data } = useStillHereData();
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const accountName = getAccountName(user);
   const accountEmail = getAccountEmail(user);
   const accountInitial = getAccountInitial(user);
@@ -209,21 +213,31 @@ export default function ProfilePage() {
     contact.roles.includes("emergency_contact"),
   );
 
+  const confirmSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsSigningOut(false);
+      setShowSignOutConfirm(false);
+    }
+  };
+
   return (
     <section
       aria-label="StillHere account and safety"
       className="relative flex-1 overflow-x-hidden px-6 pb-24 pt-10"
     >
       <header className="mb-5">
-        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[var(--accent)]">
+        <h1 className="font-serif text-3xl font-semibold leading-tight text-[var(--ink)]">
           Profile
-        </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[var(--ink)]">
-          Account identity
         </h1>
       </header>
 
-      <section className={`${cardClass} mb-5 overflow-hidden`}>
+      <section
+        aria-label="Account identity"
+        className={`${cardClass} mb-5 overflow-hidden`}
+      >
         <div className="flex items-center gap-4">
           <span
             aria-label={`${accountName} avatar`}
@@ -265,14 +279,6 @@ export default function ProfilePage() {
             </span>
           </span>
         </div>
-
-        <button
-          className="mt-4 w-full rounded-xl border border-[var(--border-soft)] bg-white/70 px-4 py-3 text-sm font-bold text-[var(--muted)] transition hover:bg-white"
-          onClick={() => void logout()}
-          type="button"
-        >
-          Sign out
-        </button>
       </section>
 
       <section className="space-y-4">
@@ -410,19 +416,66 @@ export default function ProfilePage() {
           title="Account settings"
           tone="neutral"
         />
-
-        <ProfileActionLink
-          description="Token tracking and budget details"
-          href="/profile/settings/usage"
-          icon={ReceiptText}
-          title="API usage"
-          tone="neutral"
-        />
       </section>
 
       <p className="mt-6 rounded-2xl border border-[#eadbb8] bg-[#fff8e8] p-4 text-sm leading-6 text-[#6d5520]">
         {productDisclaimer}
       </p>
+
+      <section className="mt-5">
+        <button
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"
+          onClick={() => setShowSignOutConfirm(true)}
+          type="button"
+        >
+          <LogOut aria-hidden="true" size={17} strokeWidth={2.4} />
+          Sign out
+        </button>
+      </section>
+
+      {showSignOutConfirm ? (
+        <div
+          aria-labelledby="signout-title"
+          aria-modal="true"
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/28 px-5 pb-6 backdrop-blur-sm"
+          role="dialog"
+        >
+          <div className="w-full max-w-[390px] rounded-2xl border border-red-100 bg-white p-5 shadow-[0_22px_60px_rgba(80,40,40,0.22)]">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <AlertTriangle aria-hidden="true" size={21} strokeWidth={2.4} />
+              </span>
+              <div className="min-w-0">
+                <h2 id="signout-title" className="text-lg font-bold text-[var(--ink)]">
+                  Sign out?
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                  You will need to sign in again before editing your account or
+                  legacy plan.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                className="rounded-xl border border-[var(--border-soft)] bg-white px-4 py-3 text-sm font-bold text-[var(--muted)]"
+                disabled={isSigningOut}
+                onClick={() => setShowSignOutConfirm(false)}
+                type="button"
+              >
+                Cancel
+              </button>
+              <button
+                className="rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-60"
+                disabled={isSigningOut}
+                onClick={() => void confirmSignOut()}
+                type="button"
+              >
+                {isSigningOut ? "Signing out..." : "Sign out"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

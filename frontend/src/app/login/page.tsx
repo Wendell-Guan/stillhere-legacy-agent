@@ -3,6 +3,7 @@
 import { StillHereLogo } from "@/components/StillHereLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 
@@ -36,17 +37,27 @@ function GoogleIcon() {
 
 export default function LoginPage() {
   const router = useRouter();
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   const handleGoogleSignIn = async () => {
+    setAuthError(null);
+
     if (!isFirebaseConfigured || !auth) {
+      setAuthError("Google sign-in is not configured in this environment.");
       return;
     }
 
     try {
+      setIsSigningIn(true);
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
+      router.replace("/home");
     } catch (error) {
       console.error("Google sign in failed:", error);
+      setAuthError("Google sign-in failed. Please try again or use email.");
+    } finally {
+      setIsSigningIn(false);
     }
   };
   
@@ -69,12 +80,23 @@ export default function LoginPage() {
         </div>
 
         <div className="login-actions">
-          <button onClick={handleGoogleSignIn} className="google-button" type="button">
+          {authError ? (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-xs font-semibold text-red-700">
+              {authError}
+            </p>
+          ) : null}
+
+          <button
+            className="google-button"
+            disabled={isSigningIn}
+            onClick={handleGoogleSignIn}
+            type="button"
+          >
             <GoogleIcon />
-            <span>Continue with Google</span>
+            <span>{isSigningIn ? "Signing in..." : "Continue with Google"}</span>
           </button>
 
-          <button onClick={() => router.push('/login/email')} className="email-button" type="button">
+          <button onClick={() => router.push("/login/email")} className="email-button" type="button">
             Sign in with Email
           </button>
 

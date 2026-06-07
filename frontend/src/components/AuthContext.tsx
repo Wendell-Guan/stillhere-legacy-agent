@@ -101,7 +101,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       await auth?.signOut();
-      router.push("/login");
+      setUser(null);
+      setToken(null);
+      sessionStorage.removeItem("firebase_id_token");
+      router.replace("/login");
     } catch (error) {
       console.error("Error signing out:", error);
     } finally {

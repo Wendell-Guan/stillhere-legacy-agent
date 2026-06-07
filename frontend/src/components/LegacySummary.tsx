@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   AlertCircle,
   Bell,
@@ -15,12 +16,32 @@ import {
   Plus,
   User,
 } from "lucide-react";
+import type { Asset } from "@/lib/stillhere-data";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
 
 type LegacySummaryMode = "profile" | "onboarding";
 
 type LegacySummaryProps = {
   mode?: LegacySummaryMode;
+};
+
+type PlanSection =
+  | "people"
+  | "assets"
+  | "documents"
+  | "bills"
+  | "digital"
+  | "routines"
+  | "wishes";
+
+const sectionTitles: Record<PlanSection, string> = {
+  people: "Important people",
+  assets: "Property & assets",
+  documents: "Important documents & clues",
+  bills: "Bills & subscriptions",
+  digital: "Digital & crypto",
+  routines: "Future routines",
+  wishes: "Personal wishes",
 };
 
 function GoogleMark() {
@@ -40,7 +61,22 @@ function compactList<T>(items: T[], limit: number) {
 
 export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
-  const { data } = useStillHereData();
+  const {
+    data,
+    addAsset,
+    addBill,
+    addContact,
+    addDigitalAccount,
+    addRoutine,
+    addWish,
+    updateAsset,
+    updateBill,
+    updateContact,
+    updateDigitalAccount,
+    updateRoutine,
+    updateWish,
+  } = useStillHereData();
+  const [activeSection, setActiveSection] = useState<PlanSection | null>(null);
   const isOnboarding = mode === "onboarding";
   const backHref = isOnboarding ? "/onboarding/property" : "/profile";
   const doneHref = isOnboarding ? "/onboarding/success" : "/profile";
@@ -91,17 +127,20 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
     ).length;
 
   const go = (href: string) => () => router.push(href);
-  const profileHref = (section: string) => `/profile/plan#${section}`;
-  const editButton = (label: string, onboardingHref: string, section: string) => (
+  const openSection = (section: PlanSection) => () => setActiveSection(section);
+  const editButton = (label: string, onboardingHref: string, section: PlanSection) => (
     <button
       aria-label={label}
       className="summary-edit"
-      onClick={go(isOnboarding ? onboardingHref : profileHref(section))}
+      onClick={isOnboarding ? go(onboardingHref) : openSection(section)}
       type="button"
     >
       <Pencil size={18} strokeWidth={2} />
     </button>
   );
+
+  const sectionAction = (section: PlanSection, onboardingHref: string) =>
+    isOnboarding ? go(onboardingHref) : openSection(section);
 
   return (
     <main className={pageClassName}>
@@ -214,7 +253,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 <div className="summary-items">
                   <button
                     className="summary-additem"
-                    onClick={go(isOnboarding ? "/onboarding/property" : profileHref("assets"))}
+                    onClick={sectionAction("assets", "/onboarding/property")}
                     type="button"
                   >
                     <Plus size={15} strokeWidth={2.4} />
@@ -244,7 +283,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 ))}
                 <button
                   className="summary-additem"
-                  onClick={go(isOnboarding ? "/onboarding/legacy" : profileHref("bills"))}
+                  onClick={sectionAction("bills", "/onboarding/legacy")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -321,7 +360,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 ))}
                 <button
                   className="summary-additem"
-                  onClick={go(isOnboarding ? "/onboarding/legacy" : profileHref("routines"))}
+                  onClick={sectionAction("routines", "/onboarding/legacy")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -346,7 +385,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 ))}
                 <button
                   className="summary-additem"
-                  onClick={go(isOnboarding ? "/journal" : "/journal/new")}
+                  onClick={sectionAction("wishes", "/journal")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -390,6 +429,365 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
           </button>
         </div>
       </section>
+      {activeSection ? (
+        <div
+          aria-label={`Edit ${sectionTitles[activeSection]}`}
+          aria-modal="true"
+          className="summary-editor-backdrop"
+          role="dialog"
+        >
+          <section
+            aria-label={`Edit ${sectionTitles[activeSection]}`}
+            className="summary-editor-sheet"
+          >
+            <div className="summary-editor-head">
+              <div>
+                <p>Edit</p>
+                <h2>{sectionTitles[activeSection]}</h2>
+              </div>
+              <button
+                className="summary-editor-close"
+                onClick={() => setActiveSection(null)}
+                type="button"
+              >
+                Done
+              </button>
+            </div>
+
+            {activeSection === "people" ? (
+              <div className="summary-editor-list">
+                {data.contacts.map((contact) => (
+                  <div className="summary-editor-row" key={contact.id}>
+                    <label>
+                      <span>Name</span>
+                      <input
+                        onChange={(event) =>
+                          updateContact(contact.id, { name: event.target.value })
+                        }
+                        placeholder="Name"
+                        value={contact.name}
+                      />
+                    </label>
+                    <label>
+                      <span>Relationship</span>
+                      <input
+                        onChange={(event) =>
+                          updateContact(contact.id, {
+                            relationship: event.target.value,
+                          })
+                        }
+                        placeholder="Relationship"
+                        value={contact.relationship}
+                      />
+                    </label>
+                    <label>
+                      <span>Phone</span>
+                      <input
+                        onChange={(event) =>
+                          updateContact(contact.id, { phone: event.target.value })
+                        }
+                        placeholder="Phone"
+                        value={contact.phone}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={addContact} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add person
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "assets" ? (
+              <div className="summary-editor-list">
+                {data.assets.map((asset) => (
+                  <div className="summary-editor-row" key={asset.id}>
+                    <label>
+                      <span>Title</span>
+                      <input
+                        onChange={(event) =>
+                          updateAsset(asset.id, { title: event.target.value })
+                        }
+                        placeholder="Asset title"
+                        value={asset.title}
+                      />
+                    </label>
+                    <label>
+                      <span>Type</span>
+                      <select
+                        onChange={(event) =>
+                          updateAsset(asset.id, {
+                            type: event.target.value as Asset["type"],
+                          })
+                        }
+                        value={asset.type}
+                      >
+                        <option>Real Estate</option>
+                        <option>Bank Account</option>
+                        <option>Crypto Wallet</option>
+                        <option>Vehicle</option>
+                        <option>Other</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>Documents</span>
+                      <input
+                        onChange={(event) =>
+                          updateAsset(asset.id, {
+                            documentsLocation: event.target.value,
+                          })
+                        }
+                        placeholder="Where supporting documents are kept"
+                        value={asset.documentsLocation}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={() => addAsset()} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add asset
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "documents" ? (
+              <div className="summary-editor-list">
+                {data.assets.map((asset) => (
+                  <div className="summary-editor-row" key={asset.id}>
+                    <strong>{asset.title || "Asset"}</strong>
+                    <label>
+                      <span>Document location</span>
+                      <input
+                        onChange={(event) =>
+                          updateAsset(asset.id, {
+                            documentsLocation: event.target.value,
+                          })
+                        }
+                        placeholder="Blue folder in bedroom drawer"
+                        value={asset.documentsLocation}
+                      />
+                    </label>
+                    <label>
+                      <span>Notes or clues</span>
+                      <textarea
+                        onChange={(event) =>
+                          updateAsset(asset.id, { notes: event.target.value })
+                        }
+                        placeholder="Helpful context for trusted people"
+                        rows={2}
+                        value={asset.notes}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={() => addAsset()} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add document clue
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "bills" ? (
+              <div className="summary-editor-list">
+                {data.bills.map((bill) => (
+                  <div className="summary-editor-row" key={bill.id}>
+                    <label>
+                      <span>Service</span>
+                      <input
+                        onChange={(event) =>
+                          updateBill(bill.id, {
+                            serviceName: event.target.value,
+                          })
+                        }
+                        placeholder="Phone bill"
+                        value={bill.serviceName}
+                      />
+                    </label>
+                    <label>
+                      <span>Category</span>
+                      <input
+                        onChange={(event) =>
+                          updateBill(bill.id, { category: event.target.value })
+                        }
+                        placeholder="Utilities"
+                        value={bill.category}
+                      />
+                    </label>
+                    <label>
+                      <span>Notes</span>
+                      <textarea
+                        onChange={(event) =>
+                          updateBill(bill.id, { notes: event.target.value })
+                        }
+                        placeholder="What should happen later"
+                        rows={2}
+                        value={bill.notes}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={addBill} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add subscription
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "digital" ? (
+              <div className="summary-editor-list">
+                {data.digitalAccounts.map((account) => (
+                  <div className="summary-editor-row" key={account.id}>
+                    <label>
+                      <span>Service</span>
+                      <input
+                        onChange={(event) =>
+                          updateDigitalAccount(account.id, {
+                            serviceName: event.target.value,
+                          })
+                        }
+                        placeholder="Google account"
+                        value={account.serviceName}
+                      />
+                    </label>
+                    <label>
+                      <span>Login URL</span>
+                      <input
+                        onChange={(event) =>
+                          updateDigitalAccount(account.id, {
+                            loginUrl: event.target.value,
+                          })
+                        }
+                        placeholder="https://..."
+                        value={account.loginUrl}
+                      />
+                    </label>
+                    <label>
+                      <span>Recovery notes</span>
+                      <textarea
+                        onChange={(event) =>
+                          updateDigitalAccount(account.id, {
+                            recoveryInstructions: event.target.value,
+                          })
+                        }
+                        placeholder="Do not store passwords or seed phrases here"
+                        rows={2}
+                        value={account.recoveryInstructions}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={addDigitalAccount} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add digital account
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "routines" ? (
+              <div className="summary-editor-list">
+                {data.routines.map((routine) => (
+                  <div className="summary-editor-row" key={routine.id}>
+                    <label>
+                      <span>Title</span>
+                      <input
+                        onChange={(event) =>
+                          updateRoutine(routine.id, {
+                            title: event.target.value,
+                          })
+                        }
+                        placeholder="Birthday wish"
+                        value={routine.title}
+                      />
+                    </label>
+                    <label>
+                      <span>Recipient</span>
+                      <input
+                        onChange={(event) =>
+                          updateRoutine(routine.id, {
+                            recipient: event.target.value,
+                          })
+                        }
+                        placeholder="Recipient"
+                        value={routine.recipient}
+                      />
+                    </label>
+                    <label>
+                      <span>Message</span>
+                      <textarea
+                        onChange={(event) =>
+                          updateRoutine(routine.id, {
+                            actionMessage: event.target.value,
+                          })
+                        }
+                        placeholder="What should StillHere send later"
+                        rows={2}
+                        value={routine.actionMessage}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={() => addRoutine()} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add routine
+                </button>
+              </div>
+            ) : null}
+
+            {activeSection === "wishes" ? (
+              <div className="summary-editor-list">
+                {data.wishes.map((wish) => (
+                  <div className="summary-editor-row" key={wish.id}>
+                    <label>
+                      <span>Title</span>
+                      <input
+                        onChange={(event) =>
+                          updateWish(wish.id, { title: event.target.value })
+                        }
+                        placeholder="Wish title"
+                        value={wish.title}
+                      />
+                    </label>
+                    <label>
+                      <span>Recipient</span>
+                      <select
+                        onChange={(event) =>
+                          updateWish(wish.id, {
+                            recipientContactId: event.target.value,
+                          })
+                        }
+                        value={wish.recipientContactId}
+                      >
+                        <option value="">Unassigned</option>
+                        {data.contacts.map((contact) => (
+                          <option key={contact.id} value={contact.id}>
+                            {contactLabel(contact)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Message</span>
+                      <textarea
+                        onChange={(event) =>
+                          updateWish(wish.id, { message: event.target.value })
+                        }
+                        placeholder="What should trusted people know?"
+                        rows={2}
+                        value={wish.message}
+                      />
+                    </label>
+                  </div>
+                ))}
+                <button className="summary-editor-add" onClick={addWish} type="button">
+                  <Plus size={15} strokeWidth={2.4} />
+                  Add wish
+                </button>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

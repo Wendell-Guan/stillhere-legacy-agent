@@ -87,7 +87,7 @@ Dashboard 已从主导航中移除。用户可见的配置中心集中在 Profil
 ### 3.4 基础状态监控
 
 - Profile 首页展示账户身份、紧急联系人状态、check-in health、delivery locked 状态，以及断联阈值。
-- Agent/API 用量不再作为 Profile 首屏主卡，仅保留在 Account settings / API usage 中。
+- Agent/API 用量不再作为 Profile 首屏主卡，仅保留在 Account settings 的 Billing & API Quota 中。
 
 ### 3.5 社交托付调度中心 (Social Routines Center)
 
@@ -103,6 +103,7 @@ Profile 首页现在是轻量账户与安全入口，不再承载完整 Dashboar
 
 - 顶部展示 Firebase Auth 用户信息：头像/首字母、显示名或邮箱、登录方式、验证状态。
 - 未配置或测试环境可显示稳定的 demo fallback。
+- Sign out 位于 Profile 页面底部，使用红色危险操作样式，并要求用户二次确认。
 
 ### 4.2 身份与口吻设定 (Persona Switch)
 

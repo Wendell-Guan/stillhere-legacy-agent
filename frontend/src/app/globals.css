@@ -2237,6 +2237,147 @@ button {
   width: 28px;
 }
 
+.summary-editor-backdrop {
+  align-items: flex-end;
+  background: rgba(35, 24, 46, 0.28);
+  backdrop-filter: blur(8px);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 18px;
+  position: fixed;
+  z-index: 60;
+}
+
+.summary-editor-sheet {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(189, 150, 240, 0.18), transparent 28%),
+    rgba(255, 253, 250, 0.96);
+  border: 1px solid rgba(222, 210, 240, 0.7);
+  border-radius: 24px;
+  box-shadow: 0 28px 70px rgba(54, 38, 80, 0.24);
+  max-height: min(78svh, 720px);
+  max-width: 430px;
+  overflow: hidden;
+  padding: 18px;
+  width: 100%;
+}
+
+.summary-editor-head {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.summary-editor-head p {
+  color: #8a6df1;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  margin: 0 0 3px;
+  text-transform: uppercase;
+}
+
+.summary-editor-head h2 {
+  color: #2c2440;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.summary-editor-close {
+  background: #efe8ff;
+  border: 0;
+  border-radius: 999px;
+  color: #7654d7;
+  cursor: pointer;
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 9px 13px;
+}
+
+.summary-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(min(78svh, 720px) - 88px);
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.summary-editor-row {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(222, 210, 240, 0.62);
+  border-radius: 17px;
+  box-shadow: 0 8px 20px rgba(86, 70, 130, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+}
+
+.summary-editor-row strong {
+  color: #2c2440;
+  font-size: 14px;
+}
+
+.summary-editor-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.summary-editor-row label > span {
+  color: #766b85;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.summary-editor-row input,
+.summary-editor-row select,
+.summary-editor-row textarea {
+  background: rgba(248, 245, 251, 0.9);
+  border: 1px solid rgba(218, 209, 232, 0.9);
+  border-radius: 12px;
+  color: #2c2440;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  padding: 10px 11px;
+  width: 100%;
+}
+
+.summary-editor-row textarea {
+  resize: vertical;
+}
+
+.summary-editor-row input:focus,
+.summary-editor-row select:focus,
+.summary-editor-row textarea:focus {
+  border-color: rgba(154, 127, 224, 0.9);
+  box-shadow: 0 0 0 3px rgba(154, 127, 224, 0.14);
+}
+
+.summary-editor-add {
+  align-items: center;
+  background: rgba(238, 230, 255, 0.8);
+  border: 1.5px dashed rgba(154, 127, 224, 0.55);
+  border-radius: 15px;
+  color: #7654d7;
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: 800;
+  gap: 8px;
+  justify-content: center;
+  padding: 12px;
+}
+
 /* ============================================================
    Onboarding · All Set (UI only, /onboarding/success)
    final success screen, links to /home (daily check-in)
