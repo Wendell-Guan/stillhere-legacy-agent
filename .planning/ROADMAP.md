@@ -13,7 +13,7 @@ StillHere's roadmap is now being managed manually to match the team's actual col
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
 - [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
-- [ ] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes.
+- [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
 
 ## Phase Details
 
@@ -91,7 +91,7 @@ Plans:
   3. Audit events capture agent proposal, user review, accept/edit/reject decisions, and backend validation before any durable setup write.
   4. Demo evidence shows MongoDB-backed agent memory/audit behavior clearly enough for competition review, even if later phases expand full voice or delivery automation.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 
@@ -105,7 +105,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
+- [x] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
 
 ## Progress
 
@@ -116,7 +116,7 @@ Phases execute in numeric order: 1 -> 2 -> 3
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
 | 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
-| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 2/3 | In Progress|  |
+| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
 
 ## Backlog
 
