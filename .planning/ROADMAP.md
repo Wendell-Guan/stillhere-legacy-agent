@@ -110,9 +110,9 @@ Plans:
 
 Plans:
 
-- [ ] 04-01: Check-in API/UI, liveness health, and dashboard state integration
-- [ ] 04-02: Escalation state machine, simulation controls, and emergency-contact verification flow
-- [ ] 04-03: Cloud Scheduler/Run Job integration, FCM/email reminders, delivery-attempt records, and retry safety
+- [ ] 04-01-PLAN.md — Check-in API/UI, liveness health, and dashboard state integration
+- [ ] 04-02-PLAN.md — Escalation state machine, simulation controls, and emergency-contact verification flow
+- [ ] 04-03-PLAN.md — Cloud Scheduler/Run Job integration, FCM/email reminders, delivery-attempt records, and retry safety
 
 ### Phase 5: Voice, AI Extraction, and Delivery Demo
 
