@@ -17,10 +17,11 @@ StillHere must let a user safely configure and control legacy instructions that 
 - [x] Phase 1 validated a complete product UI shell covering login, onboarding, owner check-in, dashboard, profile/setup, emergency-contact verification, and recipient unlock routes.
 - [x] Phase 1 validated dashboard-first setup readiness, missing setup tasks, safe copy that StillHere is not a legal will replacement, and desktop/mobile browser route coverage.
 - [x] Phase 1 documented the frontend deployment path: Next.js on Cloud Run, with Firebase Hosting rewrites as an optional CDN/routing layer.
+- [x] Phase 2 validated Firebase-token fail-closed backend APIs, owner-scoped ActorContext routing, redacted audit logs, and no fallback current-user path.
+- [x] Phase 2 validated blank authenticated owner initialization, uid-scoped frontend local state, and dry-run-first cleanup tooling for old sample records.
 
 ### Active
 
-- [ ] User can authenticate through Firebase Auth or Google Identity Platform.
 - [ ] User can configure legacy profile settings, including agent persona, emergency contacts, disconnection thresholds, and unlock secrets.
 - [ ] User can enter and protect sensitive legacy information, including structured assets, fallback text instructions, and private messages.
 - [ ] User can use real voice features for onboarding or journaling through STT/TTS-capable flows.
@@ -79,6 +80,8 @@ The existing frontend is a Next.js reference with a login screen and mood check-
 | Include real voice and real AI intent extraction | The user selected both real voice capability and real intent extraction for v1 | - Pending |
 | Use Google Cloud-centered architecture | The selected stack is Cloud Run/Firebase, Google ADK/Gemini, Cloud Scheduler, Cloud Storage, and Google auth | - Pending |
 | Deploy the Phase 1 frontend on Cloud Run first | Next.js App Router routes and future backend integration are safer behind a Node service; Firebase Hosting can rewrite to Cloud Run when CDN/custom-domain behavior is needed | Phase 1 deployment guidance documented |
+| Require verified actor scope before protected backend writes | Phase 2 removed fallback identity paths and made owner scope derive from Firebase uid / ActorContext | Phase 2 backend auth, actor isolation, and audit logs verified |
+| Keep real authenticated accounts blank by default | Old sample records must not pollute real owner data or upload from browser storage | Phase 2 blank backend/frontend state and cleanup tooling verified |
 
 ## Evolution
 
@@ -98,4 +101,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-06 after Phase 1 completion*
+*Last updated: 2026-06-07 after Phase 2 completion*
