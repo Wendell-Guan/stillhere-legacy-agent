@@ -134,6 +134,10 @@ test.describe("app shell", () => {
 
     await page.getByRole("button", { name: /Add emergency contact/i }).click();
     await expect(page.getByText(/Sarah \(sister\) - demo verified/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Review summary/i })).toHaveAttribute(
+      "href",
+      "/onboarding/summary",
+    );
     await expect(page.getByText(/not a legal will replacement/i)).toBeVisible();
   });
 

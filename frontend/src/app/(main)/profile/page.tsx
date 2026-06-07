@@ -178,6 +178,22 @@ export default function ProfilePage() {
 
         <Link
           className="flex items-center justify-between rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-sm transition hover:shadow-md"
+          href="/onboarding/summary"
+        >
+          <span className="flex items-center gap-4">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-50 text-[var(--accent)]">
+              <ReceiptText aria-hidden="true" size={22} />
+            </span>
+            <span>
+              <span className="block font-bold text-[var(--ink)]">Review summary</span>
+              <span className="mt-1 block text-sm text-[var(--muted)]">Edit contacts, property, subscriptions, and wishes</span>
+            </span>
+          </span>
+          <ChevronRight aria-hidden="true" className="text-[var(--muted)]" />
+        </Link>
+
+        <Link
+          className="flex items-center justify-between rounded-2xl border border-[var(--border-soft)] bg-white/90 p-5 shadow-sm transition hover:shadow-md"
           href="/profile/secret"
         >
           <span className="flex items-center gap-4">
