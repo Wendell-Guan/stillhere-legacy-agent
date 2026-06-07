@@ -1,5 +1,9 @@
 # Dependencies
 node_modules/
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
 .pnp
 .pnp.*
 .yarn/*

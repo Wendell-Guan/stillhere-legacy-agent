@@ -1,51 +1,39 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
   ChevronLeft,
-  Pencil,
   Plus,
   Sparkles,
+  Trash2,
   User,
   Users,
 } from "lucide-react";
+import { ContactRole, useStillHereData } from "@/lib/stillhere-data";
 
-type Person = {
-  id: number;
-  name: string;
-  relationship: string;
-  note: string;
-};
-
-let nextId = 100;
-
-const initialPeople: Person[] = [
-  { id: 1, name: "Lily Chen", relationship: "Daughter", note: "Lives nearby" },
-  { id: 2, name: "Daniel Chen", relationship: "Son", note: "Seattle" },
-  {
-    id: 3,
-    name: "Emma Chen",
-    relationship: "Sister",
-    note: "Helps with appointments",
-  },
+const roleOptions: { label: string; value: ContactRole }[] = [
+  { label: "Family", value: "family_member" },
+  { label: "Emergency", value: "emergency_contact" },
+  { label: "Recipient", value: "legacy_recipient" },
 ];
 
 export default function OnboardingReviewPage() {
   const router = useRouter();
-  const [people, setPeople] = useState<Person[]>(initialPeople);
+  const { data, addContact, updateContact, removeContact } = useStillHereData();
 
-  const update = (id: number, field: keyof Person, value: string) =>
-    setPeople((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
-    );
+  const toggleRole = (contactId: string, role: ContactRole) => {
+    const contact = data.contacts.find((item) => item.id === contactId);
+    if (!contact) {
+      return;
+    }
 
-  const addPerson = () =>
-    setPeople((prev) => [
-      ...prev,
-      { id: nextId++, name: "", relationship: "", note: "" },
-    ]);
+    const roles = contact.roles.includes(role)
+      ? contact.roles.filter((item) => item !== role)
+      : [...contact.roles, role];
+
+    updateContact(contactId, { roles });
+  };
 
   return (
     <main className="review-page">
@@ -111,7 +99,7 @@ export default function OnboardingReviewPage() {
           </p>
 
           <div className="review-list">
-            {people.map((person) => (
+            {data.contacts.map((person) => (
               <div className="review-item" key={person.id}>
                 <span className="review-avatar" aria-hidden="true">
                   <User size={26} strokeWidth={2} />
@@ -121,7 +109,9 @@ export default function OnboardingReviewPage() {
                   <input
                     aria-label="Name"
                     className="review-name-input"
-                    onChange={(e) => update(person.id, "name", e.target.value)}
+                    onChange={(e) =>
+                      updateContact(person.id, { name: e.target.value })
+                    }
                     placeholder="Name"
                     value={person.name}
                   />
@@ -132,38 +122,74 @@ export default function OnboardingReviewPage() {
                         aria-label="Relationship"
                         className="review-meta-input rel"
                         onChange={(e) =>
-                          update(person.id, "relationship", e.target.value)
+                          updateContact(person.id, {
+                            relationship: e.target.value,
+                          })
                         }
                         placeholder="—"
                         value={person.relationship}
                       />
                     </label>
-                    <span className="review-meta-divider" aria-hidden="true" />
+                    <label className="review-meta-group rel">
+                      <span className="review-meta-label">Phone:</span>
+                      <input
+                        aria-label="Phone"
+                        className="review-meta-input rel"
+                        onChange={(e) =>
+                          updateContact(person.id, { phone: e.target.value })
+                        }
+                        placeholder="Add later"
+                        value={person.phone}
+                      />
+                    </label>
                     <label className="review-meta-group note">
                       <span className="review-meta-label">Note:</span>
                       <input
                         aria-label="Note"
                         className="review-meta-input note"
-                        onChange={(e) => update(person.id, "note", e.target.value)}
+                        onChange={(e) =>
+                          updateContact(person.id, { note: e.target.value })
+                        }
                         placeholder="—"
                         value={person.note}
                       />
                     </label>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {roleOptions.map((role) => (
+                        <button
+                          className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                            person.roles.includes(role.value)
+                              ? "border-[#9a7fe0] bg-[#eee6ff] text-[#7053c3]"
+                              : "border-[#ddd5ed] bg-white/70 text-[#8a849a]"
+                          }`}
+                          key={role.value}
+                          onClick={() => toggleRole(person.id, role.value)}
+                          type="button"
+                        >
+                          {role.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <button aria-label="Edit" className="review-edit" type="button">
-                  <Pencil size={19} strokeWidth={2} />
+                <button
+                  aria-label="Remove contact"
+                  className="review-edit"
+                  onClick={() => removeContact(person.id)}
+                  type="button"
+                >
+                  <Trash2 size={18} strokeWidth={2} />
                 </button>
               </div>
             ))}
           </div>
 
-          <button className="review-add" onClick={addPerson} type="button">
+          <button className="review-add" onClick={addContact} type="button">
             <span className="review-add-icon" aria-hidden="true">
               <Plus size={16} strokeWidth={2.4} />
             </span>
-            Add another family member
+            Add another person
           </button>
 
           <div className="review-actions">
