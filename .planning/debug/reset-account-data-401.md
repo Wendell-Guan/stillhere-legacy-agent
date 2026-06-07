@@ -32,6 +32,8 @@ updated: "2026-06-07T23:08:00.000Z"
   observation: frontend reset flow now refreshes `user.getIdToken(true)` and passes the bearer token directly to `DELETE /api/me/account-data`.
 - timestamp: 2026-06-07T23:08:00.000Z
   observation: Check-in mood stage margin increased from 96px to 120px.
+- timestamp: 2026-06-07T23:20:00.000Z
+  observation: Direct local call to `firebase_admin.auth.verify_id_token("dummy")` raised `google.auth.exceptions.DefaultCredentialsError`, proving Admin SDK verification still requires ADC/service-account credentials even when `initialize_app(options={"projectId": ...})` succeeds.
 
 ## Eliminated
 
@@ -40,7 +42,7 @@ updated: "2026-06-07T23:08:00.000Z"
 
 ## Resolution
 
-- root_cause: Account reset depended on a sessionStorage token that can be missing or stale even while Firebase Auth has a current user. The UI also collapsed all backend failures into a misleading signed-in error.
-- fix: Refresh the current Firebase user's ID token at reset time, write it back to sessionStorage, pass it directly to the reset API, surface backend error detail, and lower the Check-in panel.
-- verification: `python -m pytest -q`, `npm run lint`, `npm run build`, and `PLAYWRIGHT_PORT=3100 npm run test:e2e -- tests/e2e/app-shell.spec.ts` passed.
-- files_changed: frontend/src/lib/stillhere-data.ts, frontend/src/app/(main)/profile/settings/page.tsx, frontend/src/app/globals.css
+- root_cause: Two issues compounded. First, reset depended on a sessionStorage token that can be stale. Second, and decisive for the repeated 401, backend `firebase_admin.auth.verify_id_token()` required local ADC/service-account credentials. The project intentionally has no service-account JSON, so real Firebase ID tokens were rejected before owner data reset could run.
+- fix: Refresh the current Firebase user's ID token at reset time, pass it directly to the reset API, and replace backend Admin SDK token verification with Firebase public-certificate JWT verification that checks signature, expiry, `aud`, `iss`, `sub`, `alg`, and `kid` without requiring service-account credentials.
+- verification: `python -m pytest -q`, `npm run lint`, `npm run build`, and `PLAYWRIGHT_PORT=3100 npm run test:e2e -- tests/e2e/app-shell.spec.ts` passed for the frontend fix; backend verifier replacement passed `python -m pytest -q` with 27 tests.
+- files_changed: frontend/src/lib/stillhere-data.ts, frontend/src/app/(main)/profile/settings/page.tsx, frontend/src/app/globals.css, backend/app/core/auth.py, backend/tests/conftest.py, backend/tests/test_auth.py, backend/README.md
