@@ -1,15 +1,45 @@
 "use client";
 
-import { Bell, CreditCard, Globe } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Bell, CreditCard, Globe, Trash2 } from "lucide-react";
 import {
   ActionRow,
+  AppButton,
   AppCard,
   AppHeader,
   AppScreen,
   IconBadge,
 } from "@/components/AppUI";
+import { clearOnboarded, useAuth } from "@/components/AuthContext";
+import {
+  clearCurrentOwnerLocalData,
+  resetCurrentOwnerAccountData,
+} from "@/lib/stillhere-data";
 
 export default function SettingsPage() {
+  const { user, logout } = useAuth();
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  const confirmResetAccount = async () => {
+    setIsResetting(true);
+    setResetError(null);
+
+    try {
+      await resetCurrentOwnerAccountData();
+      if (user?.uid) {
+        clearOnboarded(user.uid);
+      }
+      clearCurrentOwnerLocalData(user?.uid);
+      await logout();
+    } catch {
+      setResetError("Account reset failed. Please try again while signed in.");
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <AppScreen aria-label="Settings">
       <AppHeader backHref="/profile" title="Settings" variant="detail" />
@@ -74,7 +104,82 @@ export default function SettingsPage() {
           title="Billing & API quota"
           tone="neutral"
         />
+
+        <AppCard className="border-red-100 bg-red-50/75">
+          <div className="flex items-start gap-4">
+            <IconBadge icon={Trash2} tone="danger" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] font-extrabold leading-5 text-[var(--ink)]">
+                Reset account data
+              </h2>
+              <p className="mt-1 text-[13.5px] leading-5 text-[#6f6880]">
+                Delete this StillHere setup and start over with this Google sign-in.
+              </p>
+              {resetError ? (
+                <p className="mt-3 text-[13.5px] font-semibold leading-5 text-red-700" role="alert">
+                  {resetError}
+                </p>
+              ) : null}
+              <AppButton
+                className="mt-4 w-full"
+                disabled={isResetting}
+                onClick={() => setShowResetConfirm(true)}
+                variant="danger"
+              >
+                <Trash2 aria-hidden="true" size={17} strokeWidth={2.4} />
+                Reset account data
+              </AppButton>
+            </div>
+          </div>
+        </AppCard>
       </div>
+
+      {showResetConfirm ? (
+        <div
+          aria-labelledby="reset-account-title"
+          aria-modal="true"
+          className="app-modal-overlay"
+          role="dialog"
+        >
+          <div className="app-confirm-dialog">
+            <div className="flex items-start gap-3">
+              <IconBadge icon={AlertTriangle} tone="danger" />
+              <div className="min-w-0">
+                <h2 id="reset-account-title" className="text-lg font-bold text-[var(--ink)]">
+                  Reset account data?
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                  This deletes your StillHere setup, check-ins, local onboarding state,
+                  and saved draft data. Your Google account is not deleted.
+                </p>
+                {resetError ? (
+                  <p className="mt-3 text-sm font-semibold leading-5 text-red-700" role="alert">
+                    {resetError}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="app-confirm-actions">
+              <AppButton
+                className="w-full"
+                disabled={isResetting}
+                onClick={() => setShowResetConfirm(false)}
+                variant="secondary"
+              >
+                Cancel
+              </AppButton>
+              <AppButton
+                className="w-full"
+                disabled={isResetting}
+                onClick={() => void confirmResetAccount()}
+                variant="danger"
+              >
+                {isResetting ? "Resetting..." : "Reset data"}
+              </AppButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </AppScreen>
   );
 }

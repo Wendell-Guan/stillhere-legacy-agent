@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
 from app.models.stillhere import (
+    AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
     ReadinessReport,
@@ -15,7 +16,7 @@ from app.models.stillhere import (
 from app.services.actors import ActorContext, require_owner_actor
 from app.services.audit import record_audit_event, request_id_from_headers
 from app.services.readiness import build_readiness_report
-from app.services.snapshot_store import load_snapshot, save_snapshot
+from app.services.snapshot_store import load_snapshot, reset_owner_data, save_snapshot
 
 
 router = APIRouter()
@@ -34,6 +35,25 @@ async def health() -> dict[str, object]:
 @router.get("/api/me/bootstrap", response_model=StillHereSnapshot)
 async def bootstrap(actor: ActorContext = Depends(require_owner_actor)) -> StillHereSnapshot:
     return await load_snapshot(actor.owner_user_id)
+
+
+@router.delete("/api/me/account-data", response_model=AccountDataResetResponse)
+async def delete_account_data(
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> AccountDataResetResponse:
+    user_id = actor.owner_user_id
+    counts = await reset_owner_data(user_id)
+    await record_audit_event(
+        actor=actor,
+        action="account_data.reset",
+        route="/api/me/account-data",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={"deletedCounts": counts},
+    )
+
+    return AccountDataResetResponse(ok=True, userId=user_id, counts=counts)
 
 
 @router.put("/api/onboarding/snapshot", response_model=SnapshotSaveResponse)
@@ -71,6 +91,7 @@ async def create_check_in(
     user_id = actor.owner_user_id
     db = get_database()
     checked_in_at = payload.checkedInAt or datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
     record = CheckInRecord(
         id=f"checkin_{uuid4().hex}",
         mood=payload.mood,
@@ -79,7 +100,7 @@ async def create_check_in(
     )
     document = record.model_dump(mode="json")
     document["userId"] = user_id
-    document["createdAt"] = datetime.now(timezone.utc)
+    document["createdAt"] = now
 
     await db["checkins"].insert_one(document)
     await db["users"].update_one(
@@ -87,9 +108,14 @@ async def create_check_in(
         {
             "$set": {
                 "lastCheckInAt": checked_in_at,
-                "updatedAt": datetime.now(timezone.utc),
-            }
+                "updatedAt": now,
+            },
+            "$setOnInsert": {
+                "createdAt": now,
+                "firebaseUid": user_id,
+            },
         },
+        upsert=True,
     )
     await record_audit_event(
         actor=actor,

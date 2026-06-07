@@ -367,10 +367,10 @@ export default function ProfilePage() {
         <div
           aria-labelledby="signout-title"
           aria-modal="true"
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/28 px-5 pb-6 backdrop-blur-sm"
+          className="app-modal-overlay"
           role="dialog"
         >
-          <div className="w-full max-w-[390px] rounded-[var(--radius-xl)] border border-red-100 bg-white p-5 shadow-[0_22px_60px_rgba(80,40,40,0.22)]">
+          <div className="app-confirm-dialog">
             <div className="flex items-start gap-3">
               <IconBadge icon={AlertTriangle} tone="danger" />
               <div className="min-w-0">
@@ -383,7 +383,7 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="app-confirm-actions">
               <AppButton
                 className="w-full"
                 disabled={isSigningOut}

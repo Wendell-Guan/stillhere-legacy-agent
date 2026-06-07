@@ -3,6 +3,7 @@ import pytest
 
 PROTECTED_REQUESTS = [
     ("GET", "/api/me/bootstrap", None),
+    ("DELETE", "/api/me/account-data", None),
     (
         "PUT",
         "/api/onboarding/snapshot",

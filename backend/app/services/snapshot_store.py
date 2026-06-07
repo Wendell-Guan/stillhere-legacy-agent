@@ -24,6 +24,18 @@ ENTITY_COLLECTIONS: dict[str, tuple[str, type[Any]]] = {
     "routines": ("routines", Routine),
 }
 
+OWNER_DATA_COLLECTIONS = [
+    *[collection_name for collection_name, _ in ENTITY_COLLECTIONS.values()],
+    "profile_settings",
+    "checkins",
+    "agent_runs",
+    "audit_logs",
+]
+
+
+def _deleted_count(result: object) -> int:
+    return int(getattr(result, "deleted_count", 0))
+
 
 async def load_snapshot(user_id: str) -> StillHereSnapshot:
     db = get_database()
@@ -82,6 +94,20 @@ async def save_snapshot(user_id: str, snapshot: StillHereSnapshot) -> dict[str, 
         upsert=True,
     )
     counts["settings"] = 1
+
+    return counts
+
+
+async def reset_owner_data(user_id: str) -> dict[str, int]:
+    db = get_database()
+    counts: dict[str, int] = {}
+
+    for collection_name in OWNER_DATA_COLLECTIONS:
+        result = await db[collection_name].delete_many({"userId": user_id})
+        counts[collection_name] = _deleted_count(result)
+
+    result = await db["users"].delete_many({"_id": user_id})
+    counts["users"] = _deleted_count(result)
 
     return counts
 

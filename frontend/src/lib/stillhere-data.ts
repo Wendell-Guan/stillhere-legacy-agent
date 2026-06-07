@@ -144,6 +144,12 @@ type SnapshotSaveResponse = {
   snapshot: StillHereData;
 };
 
+export type AccountDataResetResponse = {
+  ok: boolean;
+  userId: string;
+  counts: Record<string, number>;
+};
+
 export function createId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -237,6 +243,28 @@ function scopedStorageKey() {
   return LOCAL_STORAGE_FALLBACK_KEY;
 }
 
+function ownerStorageKey(uid: string) {
+  return `${OWNER_STORAGE_PREFIX}.${uid}.snapshot.v1`;
+}
+
+export function clearCurrentOwnerLocalData(uid?: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  if (snapshotSaveTimer) {
+    clearTimeout(snapshotSaveTimer);
+    snapshotSaveTimer = null;
+  }
+
+  const ownerUid = uid ?? window.sessionStorage.getItem(FIREBASE_UID_SESSION_KEY);
+  if (ownerUid) {
+    window.localStorage.removeItem(ownerStorageKey(ownerUid));
+  }
+
+  window.localStorage.removeItem(LOCAL_STORAGE_FALLBACK_KEY);
+}
+
 function persistLocalSnapshot(snapshot: StillHereData) {
   if (typeof window === "undefined") {
     return;
@@ -284,6 +312,12 @@ function queueSnapshotSave(
 export async function fetchStillHereSnapshot() {
   const snapshot = await apiRequest<StillHereData>("/api/me/bootstrap");
   return mergeData(snapshot);
+}
+
+export async function resetCurrentOwnerAccountData() {
+  return apiRequest<AccountDataResetResponse>("/api/me/account-data", {
+    method: "DELETE",
+  });
 }
 
 export async function saveStillHereSnapshot(snapshot: StillHereData) {

@@ -39,6 +39,14 @@ export const markOnboarded = (uid: string) => {
   }
 };
 
+export const clearOnboarded = (uid: string) => {
+  try {
+    localStorage.removeItem(onboardedKey(uid));
+  } catch {
+    // ignore storage errors (private mode, etc.)
+  }
+};
+
 // Decide whether a signed-in user should land on /home or be sent through onboarding.
 // Source of truth is the explicit completion flag set when the user reaches the
 // onboarding success screen. No flag => they have not finished onboarding yet.

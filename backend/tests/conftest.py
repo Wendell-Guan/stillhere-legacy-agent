@@ -29,6 +29,11 @@ class FakeCursor:
         return dict(document)
 
 
+class FakeDeleteResult:
+    def __init__(self, deleted_count: int) -> None:
+        self.deleted_count = deleted_count
+
+
 class FakeCollection:
     def __init__(self) -> None:
         self.documents: list[dict] = []
@@ -67,8 +72,9 @@ class FakeCollection:
 
     async def delete_many(self, query: dict) -> object:
         self.operations.append(("delete_many", dict(query)))
+        before = len(self.documents)
         self.documents = [doc for doc in self.documents if not _matches(doc, query)]
-        return object()
+        return FakeDeleteResult(before - len(self.documents))
 
 
 class FakeDatabase(defaultdict):

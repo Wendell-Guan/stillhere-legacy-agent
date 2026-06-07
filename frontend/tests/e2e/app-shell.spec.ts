@@ -189,7 +189,22 @@ test.describe("app shell", () => {
     await page.goto("/profile");
 
     await page.getByRole("button", { name: /^Sign out$/ }).click();
-    await expect(page.getByRole("dialog", { name: /Sign out/i })).toBeVisible();
+    const overlay = page.locator(".app-modal-overlay");
+    const dialog = page.getByRole("dialog", { name: /Sign out/i });
+    const panel = overlay.locator(".app-confirm-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(overlay).toHaveCSS("position", "fixed");
+
+    const dialogLayout = await panel.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+
+      return {
+        centerY: rect.top + rect.height / 2,
+        viewportCenterY: window.innerHeight / 2,
+      };
+    });
+
+    expect(Math.abs(dialogLayout.centerY - dialogLayout.viewportCenterY)).toBeLessThanOrEqual(3);
 
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog", { name: /Sign out/i })).toHaveCount(0);
@@ -200,6 +215,23 @@ test.describe("app shell", () => {
       .getByRole("button", { name: /^Sign out$/ })
       .click();
     await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("account settings reset action requires confirmation", async ({ page }) => {
+    await page.goto("/profile/settings");
+
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reset account data" })).toBeVisible();
+    await page.getByRole("button", { name: "Reset account data" }).click();
+
+    const overlay = page.locator(".app-modal-overlay");
+    const dialog = page.getByRole("dialog", { name: /Reset account data/i });
+    await expect(dialog).toBeVisible();
+    await expect(overlay).toHaveCSS("position", "fixed");
+    await expect(dialog).toContainText("Your Google account is not deleted.");
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
   });
 
   test("profile plan is the permanent legacy plan hub", async ({ page }) => {

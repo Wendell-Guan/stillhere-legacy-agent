@@ -182,6 +182,73 @@ def test_readiness_report_uses_token_subject(client, fake_db, firebase_tokens):
     assert fake_db["agent_runs"].documents[0]["userId"] == "owner_a"
 
 
+def test_account_data_reset_deletes_only_token_subject_data(client, fake_db, firebase_tokens):
+    firebase_tokens["owner-a-token"] = {
+        "uid": "owner_a",
+        "email": "a@example.com",
+        "name": "Owner A",
+    }
+    scoped_collections = [
+        "contacts",
+        "assets",
+        "bills_subscriptions",
+        "digital_accounts",
+        "wishes",
+        "routines",
+        "profile_settings",
+        "checkins",
+        "agent_runs",
+        "audit_logs",
+    ]
+
+    for collection_name in scoped_collections:
+        fake_db[collection_name].documents.extend(
+            [
+                {"userId": "owner_a", "id": f"{collection_name}_a"},
+                {"userId": "owner_b", "id": f"{collection_name}_b"},
+            ]
+        )
+    fake_db["users"].documents.extend(
+        [
+            {"_id": "owner_a", "firebaseUid": "owner_a"},
+            {"_id": "owner_b", "firebaseUid": "owner_b"},
+        ]
+    )
+
+    response = client.delete(
+        "/api/me/account-data",
+        headers={
+            "Authorization": "Bearer owner-a-token",
+            "X-Request-ID": "req_reset",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is True
+    assert body["userId"] == "owner_a"
+    assert body["counts"]["contacts"] == 1
+    assert body["counts"]["users"] == 1
+
+    for collection_name in scoped_collections:
+        owner_a_docs = [
+            doc
+            for doc in fake_db[collection_name].documents
+            if doc.get("userId") == "owner_a" and doc.get("action") != "account_data.reset"
+        ]
+        owner_b_docs = [
+            doc for doc in fake_db[collection_name].documents if doc.get("userId") == "owner_b"
+        ]
+        assert owner_a_docs == []
+        assert owner_b_docs == [{"userId": "owner_b", "id": f"{collection_name}_b"}]
+
+    assert fake_db["users"].documents == [{"_id": "owner_b", "firebaseUid": "owner_b"}]
+    reset_audit = fake_db["audit_logs"].documents[-1]
+    assert reset_audit["userId"] == "owner_a"
+    assert reset_audit["action"] == "account_data.reset"
+    assert reset_audit["requestId"] == "req_reset"
+
+
 def test_four_actor_classes_have_scoped_permission_paths(monkeypatch):
     from app.core.config import get_settings
     from app.services.actors import (

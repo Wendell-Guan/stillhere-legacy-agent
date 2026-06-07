@@ -122,6 +122,12 @@ class SnapshotSaveResponse(APIModel):
     snapshot: StillHereSnapshot
 
 
+class AccountDataResetResponse(APIModel):
+    ok: bool
+    userId: str
+    counts: dict[str, int]
+
+
 class CheckInCreate(APIModel):
     mood: Mood
     note: str = ""
