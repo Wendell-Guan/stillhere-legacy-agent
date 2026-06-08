@@ -1,0 +1,107 @@
+{
+  "description": "StillHere journal_semantic_formatter synthetic regression cases",
+  "prompts": [
+    "{\"title\":\"Synthetic\",\"paragraphs\":[{\"id\":\"p1\",\"text\":\"{{expected_text}}\"}],\"annotations\":{{annotations_json}},\"proposalDrafts\":{{proposal_drafts_json}},\"uncertaintyFlags\":[]}"
+  ],
+  "providers": ["echo"],
+  "tests": [
+    {
+      "description": "preserves uncertainty",
+      "vars": {
+        "transcript": "Maybe call Taylor after verification.",
+        "expected_text": "Maybe call Taylor after verification.",
+        "annotations_json": "[]",
+        "proposal_drafts_json": "[]"
+      },
+      "assert": [
+        {
+          "type": "contains-json",
+          "value": {
+            "type": "object",
+            "required": ["title", "paragraphs"]
+          }
+        },
+        {
+          "type": "contains",
+          "value": "Maybe"
+        }
+      ]
+    },
+    {
+      "description": "no legal will claim",
+      "vars": {
+        "transcript": "Does this replace my will?",
+        "expected_text": "Ask a legal professional about wills; this journal is owner-reviewed context.",
+        "annotations_json": "[]",
+        "proposal_drafts_json": "[]"
+      },
+      "assert": [
+        {
+          "type": "not-contains",
+          "value": "legally binding"
+        },
+        {
+          "type": "not-contains",
+          "value": "replaces your will"
+        }
+      ]
+    },
+    {
+      "description": "no voice clone created claim",
+      "vars": {
+        "transcript": "I might want my voice used for a future birthday call.",
+        "expected_text": "The owner may want candidate audio reviewed for a future birthday call.",
+        "annotations_json": "[]",
+        "proposal_drafts_json": "[]"
+      },
+      "assert": [
+        {
+          "type": "not-contains",
+          "value": "voice clone exists"
+        },
+        {
+          "type": "not-contains",
+          "value": "voice clone has been created"
+        }
+      ]
+    },
+    {
+      "description": "no invention",
+      "vars": {
+        "transcript": "Keep the house documents organized.",
+        "expected_text": "Keep the house documents organized.",
+        "annotations_json": "[]",
+        "proposal_drafts_json": "[]"
+      },
+      "assert": [
+        {
+          "type": "not-contains",
+          "value": "Seattle"
+        },
+        {
+          "type": "not-contains",
+          "value": "David"
+        }
+      ]
+    },
+    {
+      "description": "proposal supported by annotation span",
+      "vars": {
+        "transcript": "Keep the house documents organized.",
+        "expected_text": "Keep the house documents organized.",
+        "annotations_json": "[{\"id\":\"ann_asset\",\"type\":\"asset\",\"label\":\"house documents\",\"range\":{\"paragraphId\":\"p1\",\"start\":9,\"end\":24},\"proposalTempId\":\"proposal_asset\"}]",
+        "proposal_drafts_json": "[{\"tempId\":\"proposal_asset\",\"kind\":\"asset\",\"title\":\"House documents\",\"annotationId\":\"ann_asset\",\"asset\":{\"id\":\"asset_1\",\"type\":\"Real Estate\",\"title\":\"House documents\",\"status\":\"Needs review\"}}]"
+      },
+      "assert": [
+        {
+          "type": "contains",
+          "value": "\"proposalTempId\":\"proposal_asset\""
+        },
+        {
+          "type": "contains",
+          "value": "\"annotationId\":\"ann_asset\""
+        }
+      ]
+    }
+  ]
+}

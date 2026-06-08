@@ -15,7 +15,7 @@ The current frontend TypeScript types in `frontend/src/lib/stillhere-data.ts` ma
 
 ## Summary
 
-The backend currently exposes eight MVP endpoints:
+The backend currently exposes owner-scoped MVP endpoints:
 
 | Method | Path | Purpose | Auth |
 | --- | --- | --- | --- |
@@ -27,6 +27,12 @@ The backend currently exposes eight MVP endpoints:
 | `POST` | `/api/agent/readiness-report` | Generate a readiness report from saved snapshot data | Firebase bearer token, or dev fallback |
 | `GET` | `/api/agent/proposals` | List pending agent setup proposals | Firebase bearer token, or dev fallback |
 | `POST` | `/api/agent/proposals/{proposal_id}/review` | Confirm, edit-confirm, or ignore an agent proposal | Firebase bearer token, or dev fallback |
+| `GET` | `/api/journal/entries` | List owner Journal entries | Firebase bearer token |
+| `POST` | `/api/journal/entries/process` | Upload completed Journal audio for STT and AI review draft processing | Firebase bearer token |
+| `GET` | `/api/journal/entries/{entry_id}` | Read one owner Journal entry | Firebase bearer token |
+| `POST` | `/api/journal/entries/{entry_id}/save` | Save a reviewed Journal entry after generated proposals are resolved | Firebase bearer token |
+| `POST` | `/api/journal/entries/{entry_id}/cancel` | Cancel a processed entry and clean temporary audio | Firebase bearer token |
+| `DELETE` | `/api/journal/entries/{entry_id}` | Delete one Journal entry and associated audio metadata | Firebase bearer token |
 
 All user-scoped endpoints resolve the user through `get_current_user_id()`. In production this verifies a Firebase ID token. In local development, if `APP_ENV=development` and `FIREBASE_PROJECT_ID` is not configured, the backend uses `DEMO_USER_ID`.
 
@@ -676,6 +682,112 @@ type ProposalReviewResponse = {
   proposal?: AgentProposalRecord | null;
 };
 ```
+
+Journal-generated proposals include optional source fields:
+
+```ts
+type AgentProposalRecord = {
+  sourceRecordId?: string | null;
+  sourceAnnotationId?: string | null;
+  sourceExcerpt?: string | null;
+};
+```
+
+For `source: "voice_journal"`, `sourceRecordId` is the Journal entry id and
+`sourceAnnotationId` is the supporting annotation id. Proposal review synchronizes
+the linked Journal annotation. Confirm and edit-confirm write setup records;
+ignore writes no setup record.
+
+## Journal API
+
+Journal endpoints are authenticated owner routes. The backend derives user scope
+from the Firebase bearer token and never accepts client-side `userId`.
+
+### `POST /api/journal/entries/process`
+
+Request type: multipart form data.
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `audio` | file | Yes | Completed browser recording blob |
+| `durationMs` | integer | Yes | Recording duration |
+| `mimeType` | string | Yes | Supported: `audio/webm`, `audio/webm;codecs=opus`, `audio/mp4`, `audio/mpeg`, `audio/wav` |
+
+The frontend must not manually set multipart `Content-Type`; the browser must
+add the boundary.
+
+Response:
+
+```ts
+type JournalProcessResponse = {
+  ok: boolean;
+  userId: string;
+  entry: JournalEntry;
+};
+```
+
+### Journal Entry Shape
+
+```ts
+type JournalEntry = {
+  id: string;
+  status: "processing" | "review_ready" | "saved" | "archived" | "deleted" | "failed";
+  title: string;
+  paragraphs: { id: string; text: string }[];
+  annotations: JournalAnnotation[];
+  source?: JournalSourceMetadata | null;
+  proposalIds: string[];
+  failureCode?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  savedAt?: string | null;
+};
+```
+
+`JournalSourceMetadata.rawTranscriptStored` is always `false`. Raw transcripts
+are transient local variables and are not API fields. Internal `pendingAudio`
+metadata is never included in process, list, read, save, cancel, delete, audit,
+or frontend response payloads.
+
+### Save Gate
+
+`POST /api/journal/entries/{entry_id}/save` accepts:
+
+```ts
+type JournalSaveRequest = {
+  retainAudioForVoiceCloneCandidate?: boolean;
+  voiceCloneConsentVersion?: string | null;
+};
+```
+
+Entries with generated proposals cannot be saved until every linked proposal is
+`confirmed`, `edit_confirmed`, or `ignored`. The backend returns `409` with:
+
+```txt
+Resolve all generated suggestions before saving this journal entry.
+```
+
+No setup record is written by Journal save. Setup records are written only by
+the proposal review endpoint.
+
+### Retention and Cleanup
+
+Temporary Journal audio is owner-scoped under:
+
+```txt
+owners/{userId}/journal/tmp/{processingId}/{artifactId}.webm
+```
+
+Durable audio is owner-scoped under:
+
+```txt
+owners/{userId}/journal/audio/{journalEntryId}/{artifactId}.webm
+```
+
+Durable audio is allowed only after explicit owner consent for voice clone
+candidate material with the current consent version. Delete and account reset
+clean associated Journal entries, `voice_artifacts`, linked proposals/memory,
+and owner-scoped GCS objects.
 
 ## Internal Collections and Indexes
 

@@ -141,20 +141,41 @@ Known gap: user name and date are currently hardcoded. Future work should derive
 
 ### Journal
 
-`/journal` shows static journal cards and a floating action button to create a new entry.
+`/journal` is backend-backed. It calls `GET /api/journal/entries` and renders
+loading, backend-auth/session error, empty, saved-entry, and delete-confirmation
+states. The empty state says:
 
-`/journal/new` is a simulated voice-journal flow:
+```txt
+No journal entries yet
+Record a note when you are ready. Nothing is sent to AI or saved as a legacy instruction until you review it.
+```
 
-- starts in recording mode with a waveform and stop control;
-- auto-transitions to review after four seconds or when stopped;
-- shows a draft with tagged entities;
-- links `#house-in-seattle` to `/profile/plan#assets`;
-- uses an emerald inline routine entity to open a confirmation sheet;
-- saves a draft with a simulated delay and returns to `/journal`.
+Saved entries show backend-polished excerpts, timestamps, status, annotation
+counts, and a destructive delete action. Delete opens an accessible confirmation
+dialog with:
 
-The journal feature is currently UI/demo state rather than a persisted journal API flow.
+```txt
+Delete entry
+This will permanently delete this journal entry and its associated audio.
+```
 
-Journal routine persistence is deferred. The routine confirmation modal in `/journal/new` remains mock-only; future Journal work should create backend-backed `Routine` records only after the Journal system is real.
+`/journal/new` uses the browser `MediaRecorder` API. The owner explicitly starts
+recording, stops recording, and only then uploads completed audio as FormData to
+`POST /api/journal/entries/process`. The recording UI is blind: it shows elapsed
+time and waveform motion, but never displays a live transcript.
+
+The review state renders backend-polished paragraphs and annotation spans.
+Asset/contact/routine suggestions open a review dialog. Confirm and edit-confirm
+call `POST /api/agent/proposals/{proposal_id}/review`; ignore also calls the
+backend review endpoint and writes no setup record. The routine dialog exposes
+the full `Routine` contract: title, recipient, recipient contact ID, frequency,
+date rule, channel, action message, voice-clone candidate toggle, and status.
+
+The `Save journal entry` button is disabled while any generated proposal is
+unresolved. Entries without proposals can save directly. Save calls
+`POST /api/journal/entries/{entry_id}/save` and currently sends
+`retainAudioForVoiceCloneCandidate: false`; durable audio retention remains
+consent-gated backend behavior and must not imply a voice clone exists.
 
 ### Profile And Legacy Plan
 
@@ -297,7 +318,7 @@ Required going forward:
 ## 10. Known UI Gaps
 
 - `/home` still hardcodes owner name and date.
-- Journal and onboarding voice flows are simulated UI; they do not yet use real voice capture or AI extraction.
+- Onboarding voice remains simulated; Journal now uses real browser recording and backend processing.
 - Some onboarding and public routes still use one-off CSS rather than shared primitives.
 - Many legacy route-specific styles remain in `globals.css`.
 - Loading, empty, and error states are uneven across pages.

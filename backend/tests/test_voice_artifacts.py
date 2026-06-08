@@ -9,6 +9,7 @@ from app.models.stillhere import (
     VoiceArtifactRecord,
 )
 from app.services import journal_store
+from app.services.snapshot_store import reset_owner_data
 from app.services.voice.storage import FakeAudioStorage, durable_object_path, temp_object_path
 
 
@@ -104,3 +105,74 @@ async def test_delete_removes_temp_and_durable_artifacts(fake_db, monkeypatch):
     assert ("owners/owner_a/journal/tmp/journal_1/audio_1.webm", "123") in storage.deletes
     assert ("owners/owner_a/journal/audio/journal_1/audio_2.webm", "456") in storage.deletes
     assert fake_db["voice_artifacts"].documents == []
+
+
+@pytest.mark.asyncio
+async def test_delete_without_audio_artifacts_does_not_require_storage(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    document = _journal_document()
+    document.pop("pendingAudio")
+    fake_db["journal_entries"].documents.append(document)
+
+    deleted = await journal_store.delete_journal_entry("owner_a", "journal_1")
+
+    assert deleted is True
+    assert fake_db["journal_entries"].documents[0]["status"] == "deleted"
+
+
+@pytest.mark.asyncio
+async def test_account_reset_cleans_owner_journal_audio_and_metadata(fake_db, monkeypatch):
+    from app.services import snapshot_store
+
+    monkeypatch.setattr(snapshot_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.extend(
+        [
+            _journal_document("owner_a", "journal_a"),
+            _journal_document("owner_b", "journal_b"),
+        ]
+    )
+    fake_db["voice_artifacts"].documents.extend(
+        [
+            VoiceArtifactRecord(
+                id="audio_a",
+                userId="owner_a",
+                journalEntryId="journal_a",
+                objectPath=durable_object_path("owner_a", "journal_a", "audio_a"),
+                generation="888",
+                mimeType="audio/webm",
+                durationMs=1000,
+                sizeBytes=8,
+                consentVersion="voice-consent.v1",
+            ).model_dump(mode="json"),
+            VoiceArtifactRecord(
+                id="audio_b",
+                userId="owner_b",
+                journalEntryId="journal_b",
+                objectPath=durable_object_path("owner_b", "journal_b", "audio_b"),
+                generation="999",
+                mimeType="audio/webm",
+                durationMs=1000,
+                sizeBytes=8,
+                consentVersion="voice-consent.v1",
+            ).model_dump(mode="json"),
+        ]
+    )
+    fake_db["agent_proposals"].documents.extend(
+        [{"userId": "owner_a", "id": "proposal_a"}, {"userId": "owner_b", "id": "proposal_b"}]
+    )
+    fake_db["memory_chunks"].documents.extend(
+        [{"userId": "owner_a", "id": "memory_a"}, {"userId": "owner_b", "id": "memory_b"}]
+    )
+    storage = FakeAudioStorage()
+
+    counts = await reset_owner_data("owner_a", audio_storage=storage)
+
+    assert counts["journal_entries"] == 1
+    assert counts["voice_artifacts"] == 1
+    assert counts["agent_proposals"] == 1
+    assert counts["memory_chunks"] == 1
+    assert ("owners/owner_a/journal/tmp/journal_a/audio_1.webm", "123") in storage.deletes
+    assert ("owners/owner_a/journal/audio/journal_a/audio_a.webm", "888") in storage.deletes
+    assert storage.owner_prefix_deletes == ["owners/owner_a/journal/"]
+    assert fake_db["journal_entries"].documents[0]["userId"] == "owner_b"
+    assert fake_db["voice_artifacts"].documents[0]["userId"] == "owner_b"

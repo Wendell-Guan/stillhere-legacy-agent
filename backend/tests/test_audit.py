@@ -166,6 +166,51 @@ def test_audit_summary_records_shape_not_sensitive_values():
     assert "private wish message" not in serialized
 
 
+def test_journal_sensitive_fields_are_shape_only():
+    canary = "RAW_TRANSCRIPT_CANARY private transcript"
+    object_path = "owners/owner_a/journal/tmp/audio.webm"
+    payload = {
+        "journalEntryId": "journal_1",
+        "polishedDraft": "private polished draft",
+        "displayLabel": "private highlighted label",
+        "transcript": canary,
+        "rawTranscript": canary,
+        "pendingAudio": {
+            "tempArtifactId": "tmp_private_audio",
+            "audioObjectPath": object_path,
+            "objectPath": object_path,
+            "generation": "123",
+            "gcsUri": "gs://stillhere-audio/owners/owner_a/journal/tmp/audio.webm",
+        },
+        "paragraphs": [{"text": "private polished draft"}],
+        "annotations": [{"sourceExcerpt": "private source excerpt"}],
+    }
+
+    summary = summarize_payload(payload)
+
+    assert "polishedDraft" in summary["sensitiveFieldNames"]
+    assert "paragraphs" in summary["sensitiveFieldNames"]
+    assert "displayLabel" in summary["sensitiveFieldNames"]
+    assert "transcript" in summary["sensitiveFieldNames"]
+    assert "rawTranscript" in summary["sensitiveFieldNames"]
+    assert "pendingAudio" in summary["sensitiveFieldNames"]
+    assert "tempArtifactId" in summary["sensitiveFieldNames"]
+    assert "audioObjectPath" in summary["sensitiveFieldNames"]
+    assert "objectPath" in summary["sensitiveFieldNames"]
+    assert "generation" in summary["sensitiveFieldNames"]
+    assert "gcsUri" in summary["sensitiveFieldNames"]
+    assert "sourceExcerpt" in summary["sensitiveFieldNames"]
+    assert "paragraphs" in summary["sensitiveFieldNames"]
+    serialized = str(summary)
+    assert "RAW_TRANSCRIPT_CANARY" not in serialized
+    assert "owners/owner_a" not in serialized
+    assert "tmp_private_audio" not in serialized
+    assert "gs://stillhere-audio" not in serialized
+    assert "private polished draft" not in serialized
+    assert "private highlighted label" not in serialized
+    assert "private source excerpt" not in serialized
+
+
 def test_build_audit_event_hashes_actor_id_and_bounds_reason():
     actor = ActorContext(
         actor_type="owner",

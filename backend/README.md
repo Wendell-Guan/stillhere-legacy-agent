@@ -155,6 +155,72 @@ Local tests and deterministic fixtures pass without `GEMINI_API_KEY`. Real
 Vector Search evidence requires MongoDB Atlas and a matching Vector Search index.
 Do not put provider keys or MongoDB credentials in source files.
 
+## Journal Voice and AI Configuration
+
+Phase 04 Journal processing uses a real backend-owned voice/AI path:
+
+1. Browser records audio locally and uploads the completed blob to
+   `POST /api/journal/entries/process`.
+2. Backend stores temporary owner-scoped audio in GCS.
+3. Google Speech-to-Text v2 transcribes the temporary object.
+4. Google ADK/Gemini semantically reformats the transient transcript into a
+   reviewed Journal draft, annotations, and proposal drafts.
+5. Setup records are written only after owner proposal review.
+
+Required local or Cloud Run environment for real UAT:
+
+```bash
+GOOGLE_CLOUD_PROJECT="your-google-project"
+GOOGLE_APPLICATION_CREDENTIALS="path-to-local-dev-credential-json"
+GOOGLE_GENAI_USE_VERTEXAI="true"
+STILLHERE_AUDIO_BUCKET="your-owner-audio-bucket"
+STILLHERE_SPEECH_LOCATION="global"
+STILLHERE_SPEECH_RECOGNIZER="_"
+STILLHERE_SPEECH_MODEL="latest_long"
+STILLHERE_SPEECH_LANGUAGE_CODES="en-US"
+STILLHERE_VOICE_CONSENT_VERSION="voice-consent.v1"
+JOURNAL_AI_MODEL="gemini-2.5-flash"
+JOURNAL_AI_PROMPT_VERSION="journal_semantic_formatter_v1"
+```
+
+Enable the Speech-to-Text API and grant the backend service account speech
+client access plus read/write/delete access to the configured GCS bucket.
+
+Unit tests use fake STT, fake GCS, and fake Journal AI processors. Production
+Journal processing fails closed when real Google configuration is missing; it
+does not silently fall back to deterministic product mocks.
+
+Local synthetic evals live in `frontend/evals/journal.promptfoo.json`. Run them
+from `frontend` with:
+
+```bash
+npm exec promptfoo@0.120.0 -- eval -c evals/journal.promptfoo.json
+```
+
+`promptfoo@latest` currently requires Node `^20.20.0 || >=22.22.0`; use the
+pinned command above on local Node 22.19.x, or upgrade Node before using latest.
+
+Raw transcripts are transient in-process values only. They must not be written
+to Journal records, proposals, memory, vector indexes, audit logs, or tracing.
+Audio is temporary by default. Durable audio is created only when the owner
+explicitly saves it as voice clone candidate material with the current consent
+version.
+
+### Manual Real-Google UAT
+
+1. Start backend and frontend with the environment above.
+2. Sign in through Firebase and confirm the frontend has a real ID token.
+3. Record a short Journal note in `/journal/new`.
+4. Stop recording and wait for the review draft.
+5. Resolve every generated proposal by confirm, edit-confirm, or ignore.
+6. Save the Journal entry and revisit `/journal`.
+7. Confirm any reviewed routine appears under `/profile/plan/routines`.
+8. Verify no temp GCS object remains after no-consent save.
+9. Repeat with explicit audio-retention consent when that UI is enabled and
+   verify a durable `voice_artifacts` record/object exists.
+10. Reset account data and verify Journal entries, voice artifact metadata, and
+    owner-scoped GCS objects are deleted.
+
 ## Demo Cleanup Script
 
 Use `backend/scripts/cleanup_demo_records.py` to remove known old sample records
@@ -185,11 +251,18 @@ against production until the dry-run matched ids and counts have been reviewed.
 ```txt
 GET  /health
 GET  /api/me/bootstrap
+DELETE /api/me/account-data
 PUT  /api/onboarding/snapshot
 POST /api/check-ins
 POST /api/agent/readiness-report
 GET  /api/agent/proposals
 POST /api/agent/proposals/{proposal_id}/review
+GET  /api/journal/entries
+POST /api/journal/entries/process
+GET  /api/journal/entries/{entry_id}
+POST /api/journal/entries/{entry_id}/save
+POST /api/journal/entries/{entry_id}/cancel
+DELETE /api/journal/entries/{entry_id}
 ```
 
 Only `/health` is public. All owner data reads and writes require a verified

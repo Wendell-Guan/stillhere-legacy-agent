@@ -296,6 +296,8 @@ async def _cleanup_durable_audio(user_id: str, entry_id: str, *, audio_storage: 
     db = get_database()
     cursor = db["voice_artifacts"].find({"userId": user_id, "journalEntryId": entry_id})
     artifacts = [VoiceArtifactRecord.model_validate(document) async for document in _aiter(cursor)]
+    if not artifacts:
+        return 0
     storage = audio_storage or build_audio_storage()
     for artifact in artifacts:
         await storage.delete_object(artifact.objectPath, generation=artifact.generation)
