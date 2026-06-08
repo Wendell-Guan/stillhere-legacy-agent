@@ -1,23 +1,17 @@
 ---
-status: testing
+status: complete
 phase: 02-real-account-isolation-and-clean-user-data
 source:
   - 02-01-SUMMARY.md
   - 02-02-SUMMARY.md
   - 02-03-SUMMARY.md
 started: "2026-06-07T23:30:00.000Z"
-updated: "2026-06-07T23:38:00.000Z"
+updated: "2026-06-08T02:19:47.866Z"
 ---
 
 ## Current Test
 
-number: 6
-name: Owner data remains scoped to the signed-in account
-expected: |
-  Data you add while signed in should be tied to that Firebase owner. After
-  Reset account data and signing in again with the same account, the previous
-  owner data should not reappear.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -46,18 +40,29 @@ observed: '{"detail":"Missing bearer token"}'
 
 ### 6. Owner data remains scoped to the signed-in account
 expected: Data you add while signed in should be tied to that Firebase owner. After Reset account data and signing in again with the same account, the previous owner data should not reappear.
-result: [pending]
+result: pass
 
 ### 7. Demo cleanup remains dry-run first
 expected: Running the backend cleanup command without --apply should present dry-run evidence only and should not mutate MongoDB records.
-result: [pending]
+result: pass
+observed: |
+  mode: dry-run
+  user scope: all
+  review dry-run evidence before using --apply
+  contacts: before=7 matched=2 duplicates=0 after=7 ids=['contact_emma', 'contact_daniel']
+  assets: before=4 matched=0 duplicates=0 after=4 ids=[]
+  bills_subscriptions: before=2 matched=0 duplicates=0 after=2 ids=[]
+  digital_accounts: before=4 matched=0 duplicates=0 after=4 ids=[]
+  wishes: before=2 matched=0 duplicates=0 after=2 ids=[]
+  routines: before=2 matched=0 duplicates=0 after=2 ids=[]
+  profile_settings: before=1 matched=0 duplicates=0 after=1 ids=[]
 
 ## Summary
 
 total: 7
-passed: 4
+passed: 6
 issues: 1
-pending: 2
+pending: 0
 skipped: 0
 blocked: 0
 
