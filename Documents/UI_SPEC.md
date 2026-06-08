@@ -1,6 +1,6 @@
 # StillHere UI Specification
 
-Last updated: 2026-06-07
+Last updated: 2026-06-08
 
 This document reflects the current `frontend/` Next.js reference prototype. It is an implementation-aligned UI spec, not a declaration that the v1 product UI is complete or validated. The real product should continue to treat the current frontend as a working reference for app structure, visual direction, and demo interactions.
 
@@ -34,7 +34,7 @@ The implemented frontend is a Next.js App Router app under `frontend/`.
 - `/` redirects to `/login`.
 - Auth routes: `/login`, `/login/email`, `/auth/verify`.
 - Onboarding routes: `/onboarding/live`, `/onboarding/review`, `/onboarding/legacy`, `/onboarding/property`, `/onboarding/summary`, `/onboarding/final-review`, `/onboarding/success`.
-- Owner app routes under `(main)`: `/home`, `/journal`, `/journal/new`, `/profile`, `/profile/plan`, `/profile/settings`, `/profile/settings/usage`, `/profile/secret`.
+- Owner app routes under `(main)`: `/home`, `/journal`, `/journal/new`, `/profile`, `/profile/plan`, `/profile/plan/people`, `/profile/plan/assets`, `/profile/plan/digital-accounts`, `/profile/plan/bills`, `/profile/plan/routines`, `/profile/plan/wishes`, `/profile/settings`, `/profile/settings/usage`, `/profile/secret`.
 - Legacy compatibility redirects: `/dashboard`, `/dashboard/assets`, `/dashboard/assets/new`, `/dashboard/routines`, `/dashboard/routines/new`, and `/profile/summary` redirect to `/profile` or `/profile/plan`.
 - Public verification routes: `/verify-death` and `/legacy-portal`.
 
@@ -154,13 +154,15 @@ Known gap: user name and date are currently hardcoded. Future work should derive
 
 The journal feature is currently UI/demo state rather than a persisted journal API flow.
 
+Journal routine persistence is deferred. The routine confirmation modal in `/journal/new` remains mock-only; future Journal work should create backend-backed `Routine` records only after the Journal system is real.
+
 ### Profile And Legacy Plan
 
 `/profile` is now the owner account and safety hub. It shows:
 
 - account identity from Firebase user data or demo fallback;
 - sign-in provider and verification state;
-- `My Legacy Plan` readiness card linking to `/profile/plan`;
+- `My Legacy Plan` backend readiness card linking to `/profile/plan`;
 - emergency contact status;
 - check-in health summary from demo data;
 - locked delivery state;
@@ -179,13 +181,24 @@ The journal feature is currently UI/demo state rather than a persisted journal A
 - future routines;
 - personal wishes.
 
-In profile mode, edit buttons open an in-page modal editor. In onboarding mode, edit buttons route back into onboarding pages. The UI explicitly says passwords and seed phrases are not stored here.
+Profile and Legacy Plan use backend readiness from `POST /api/agent/readiness-report`. Readiness refreshes on page load and after a successful snapshot save transition, not on every field change. If readiness is unavailable, the UI shows unavailable state; if a previous report exists, it remains visible as stale. The readiness display shows score, one to three next actions, and expandable missing items and risks.
+
+In profile mode, edit and add buttons route to dedicated module pages instead of opening a dense all-fields modal. In onboarding mode, edit buttons route back into onboarding pages. The UI explicitly says passwords and seed phrases are not stored here.
+
+Dedicated module routes:
+
+- `/profile/plan/people`: `Contact` fields, including roles and current MVP `verified` toggle.
+- `/profile/plan/assets`: `Asset` fields for non-crypto assets. Asset type choices use the frontend asset UI taxonomy and do not show `Crypto Wallet`.
+- `/profile/plan/digital-accounts`: `DigitalAccount` fields. Crypto exchanges, wallets, and platform recovery context belong here.
+- `/profile/plan/bills`: `BillSubscription` fields, including billing cycle, amount, account email, cancellation instructions, notes, and status.
+- `/profile/plan/routines`: `Routine` fields, including recipient contact, freeform recipient, channel, date rule, message, status, and `useVoiceClone`.
+- `/profile/plan/wishes`: `PersonalWish` fields, including recipient contact, channel, frequency, and message.
 
 ### Settings And Usage
 
-`/profile/settings` contains language, daily reminder, and billing/API quota entry points. `/profile/settings/usage` is a demo LLM token usage dashboard with monthly usage, breakdown cards, recent AI calls, and an explanatory demo note.
+`/profile/settings` binds normal backend-backed `ProfileSettings` values: `language`, `dailyReminderEnabled`, `checkInFrequencyDays`, `emergencyVerifyAfterDays`, and `voiceCloneConsent`. Thresholds use preset controls. `billingApiQuotaStatus` is displayed as non-editable system status while `/profile/settings/usage` remains a demo LLM token usage dashboard with monthly usage, breakdown cards, recent AI calls, and an explanatory demo note.
 
-`/profile/secret` lets the owner edit the recipient unlock phrase in local/frontend state. It states that the demo does not reveal sensitive legacy data.
+`/profile/secret` owns `secretPassphrase`. The input keeps a local draft while typing; only the explicit `Update phrase` button writes the value and flushes the snapshot save. It states that the demo does not reveal sensitive legacy data.
 
 ### Public Verification And Recipient Routes
 
@@ -219,7 +232,7 @@ The frontend currently combines demo data, local editable state, and backend syn
 - check-in records;
 - readiness reports.
 
-`useStillHereData()` reads and writes `localStorage` key `stillhere.editable-demo.v1`, attempts to fetch `/api/me/bootstrap`, saves snapshots to `PUT /api/onboarding/snapshot`, and reports sync states: `loading`, `saving`, `synced`, and `local-only`.
+`useStillHereData()` reads and writes owner-scoped local storage, attempts to fetch `/api/me/bootstrap`, saves full snapshots to `PUT /api/onboarding/snapshot`, and reports sync states: `loading`, `saving`, `synced`, and `local-only`.
 
 Check-ins call `POST /api/check-ins`. Readiness reports call `POST /api/agent/readiness-report`.
 
@@ -304,8 +317,9 @@ Current Playwright e2e coverage in `frontend/tests/e2e/app-shell.spec.ts` checks
 - styled `/home` check-in surface;
 - journal list and new-entry flow;
 - dashboard compatibility redirects;
-- profile account/plan entry points and sign-out dialog;
-- `/profile/plan` editor flow;
+- profile account/plan entry points, backend readiness unavailable/local-preview behavior, and sign-out dialog;
+- `/profile/plan` hub and module route navigation;
+- settings presets and explicit unlock phrase update behavior;
 - public verification and recipient routes;
 - deployment guidance doc content.
 
