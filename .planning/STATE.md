@@ -121,6 +121,7 @@ Recent decisions affecting current work:
 | 260607-wpr | 优化 onboarding UI mock 流程，保持现有 StillHere 视觉风格，统一 live conversation 与 review sheet，修复路由和布局问题，不接入后端业务逻辑 | 2026-06-08 | 09f2660 | [260607-wpr-onboarding-ui-mock-stillhere-live-conver](./quick/260607-wpr-onboarding-ui-mock-stillhere-live-conver/) |
 | 260608-0xu | Fix auth regression: remove mock Google sign-in bypass and require real Firebase Google auth | 2026-06-08 | 0f11ee0 | [260608-0xu-fix-auth-regression-remove-mock-google-s](./quick/260608-0xu-fix-auth-regression-remove-mock-google-s/) |
 | 260608-ui2 | Onboarding mobile visual fixes | 2026-06-08 | f67d9a5 | [260608-ui2-onboarding-mobile-visual-fixes](./quick/260608-ui2-onboarding-mobile-visual-fixes/) |
+| 260608-gemini | Use Gemini 3 Flash for Journal AI | 2026-06-08 | pending | [260608-gemini-3-flash-journal-model](./quick/260608-gemini-3-flash-journal-model/) |
 
 ## Deferred Items
 
