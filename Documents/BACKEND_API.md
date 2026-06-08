@@ -1,6 +1,6 @@
 # StillHere Backend API and Field Contract
 
-Last verified: 2026-06-07
+Last verified: 2026-06-08
 
 This document describes the current backend fields that the frontend can read or write. It is based on:
 
@@ -15,15 +15,18 @@ The current frontend TypeScript types in `frontend/src/lib/stillhere-data.ts` ma
 
 ## Summary
 
-The backend currently exposes five MVP endpoints:
+The backend currently exposes eight MVP endpoints:
 
 | Method | Path | Purpose | Auth |
 | --- | --- | --- | --- |
 | `GET` | `/health` | Check database connectivity | No explicit user dependency |
 | `GET` | `/api/me/bootstrap` | Load the current user's full editable snapshot | Firebase bearer token, or dev fallback |
+| `DELETE` | `/api/me/account-data` | Delete the current owner's resettable setup/check-in/agent data | Firebase bearer token, or dev fallback |
 | `PUT` | `/api/onboarding/snapshot` | Save the full current user's snapshot | Firebase bearer token, or dev fallback |
 | `POST` | `/api/check-ins` | Record a daily check-in | Firebase bearer token, or dev fallback |
 | `POST` | `/api/agent/readiness-report` | Generate a readiness report from saved snapshot data | Firebase bearer token, or dev fallback |
+| `GET` | `/api/agent/proposals` | List pending agent setup proposals | Firebase bearer token, or dev fallback |
+| `POST` | `/api/agent/proposals/{proposal_id}/review` | Confirm, edit-confirm, or ignore an agent proposal | Firebase bearer token, or dev fallback |
 
 All user-scoped endpoints resolve the user through `get_current_user_id()`. In production this verifies a Firebase ID token. In local development, if `APP_ENV=development` and `FIREBASE_PROJECT_ID` is not configured, the backend uses `DEMO_USER_ID`.
 
@@ -228,6 +231,22 @@ Example:
   }
 }
 ```
+
+## Endpoint: DELETE /api/me/account-data
+
+Deletes the current owner's resettable records and writes an audit event. The frontend uses this from `/profile/settings` when the owner confirms account data reset.
+
+### Response Body: `AccountDataResetResponse`
+
+```ts
+type AccountDataResetResponse = {
+  ok: boolean;
+  userId: string;
+  counts: Record<string, number>;
+};
+```
+
+The route does not delete the Firebase or Google account. It deletes StillHere-owned setup/check-in/agent data for the current authenticated owner and returns per-collection deletion counts.
 
 ## Snapshot Field Models
 
@@ -611,6 +630,53 @@ The endpoint stores a document in `agent_runs`:
 | `result` | object | Serialized `ReadinessReport` |
 | `createdAt` | datetime | Server current time |
 
+## Endpoint: GET /api/agent/proposals
+
+Lists pending agent proposals for the current owner. These records are backend-supported Phase 03 agent memory/audit infrastructure, not Phase 03.1 module-page fields.
+
+### Response Body: `PendingProposalListResponse`
+
+```ts
+type PendingProposalListResponse = {
+  userId: string;
+  proposals: AgentProposalRecord[];
+};
+```
+
+## Endpoint: POST /api/agent/proposals/{proposal_id}/review
+
+Reviews one pending proposal for the current owner and records the result through the backend proposal/audit path.
+
+### Request Body: `ProposalReviewRequest`
+
+```ts
+type ProposalReviewRequest = {
+  action: "confirm" | "edit_confirm" | "ignore";
+  editedPayload?: ProposalPayload | null;
+};
+```
+
+### Response Body: `ProposalReviewResponse`
+
+```ts
+type ProposalReviewResponse = {
+  ok: boolean;
+  userId: string;
+  proposalId: string;
+  status:
+    | "pending"
+    | "shown"
+    | "confirmed"
+    | "edit_confirmed"
+    | "ignored"
+    | "validation_failed";
+  warnings: string[];
+  setupCollection?: string | null;
+  setupRecordId?: string | null;
+  proposal?: AgentProposalRecord | null;
+};
+```
+
 ## Internal Collections and Indexes
 
 The backend currently creates indexes for more collections than it exposes through public API fields.
@@ -661,12 +727,14 @@ Important behavior:
 - `NEXT_PUBLIC_API_BASE_URL` defaults to `http://127.0.0.1:8000`.
 - Firebase ID token is read from `sessionStorage.getItem("firebase_id_token")`.
 - Snapshot saves are debounced by `SNAPSHOT_SYNC_DELAY_MS = 650`.
-- On bootstrap, the frontend compares local and remote snapshot completeness and may push the richer local snapshot back to the backend.
+- On bootstrap, the frontend loads the backend snapshot and mirrors it into owner-scoped local storage.
 - If the backend is unavailable, the frontend falls back to local-only mode.
 
 Because snapshot save is destructive for omitted list items, frontend code should avoid sending partially loaded snapshots.
 
 ## Phase 03.1 Frontend Field and Page Mapping
+
+This is the Phase 03.1 frontend field/page mapping for the backend snapshot contract.
 
 Phase 03.1 treats the backend snapshot models as the source of truth for frontend field coverage. The lightweight contract lives in `frontend/src/lib/stillhere-contract.ts`, and the drift test lives in `backend/tests/test_frontend_snapshot_contract.py`. This phase does not introduce OpenAPI generation or a generated client.
 
