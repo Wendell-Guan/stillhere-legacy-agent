@@ -85,6 +85,12 @@ def test_synthetic_outputs_validate_without_external_google_calls(case_index, tr
     assert "raw transcript" not in serialized.lower()
 
 
+def test_journal_ai_output_schema_avoids_vertex_exclusive_minimum():
+    schema = JournalProcessingResult.model_json_schema()
+
+    assert not _contains_schema_key(schema, "exclusiveMinimum")
+
+
 def test_routine_eval_requires_full_routine_contract():
     text = "Call Taylor every birthday."
     result = JournalProcessingResult(
@@ -168,3 +174,11 @@ def test_raw_transcript_canary_detection_blocks_persistence_candidates():
 
     assert raw_transcript_persistence_detected({"draft": transcript}, transcript)
     assert not raw_transcript_persistence_detected({"draft": "Polished safe summary"}, transcript)
+
+
+def _contains_schema_key(value, key: str) -> bool:
+    if isinstance(value, dict):
+        return key in value or any(_contains_schema_key(item, key) for item in value.values())
+    if isinstance(value, list):
+        return any(_contains_schema_key(item, key) for item in value)
+    return False

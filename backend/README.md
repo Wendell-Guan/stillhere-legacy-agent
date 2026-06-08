@@ -172,6 +172,7 @@ Required local or Cloud Run environment for real UAT:
 ```bash
 GOOGLE_CLOUD_PROJECT="your-google-project"
 GOOGLE_APPLICATION_CREDENTIALS="path-to-local-dev-credential-json"
+GOOGLE_CLOUD_LOCATION="global"
 GOOGLE_GENAI_USE_VERTEXAI="true"
 STILLHERE_AUDIO_BUCKET="your-owner-audio-bucket"
 STILLHERE_SPEECH_LOCATION="global"
@@ -179,7 +180,7 @@ STILLHERE_SPEECH_RECOGNIZER="_"
 STILLHERE_SPEECH_MODEL="latest_long"
 STILLHERE_SPEECH_LANGUAGE_CODES="en-US"
 STILLHERE_VOICE_CONSENT_VERSION="voice-consent.v1"
-JOURNAL_AI_MODEL="gemini-3.5-flash"
+JOURNAL_AI_MODEL="gemini-3-flash-preview"
 JOURNAL_AI_PROMPT_VERSION="journal_semantic_formatter_v1"
 ```
 

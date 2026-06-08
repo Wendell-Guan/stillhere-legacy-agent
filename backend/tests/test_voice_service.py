@@ -1,10 +1,12 @@
 import inspect
+from types import SimpleNamespace
 
 import pytest
 
 from app.core.config import get_settings
 from app.services.voice.fakes import FakeSpeechToTextProvider, FakeTextToSpeechProvider
 from app.services.voice.google_stt import GoogleSpeechToTextProvider
+from app.services.voice.google_stt import _extract_inline_text
 from app.services.voice.types import SynthesisRequest, TranscriptionRequest
 
 
@@ -48,3 +50,30 @@ def test_google_stt_module_uses_batch_recognize_inline_output():
     assert "batch_recognize" in source
     assert "BatchRecognizeFileMetadata" in source
     assert "InlineOutputConfig" in source
+
+
+def test_google_stt_extracts_official_batch_inline_response_shape():
+    response = SimpleNamespace(
+        results={
+            "gs://bucket/audio.webm": SimpleNamespace(
+                transcript=SimpleNamespace(
+                    results=[
+                        SimpleNamespace(
+                            alternatives=[
+                                SimpleNamespace(transcript="Please remember the Seattle house.")
+                            ]
+                        ),
+                        SimpleNamespace(
+                            alternatives=[
+                                SimpleNamespace(transcript="Call David on his birthday.")
+                            ]
+                        ),
+                    ]
+                )
+            )
+        }
+    )
+
+    assert _extract_inline_text(response) == (
+        "Please remember the Seattle house.\nCall David on his birthday."
+    )

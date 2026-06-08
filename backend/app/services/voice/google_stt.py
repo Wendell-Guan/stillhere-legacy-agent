@@ -70,12 +70,14 @@ def _extract_inline_text(response: Any) -> str:
     chunks: list[str] = []
     results = getattr(response, "results", {}) or {}
     for file_result in results.values():
-        inline_result = getattr(file_result, "inline_result", None)
-        transcript = getattr(inline_result, "transcript", None)
-        if transcript:
-            chunks.append(str(transcript))
+        transcript = getattr(file_result, "transcript", None)
+        if transcript is None:
+            inline_result = getattr(file_result, "inline_result", None)
+            transcript = getattr(inline_result, "transcript", None)
+        if isinstance(transcript, str):
+            chunks.append(transcript)
             continue
-        for result in getattr(inline_result, "results", []) or []:
+        for result in getattr(transcript, "results", []) or []:
             for alternative in getattr(result, "alternatives", []) or []:
                 if getattr(alternative, "transcript", ""):
                     chunks.append(str(alternative.transcript))

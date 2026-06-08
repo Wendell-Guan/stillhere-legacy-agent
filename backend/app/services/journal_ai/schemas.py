@@ -19,7 +19,7 @@ class JournalAiParagraph(StrictAiModel):
 class JournalAiSpan(StrictAiModel):
     paragraphId: str = Field(min_length=1)
     start: int = Field(ge=0)
-    end: int = Field(gt=0)
+    end: int = Field(ge=0)
     quote: str = Field(min_length=1)
 
 

@@ -7,7 +7,7 @@ created: 2026-06-08
 
 ## Scope
 
-- Update local Journal AI runtime model to `gemini-3.5-flash`.
+- Update local Journal AI runtime model to `gemini-3-flash-preview`.
 - Align backend default and setup documentation with the selected model.
 - Verify settings load the expected model value.
 

@@ -67,7 +67,7 @@ class Settings(BaseModel):
     journal_stt_timeout_seconds: int = Field(
         default_factory=lambda: int(os.getenv("JOURNAL_STT_TIMEOUT_SECONDS", "120"))
     )
-    journal_ai_model: str = Field(default_factory=lambda: os.getenv("JOURNAL_AI_MODEL", "gemini-3.5-flash"))
+    journal_ai_model: str = Field(default_factory=lambda: os.getenv("JOURNAL_AI_MODEL", "gemini-3-flash-preview"))
     journal_ai_prompt_version: str = Field(
         default_factory=lambda: os.getenv("JOURNAL_AI_PROMPT_VERSION", "journal_semantic_formatter_v1")
     )
