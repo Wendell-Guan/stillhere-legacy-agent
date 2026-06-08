@@ -2,18 +2,19 @@
 
 ## Overview
 
-StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility. Future phases remain intentionally omitted until the team is ready to add them.
+StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility, then a real Journal implementation to replace current mock placeholder behavior. Future phases remain intentionally omitted until the team is ready to add them.
 
 ## Phases
 
 **Phase Numbering:**
 
-- Integer phases (1, 2, 3): Manually added milestone work
+- Integer phases (1, 2, 3, 4): Manually added milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions marked with INSERTED
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
 - [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
 - [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
+- [ ] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence.
 
 ## Phase Details
 
@@ -107,16 +108,43 @@ Plans:
 
 - [x] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
 
+### Phase 4: Implement real Journal system and replace mock Journal placeholders
+
+**Goal:** As a real StillHere owner, I want Journal entries and drafts to come from the real authenticated journal workflow instead of static mock content, so that notes, extracted intents, Journal-confirmed routines, and saved drafts are owner-scoped, persisted, and ready for later legacy setup flows.
+**Mode:** mvp
+**UI hint:** yes
+**Depends on:** Phase 3
+**Requirements:** TBD
+**Success Criteria** (what must be TRUE):
+
+  1. The Journal UI no longer shows hard-coded mock draft content as if it were real user data.
+  2. Authenticated owners can create, review, save, and revisit journal drafts or entries through backend APIs scoped to their verified identity.
+  3. New real users start with an empty Journal state, while existing users see only their own saved Journal records.
+  4. Any AI-assisted extraction or draft-review behavior records auditable, non-secret metadata through the existing agent memory/audit path where appropriate.
+  5. The deferred Phase 03.1 Journal routine path is connected: confirming the routine entity in `/journal/new` creates a complete backend-backed `Routine` in the `routines` snapshot field via the current snapshot save contract, and that routine is manageable from the Routines module page.
+
+**Interface carry-forward from Phase 03.1:**
+
+- Source decision: Phase 03.1 D-17/D-18 deferred Journal routine persistence because Journal is still a mock surface.
+- Required Phase 4 connection: map the Journal confirmation UI to the existing `Routine` field contract (`title`, `recipient`, `recipientContactId`, `frequency`, `dateRule`, `channel`, `actionMessage`, `useVoiceClone`, `status`) and persist it through `GET /api/me/bootstrap` / `PUT /api/onboarding/snapshot` owner-scoped snapshot behavior unless Phase 4 deliberately introduces a narrower Journal/Routine API.
+
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 4 to break down)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
 | 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
+| 4. Implement real Journal system and replace mock Journal placeholders | 0/0 | Not planned | - |
 
 ## Backlog
 
@@ -127,7 +155,7 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 **Goal:** [Urgent work - to be planned]
 **Requirements**: TBD
 **Depends on:** Phase 3
-**Plans:** 0 plans
+**Plans:** 1/5 plans executed
 
 Plans:
 
