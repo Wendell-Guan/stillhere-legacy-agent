@@ -58,6 +58,7 @@ def _journal_doc(user_id: str, entry_id: str, status: str = "review_ready") -> d
         pendingAudio=_pending_audio(user_id, entry_id),
         createdAt=now,
         updatedAt=now,
+        savedAt=now if status == "saved" else None,
     ).model_dump(mode="json")
 
 
@@ -169,6 +170,8 @@ def test_list_read_cancel_delete_are_owner_scoped_and_hide_pending_audio(
     fake_db["journal_entries"].documents.extend(
         [
             _journal_doc("owner_a", "journal_a"),
+            _journal_doc("owner_a", "journal_a_saved", status="saved"),
+            _journal_doc("owner_a", "journal_a_failed", status="failed"),
             _journal_doc("owner_b", "journal_b"),
         ]
     )
@@ -197,7 +200,7 @@ def test_list_read_cancel_delete_are_owner_scoped_and_hide_pending_audio(
     )
 
     assert list_response.status_code == 200
-    assert [entry["id"] for entry in list_response.json()["entries"]] == ["journal_a"]
+    assert [entry["id"] for entry in list_response.json()["entries"]] == ["journal_a_saved"]
     assert "pendingAudio" not in list_response.text
     assert read_response.status_code == 200
     assert "pendingAudio" not in read_response.text

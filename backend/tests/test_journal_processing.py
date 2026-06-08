@@ -14,6 +14,7 @@ from app.services.journal_ai.schemas import (
 )
 from app.services.actors import ActorContext
 from app.services.journal_processing import (
+    JournalAiDraftProcessor,
     JournalDraft,
     normalize_journal_processing_result,
     process_journal_recording,
@@ -48,6 +49,22 @@ class FailingDraftProcessor:
     async def process_transient_transcript(self, *, owner_id: str, processing_id: str, transient_transcript: str):
         _ = owner_id, processing_id, transient_transcript
         raise RuntimeError("processor_failed")
+
+
+class NegatedLegalPhraseAiProcessor:
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context: dict,
+    ) -> JournalProcessingResult:
+        _ = owner_id, processing_id, transient_transcript, owner_context
+        return JournalProcessingResult(
+            title="Legal boundary note",
+            paragraphs=[JournalAiParagraph(id="p1", text="This journal note is not legally binding.")],
+        )
 
 
 def _actor(user_id: str = "owner_a") -> ActorContext:
@@ -119,6 +136,24 @@ async def test_process_journal_recording_persists_polished_draft_not_raw_transcr
     assert RAW_CANARY not in serialized_db
     assert RAW_CANARY not in serialized_audit
     assert "pendingAudio" in fake_db["journal_entries"].documents[0]
+
+
+@pytest.mark.asyncio
+async def test_journal_ai_draft_processor_bypasses_semantic_validator_false_positive(fake_db, monkeypatch):
+    from app.services import agent_proposals
+
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    processor = JournalAiDraftProcessor(ai_processor=NegatedLegalPhraseAiProcessor())
+
+    draft = await processor.process_transient_transcript(
+        owner_id="owner_a",
+        processing_id="journal_test",
+        transient_transcript="Please note this is not legally binding.",
+    )
+
+    assert draft.title == "Legal boundary note"
+    assert draft.paragraphs[0].text == "This journal note is not legally binding."
+    assert draft.proposalIds == []
 
 
 @pytest.mark.asyncio

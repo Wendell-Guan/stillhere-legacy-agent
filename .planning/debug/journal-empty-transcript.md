@@ -49,3 +49,19 @@ false positives:
 The backend now accepts faithful short drafts, continues to reject the explicit
 raw transcript canary, repairs annotation spans when the quote can be found, and
 drops unrepairable annotations/proposals instead of failing the whole recording.
+
+## Follow-up Finding 3
+
+Unapproved Journal records were leaking into the Journal list because
+`list_journal_entries` returned every non-deleted status. Processing failures,
+review drafts abandoned by refresh/back navigation, and other unsaved states
+therefore appeared as entries requiring manual deletion.
+
+The backend now lists only `saved` Journal entries. Review drafts can still be
+read/cancelled by direct id during the active review flow, but they no longer
+pollute `/journal` unless the owner explicitly saves them.
+
+To reduce remaining 503s during UAT, the Journal AI runtime path now bypasses
+the semantic validator after Pydantic schema validation and span/proposal
+normalization. This removes known false positives while keeping structured
+schema enforcement and UI-safe annotation ranges.

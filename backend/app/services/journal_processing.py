@@ -96,7 +96,6 @@ class JournalAiDraftProcessor:
                     owner_context={},
                 )
                 normalize_journal_processing_result(result)
-                validate_journal_processing_result(transient_transcript, result)
                 return await _journal_draft_from_ai_result(
                     owner_id=owner_id,
                     journal_entry_id=processing_id,

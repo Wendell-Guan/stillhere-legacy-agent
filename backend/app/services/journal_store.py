@@ -111,11 +111,10 @@ async def mark_failed(user_id: str, entry_id: str, *, failure_code: str) -> Jour
 
 async def list_journal_entries(user_id: str) -> JournalEntryListResponse:
     db = get_database()
-    cursor = db["journal_entries"].find({"userId": user_id})
+    cursor = db["journal_entries"].find({"userId": user_id, "status": "saved"})
     records = [
         JournalEntryRecord.model_validate(document)
         async for document in _aiter(cursor)
-        if document.get("status") != "deleted"
     ]
     records.sort(key=lambda record: record.createdAt, reverse=True)
     return JournalEntryListResponse(
