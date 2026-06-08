@@ -116,6 +116,7 @@ Recent decisions affecting current work:
 | 260607-mbp | 更新 Documents/UI_SPEC.md 以反映当前前端状态 | 2026-06-07 | d89d4d0 | [260607-mbp-documents-ui-spec-md](./quick/260607-mbp-documents-ui-spec-md/) |
 | 260607-pyc | Add account reset UAT action and fix mobile modal/check-in layout | 2026-06-07 | 373e877 | [260607-pyc-add-account-reset-uat-action-and-fix-mob](./quick/260607-pyc-add-account-reset-uat-action-and-fix-mob/) |
 | 260607-wpr | 优化 onboarding UI mock 流程，保持现有 StillHere 视觉风格，统一 live conversation 与 review sheet，修复路由和布局问题，不接入后端业务逻辑 | 2026-06-08 | 09f2660 | [260607-wpr-onboarding-ui-mock-stillhere-live-conver](./quick/260607-wpr-onboarding-ui-mock-stillhere-live-conver/) |
+| 260608-0xu | Fix auth regression: remove mock Google sign-in bypass and require real Firebase Google auth | 2026-06-08 | 0f11ee0 | [260608-0xu-fix-auth-regression-remove-mock-google-s](./quick/260608-0xu-fix-auth-regression-remove-mock-google-s/) |
 | 260608-ui2 | Onboarding mobile visual fixes | 2026-06-08 | f67d9a5 | [260608-ui2-onboarding-mobile-visual-fixes](./quick/260608-ui2-onboarding-mobile-visual-fixes/) |
 
 ## Deferred Items
