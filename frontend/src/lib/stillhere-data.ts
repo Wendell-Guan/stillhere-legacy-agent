@@ -655,6 +655,15 @@ export async function createCheckIn(
   });
 }
 
+export type RecentCheckInsResponse = {
+  userId: string;
+  records: CheckInRecord[];
+};
+
+export async function fetchRecentCheckIns(limit = 14): Promise<RecentCheckInsResponse> {
+  return apiRequest<RecentCheckInsResponse>(`/api/check-ins/recent?limit=${limit}`);
+}
+
 export async function fetchReadinessReport() {
   return apiRequest<ReadinessReport>("/api/agent/readiness-report", {
     method: "POST",

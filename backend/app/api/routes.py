@@ -10,6 +10,7 @@ from app.models.stillhere import (
     AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
+    RecentCheckInsResponse,
     JournalCancelResponse,
     JournalDeleteResponse,
     JournalEntryListResponse,
@@ -161,6 +162,21 @@ async def create_check_in(
     )
 
     return record
+
+
+@router.get("/api/check-ins/recent", response_model=RecentCheckInsResponse)
+async def get_recent_check_ins(
+    limit: int = 14,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> RecentCheckInsResponse:
+    db = get_database()
+    cursor = db["checkins"].find(
+        {"userId": actor.owner_user_id},
+        {"_id": 0, "id": 1, "mood": 1, "note": 1, "checkedInAt": 1},
+    ).sort("checkedInAt", -1).limit(limit)
+    docs = await cursor.to_list(length=limit)
+    records = [CheckInRecord(**doc) for doc in docs]
+    return RecentCheckInsResponse(userId=actor.owner_user_id, records=records)
 
 
 @router.post("/api/agent/onboarding-turn", response_model=AgentTurnResponse)

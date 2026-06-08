@@ -7,12 +7,48 @@ import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
   fetchJournalEntries,
+  fetchRecentCheckIns,
   stillHereErrorMessage,
+  type CheckInMood,
+  type CheckInRecord,
   type JournalEntryListItem,
 } from "@/lib/stillhere-data";
 
+const MOOD_DOT: Record<CheckInMood, string> = {
+  calm: "#a68bf7",
+  hopeful: "#e75896",
+  tired: "#ef9e20",
+  grateful: "#6aa139",
+};
+
+function CheckInStreak({ records }: { records: CheckInRecord[] }) {
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (13 - i));
+    const key = d.toISOString().slice(0, 10);
+    const match = records.find((r) => r.checkedInAt.slice(0, 10) === key);
+    return { day: d.getDate(), key, mood: match?.mood ?? null };
+  });
+
+  return (
+    <div className="checkin-streak">
+      {days.map(({ day, key, mood }) => (
+        <div className="checkin-streak-slot" key={key}>
+          <span className="checkin-streak-day">{day}</span>
+          <span
+            className="checkin-streak-dot"
+            style={mood ? { background: MOOD_DOT[mood], opacity: 1 } : undefined}
+            title={mood ?? "no check-in"}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function JournalPage() {
   const [entries, setEntries] = useState<JournalEntryListItem[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckInRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<JournalEntryListItem | null>(null);
@@ -22,9 +58,13 @@ export default function JournalPage() {
     let cancelled = false;
     async function loadEntries() {
       try {
-        const response = await fetchJournalEntries();
+        const [journalRes, checkInRes] = await Promise.all([
+          fetchJournalEntries(),
+          fetchRecentCheckIns(14),
+        ]);
         if (!cancelled) {
-          setEntries(response.entries);
+          setEntries(journalRes.entries);
+          setCheckIns(checkInRes.records);
           setError(null);
         }
       } catch (loadError) {
@@ -67,6 +107,8 @@ export default function JournalPage() {
         subtitle="A gentle record of your days"
         title="Journal"
       />
+
+      <CheckInStreak records={checkIns} />
 
       <div className="journal-list">
         {loading ? (

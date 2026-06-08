@@ -173,6 +173,11 @@ class CheckInCreate(APIModel):
     checkedInAt: datetime | None = None
 
 
+class RecentCheckInsResponse(APIModel):
+    userId: str
+    records: list["CheckInRecord"] = Field(default_factory=list)
+
+
 class CheckInRecord(APIModel):
     id: str
     mood: Mood

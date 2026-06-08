@@ -551,6 +551,46 @@ button {
   transform: translateY(-1px);
 }
 
+.checkin-streak {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(166, 139, 247, 0.18);
+  border-radius: var(--radius-lg);
+  display: flex;
+  gap: 0;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding: 10px 14px 11px;
+}
+
+.checkin-streak-slot {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checkin-streak-day {
+  color: #a39ab8;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.checkin-streak-dot {
+  background: rgba(180, 170, 200, 0.22);
+  border-radius: 999px;
+  display: block;
+  height: 9px;
+  opacity: 0.5;
+  transition: transform 120ms ease;
+  width: 9px;
+}
+
+.checkin-streak-slot:last-child .checkin-streak-dot {
+  box-shadow: 0 0 0 2px rgba(166, 139, 247, 0.25);
+}
+
 .journal-list {
   display: flex;
   flex-direction: column;
