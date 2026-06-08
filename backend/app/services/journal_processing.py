@@ -408,6 +408,8 @@ def _public_error_detail(exc: Exception) -> str:
     error_code = _error_code(exc)
     if error_code in {"provider_not_configured", "provider_dependency_missing"}:
         return "Journal voice processing is not configured. Please verify Google STT, GCS, Gemini, and ADK setup."
+    if error_code == "empty_transcript":
+        return "StillHere did not detect speech in that recording. Please check your microphone and try again."
     return "StillHere could not process your audio. Please check your connection and try again."
 
 

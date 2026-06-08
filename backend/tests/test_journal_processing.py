@@ -190,6 +190,38 @@ async def test_processing_configuration_failure_marks_failed_and_returns_public_
 
 
 @pytest.mark.asyncio
+async def test_empty_transcript_returns_microphone_hint(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    storage = FakeAudioStorage()
+
+    with pytest.raises(HTTPException) as exc:
+        await process_journal_recording(
+            actor=_actor(),
+            upload_file=_upload(),
+            duration_ms=1200,
+            mime_type="audio/webm",
+            request_id="req_empty_transcript",
+            stt_provider=FakeSpeechToTextProvider(text="   "),
+            draft_processor=PolishedDraftProcessor(),
+            audio_storage=storage,
+        )
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail == (
+        "StillHere did not detect speech in that recording. "
+        "Please check your microphone and try again."
+    )
+    assert len(storage.deletes) == 1
+    document = fake_db["journal_entries"].documents[0]
+    assert document["status"] == "failed"
+    assert document["failureCode"] == "empty_transcript"
+
+
+@pytest.mark.asyncio
 async def test_invalid_audio_inputs_fail_before_persistence(fake_db):
     with pytest.raises(HTTPException) as exc:
         await process_journal_recording(

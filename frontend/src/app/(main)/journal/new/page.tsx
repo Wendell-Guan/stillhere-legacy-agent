@@ -117,9 +117,10 @@ export default function NewJournalEntryPage() {
         }
       };
       recorder.onstop = () => {
-        void submitRecording(mimeType || recorder.mimeType || "audio/webm");
+        stopActiveStream();
+        void submitRecording(recorder.mimeType || mimeType || "audio/webm");
       };
-      recorder.start();
+      recorder.start(1000);
       setFlowState("recording");
     } catch {
       setFlowState("failed");
@@ -132,9 +133,11 @@ export default function NewJournalEntryPage() {
   const stopRecording = () => {
     if (mediaRecorderRef.current?.state === "recording") {
       setFlowState("processing");
+      mediaRecorderRef.current.requestData();
       mediaRecorderRef.current.stop();
+    } else {
+      stopActiveStream();
     }
-    stopActiveStream();
   };
 
   const submitRecording = async (mimeType: string) => {
