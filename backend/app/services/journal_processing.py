@@ -129,9 +129,10 @@ async def process_journal_recording(
 
     processing_id = f"journal_{uuid4().hex}"
     entry = await create_processing_entry(user_id, processing_id=processing_id)
-    storage = audio_storage or build_audio_storage()
+    storage = None
     pending_audio = None
     try:
+        storage = audio_storage or build_audio_storage()
         pending_audio = await storage.upload_temp_audio(
             user_id=user_id,
             processing_id=processing_id,
@@ -195,7 +196,7 @@ async def process_journal_recording(
         )
         return JournalProcessResponse(ok=True, userId=user_id, entry=public_entry(updated))
     except Exception as exc:
-        if pending_audio is not None:
+        if pending_audio is not None and storage is not None:
             try:
                 await storage.delete_object(pending_audio.objectPath, generation=pending_audio.generation)
             except Exception:
@@ -217,7 +218,7 @@ async def process_journal_recording(
         )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="StillHere could not process your audio. Please check your connection and try again.",
+            detail=_public_error_detail(exc),
         ) from exc
 
 
@@ -396,9 +397,18 @@ def _error_code(exc: Exception) -> str:
     message = str(exc).lower()
     if "configured" in message:
         return "provider_not_configured"
+    if "installed" in message:
+        return "provider_dependency_missing"
     if "empty_transcript" in message:
         return "empty_transcript"
     return exc.__class__.__name__.lower()
+
+
+def _public_error_detail(exc: Exception) -> str:
+    error_code = _error_code(exc)
+    if error_code in {"provider_not_configured", "provider_dependency_missing"}:
+        return "Journal voice processing is not configured. Please verify Google STT, GCS, Gemini, and ADK setup."
+    return "StillHere could not process your audio. Please check your connection and try again."
 
 
 async def _audit_journal_process(

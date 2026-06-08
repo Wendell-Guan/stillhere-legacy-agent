@@ -155,6 +155,41 @@ async def test_processing_failure_deletes_temp_audio_and_marks_failed(fake_db, m
 
 
 @pytest.mark.asyncio
+async def test_processing_configuration_failure_marks_failed_and_returns_public_503(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store
+
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(
+        journal_processing,
+        "build_audio_storage",
+        lambda: (_ for _ in ()).throw(RuntimeError("STILLHERE_AUDIO_BUCKET is not configured")),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await process_journal_recording(
+            actor=_actor(),
+            upload_file=_upload(),
+            duration_ms=1200,
+            mime_type="audio/webm",
+            request_id="req_process_config_fail",
+            stt_provider=FakeSpeechToTextProvider(text=RAW_CANARY),
+            draft_processor=PolishedDraftProcessor(),
+        )
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail == (
+        "Journal voice processing is not configured. "
+        "Please verify Google STT, GCS, Gemini, and ADK setup."
+    )
+    document = fake_db["journal_entries"].documents[0]
+    assert document["status"] == "failed"
+    assert document["failureCode"] == "provider_not_configured"
+    assert "pendingAudio" not in document
+    assert "STILLHERE_AUDIO_BUCKET" not in str(fake_db["audit_logs"].documents)
+
+
+@pytest.mark.asyncio
 async def test_invalid_audio_inputs_fail_before_persistence(fake_db):
     with pytest.raises(HTTPException) as exc:
         await process_journal_recording(

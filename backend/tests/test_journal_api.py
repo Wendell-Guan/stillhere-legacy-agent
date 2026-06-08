@@ -68,6 +68,21 @@ def test_journal_routes_require_owner_auth(client):
     assert response.json()["detail"] == "Missing bearer token"
 
 
+def test_local_frontend_origins_are_allowed_for_journal_preflight(client):
+    for origin in ("http://localhost:3000", "http://127.0.0.1:3000"):
+        response = client.options(
+            "/api/journal/entries/process",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.headers["access-control-allow-origin"] == origin
+
+
 def test_process_journal_route_uses_fake_providers_without_raw_leakage(
     client,
     fake_db,
@@ -104,6 +119,41 @@ def test_process_journal_route_uses_fake_providers_without_raw_leakage(
     assert fake_db["journal_entries"].documents[0]["pendingAudio"]["objectPath"].startswith(
         "owners/owner_a/journal/tmp/"
     )
+
+
+def test_process_journal_configuration_error_keeps_cors_header(
+    client,
+    fake_db,
+    firebase_tokens,
+    monkeypatch,
+):
+    from app.services import journal_processing
+
+    firebase_tokens["owner-a-token"] = {"uid": "owner_a", "email": "a@example.com"}
+    monkeypatch.setattr(
+        journal_processing,
+        "build_audio_storage",
+        lambda: (_ for _ in ()).throw(RuntimeError("STILLHERE_AUDIO_BUCKET is not configured")),
+    )
+
+    response = client.post(
+        "/api/journal/entries/process",
+        data={"durationMs": "1200", "mimeType": "audio/webm"},
+        files={"audio": ("journal.webm", b"audio", "audio/webm")},
+        headers={
+            "Authorization": "Bearer owner-a-token",
+            "Origin": "http://localhost:3000",
+            "X-Request-ID": "req_journal_config_fail",
+        },
+    )
+
+    assert response.status_code == 503
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+    assert response.json()["detail"] == (
+        "Journal voice processing is not configured. "
+        "Please verify Google STT, GCS, Gemini, and ADK setup."
+    )
+    assert fake_db["journal_entries"].documents[0]["status"] == "failed"
 
 
 def test_list_read_cancel_delete_are_owner_scoped_and_hide_pending_audio(

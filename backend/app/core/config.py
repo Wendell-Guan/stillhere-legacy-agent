@@ -75,7 +75,10 @@ class Settings(BaseModel):
         default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "8192"))
     )
     cors_origins: list[str] = Field(
-      default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
+      default_factory=lambda: _csv_env(
+          "CORS_ORIGINS",
+          "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001",
+      )
     )
 
     @property
