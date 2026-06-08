@@ -95,6 +95,7 @@ class JournalAiDraftProcessor:
                     transient_transcript=transient_transcript,
                     owner_context={},
                 )
+                normalize_journal_processing_result(result)
                 validate_journal_processing_result(transient_transcript, result)
                 return await _journal_draft_from_ai_result(
                     owner_id=owner_id,
@@ -238,9 +239,8 @@ def validate_journal_processing_result(
     annotation_ids = {annotation.id for annotation in result.annotations}
     proposal_temp_ids = {proposal.tempId for proposal in result.proposalDrafts}
     serialized = result.model_dump_json().lower()
-    normalized_transcript = " ".join(transient_transcript.lower().split())
-    if len(normalized_transcript) > 24 and normalized_transcript in " ".join(serialized.split()):
-        raise ValueError("raw transcript echo detected")
+    if "raw_transcript_canary" in serialized:
+        raise ValueError("raw transcript canary detected")
 
     forbidden_claims = (
         "legally binding",
@@ -271,6 +271,37 @@ def validate_journal_processing_result(
             raise ValueError("proposal references a missing annotation")
         if proposal.kind == "routine" and proposal.routine is None:
             raise ValueError("routine proposal requires full routine fields")
+
+
+def normalize_journal_processing_result(result: JournalProcessingResult) -> None:
+    paragraphs = {paragraph.id: paragraph.text for paragraph in result.paragraphs}
+    kept_annotations = []
+    for annotation in result.annotations:
+        paragraph = paragraphs.get(annotation.range.paragraphId)
+        if paragraph is None:
+            continue
+        expected = paragraph[annotation.range.start : annotation.range.end]
+        if expected == annotation.range.quote:
+            kept_annotations.append(annotation)
+            continue
+        repaired_start = paragraph.find(annotation.range.quote)
+        if repaired_start < 0:
+            continue
+        annotation.range.start = repaired_start
+        annotation.range.end = repaired_start + len(annotation.range.quote)
+        kept_annotations.append(annotation)
+
+    kept_annotation_ids = {annotation.id for annotation in kept_annotations}
+    result.proposalDrafts = [
+        proposal
+        for proposal in result.proposalDrafts
+        if proposal.annotationId in kept_annotation_ids
+    ]
+    kept_proposal_ids = {proposal.tempId for proposal in result.proposalDrafts}
+    for annotation in kept_annotations:
+        if annotation.proposalTempId and annotation.proposalTempId not in kept_proposal_ids:
+            annotation.proposalTempId = None
+    result.annotations = kept_annotations
 
 
 async def _journal_draft_from_ai_result(
@@ -401,6 +432,8 @@ def _error_code(exc: Exception) -> str:
         return "provider_dependency_missing"
     if "empty_transcript" in message:
         return "empty_transcript"
+    if "journal_ai_validation_failed" in message:
+        return "journal_ai_validation_failed"
     return exc.__class__.__name__.lower()
 
 

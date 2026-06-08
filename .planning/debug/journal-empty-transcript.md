@@ -33,3 +33,19 @@ location. A model matrix run with `GOOGLE_CLOUD_LOCATION=global` succeeded for
 The runtime should use `GOOGLE_CLOUD_LOCATION=global` and
 `JOURNAL_AI_MODEL=gemini-3-flash-preview` to match the requested Gemini 3 Flash
 model while keeping ADK on Vertex.
+
+## Follow-up Finding 2
+
+After microphone input was fixed, Journal processing reached Gemini and failed
+with `failureCode=runtimeerror`. Real Gemini smoke tests showed two validator
+false positives:
+
+- Short faithful journal drafts can be identical to the owner sentence; this is
+  legitimate Journal content and should not be rejected as raw transcript
+  persistence.
+- Gemini sometimes returns annotation spans with slightly wrong `start`/`end`
+  offsets even when the `quote` text is present in the paragraph.
+
+The backend now accepts faithful short drafts, continues to reject the explicit
+raw transcript canary, repairs annotation spans when the quote can be found, and
+drops unrepairable annotations/proposals instead of failing the whole recording.

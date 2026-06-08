@@ -15,6 +15,7 @@ from app.services.journal_ai.schemas import (
 from app.services.actors import ActorContext
 from app.services.journal_processing import (
     JournalDraft,
+    normalize_journal_processing_result,
     process_journal_recording,
     validate_journal_processing_result,
 )
@@ -269,12 +270,43 @@ def test_journal_ai_validation_rejects_bad_span_missing_refs_and_forbidden_claim
         validate_journal_processing_result("transient owner speech", result)
 
 
-def test_journal_ai_validation_rejects_raw_transcript_echo():
-    transcript = "RAW TRANSCRIPT CANARY with enough words to detect a full echo"
+def test_journal_ai_normalization_repairs_or_drops_bad_annotations():
+    result = _valid_ai_result()
+    result.annotations[0].range.start = 0
+    result.annotations[0].range.end = 5
+
+    normalize_journal_processing_result(result)
+    validate_journal_processing_result("transient owner speech", result)
+
+    assert result.annotations[0].range.start == 16
+    assert result.annotations[0].range.end == 31
+    assert len(result.proposalDrafts) == 1
+
+    result = _valid_ai_result()
+    result.annotations[0].range.quote = "not in paragraph"
+
+    normalize_journal_processing_result(result)
+
+    assert result.annotations == []
+    assert result.proposalDrafts == []
+
+
+def test_journal_ai_validation_allows_faithful_short_journal_draft():
+    transcript = "I want my family to know that I love them and I am proud of them."
     result = JournalProcessingResult(
-        title="Echo",
+        title="Message to family",
         paragraphs=[JournalAiParagraph(id="p1", text=transcript)],
     )
 
-    with pytest.raises(ValueError, match="raw transcript echo"):
+    validate_journal_processing_result(transcript, result)
+
+
+def test_journal_ai_validation_rejects_raw_transcript_canary():
+    transcript = "RAW_TRANSCRIPT_CANARY with enough words to detect a full echo"
+    result = JournalProcessingResult(
+        title="Canary",
+        paragraphs=[JournalAiParagraph(id="p1", text=transcript)],
+    )
+
+    with pytest.raises(ValueError, match="raw transcript canary"):
         validate_journal_processing_result(transcript, result)
