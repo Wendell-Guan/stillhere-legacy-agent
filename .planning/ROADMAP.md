@@ -2,19 +2,20 @@
 
 ## Overview
 
-StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility, then a real Journal implementation to replace current mock placeholder behavior. Future phases remain intentionally omitted until the team is ready to add them.
+StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility, a real Journal implementation to replace current mock placeholder behavior, and then real voice AI onboarding built on the shared Journal voice infrastructure.
 
 ## Phases
 
 **Phase Numbering:**
 
-- Integer phases (1, 2, 3, 4): Manually added milestone work
+- Integer phases (1, 2, 3, 4, 5): Manually added milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions marked with INSERTED
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
 - [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
 - [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
 - [ ] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence.
+- [ ] **Phase 5: Implement real voice AI onboarding and replace onboarding mock flow** - Replace the current hard-coded onboarding conversation with an authenticated voice-guided AI setup flow that uses shared STT/TTS infrastructure, owner review gates, and backend-backed setup persistence.
 
 ## Phase Details
 
@@ -136,23 +137,66 @@ Plans:
 - Provider strategy is Google-first for STT and TTS. Phase 4 should design provider interfaces so later fallback providers can be added without changing Journal or onboarding page logic.
 - The Journal implementation should call the shared voice API/service for transcription and then pass the resulting transcript into the existing Gemini/ADK extraction path for semantic reformatting, hashtag/entity tagging, and reviewable setup suggestions.
 
-**Plans:** 0 plans
+**Plans:** 0/4 plans executed
 
 Plans:
 
 - [ ] TBD (run /gsd-plan-phase 4 to break down)
 
+### Phase 5: Implement real voice AI onboarding and replace onboarding mock flow
+
+**Goal:** As a first-time StillHere owner, I want onboarding to be a real voice-guided AI setup flow instead of static mock conversation content, so that my spoken setup details can be transcribed, transformed into reviewable suggestions, confirmed or edited by me, and saved into my owner-scoped legacy plan.
+**Mode:** mvp
+**UI hint:** yes
+**Depends on:** Phase 4
+**Requirements:** AI-01, AI-02, SEC-05, SETUP-01
+**Success Criteria** (what must be TRUE):
+
+  1. `/onboarding/live` no longer depends on hard-coded transcript, extraction chips, or review rows for the primary onboarding flow.
+  2. Agent prompts use the shared TTS/provider boundary from Phase 4, with visible transcript text as fallback and accessibility support.
+  3. User speech is captured through the shared STT pipeline and processed by Gemini/Google ADK into structured onboarding suggestions.
+  4. Onboarding suggestions become `agent_proposals` with `source="onboarding_transcript"` and require owner confirm, edit-confirm, or ignore before formal setup writes.
+  5. Confirmed onboarding suggestions appear in `/onboarding/summary` and later in `/profile/plan` through the existing owner-scoped backend snapshot.
+  6. Raw transcripts and sensitive spoken payloads are not persisted in Journal entries, memory chunks, vector indexes, proposals, or audit logs.
+  7. The UI keeps the current StillHere onboarding visual style while replacing mock state with real loading, recording, processing, error, review, and saved states.
+
+**Phase 4 dependency:** Phase 5 must consume the shared Google-first STT/TTS provider contract and agent extraction/review infrastructure established in Phase 4. It should not build a separate onboarding-only voice or LLM stack.
+
+**Owner review boundary:** Elderly owners interact only with simple confirmation sheets/cards. MongoDB MCP remains developer/reviewer evidence infrastructure and is not exposed as an owner workflow.
+
+**Plans:** 5 plans
+
+Plans:
+
+**Wave 0**
+
+- [ ] 05-01-PLAN.md — Wave 0 contracts + failing-test scaffolds (persona type, streaming Protocol + fake, the four Critical gates)
+
+**Wave 1** *(blocked on Wave 0)*
+
+- [ ] 05-02-PLAN.md — Persona proposal slice: review write to singleton profile_settings + review-gate/early-exit gates
+- [ ] 05-03-PLAN.md — Streaming STT provider + onboarding_ai extraction + orchestrator with SEC-05 echo guard
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 05-04-PLAN.md — WebSocket onboarding route (auth + owner isolation + bridge) + TTS cache route
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 05-05-PLAN.md — Real /onboarding/live (streaming + non-blocking TTS + proposal review) + Cloud Run WS config + human verify
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
 | 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
-| 4. Implement real Journal system and replace mock Journal placeholders | 0/0 | Not planned | - |
+| 4. Implement real Journal system and replace mock Journal placeholders | 0/4 | Planned    |  |
+| 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
 
 ## Backlog
 
