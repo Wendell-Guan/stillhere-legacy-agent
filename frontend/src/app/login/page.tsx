@@ -52,6 +52,11 @@ export default function LoginPage() {
     try {
       setIsSigningIn(true);
       const provider = new GoogleAuthProvider();
+      provider.addScope("https://www.googleapis.com/auth/calendar.readonly");
+      provider.addScope("https://www.googleapis.com/auth/fitness.activity.read");
+      provider.addScope("https://www.googleapis.com/auth/gmail.metadata");
+      provider.addScope("https://www.googleapis.com/auth/drive.metadata.readonly");
+      provider.addScope("https://www.googleapis.com/auth/photoslibrary.readonly");
       const credential = await signInWithPopup(auth, provider);
       router.replace(
         hasCompletedOnboardingForUid(credential.user.uid) ? "/home" : "/onboarding/live",

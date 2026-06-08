@@ -1,0 +1,241 @@
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.core.config import get_settings
+from app.core.database import get_database
+from app.models.stillhere import APIModel, LivenessStateValue
+from app.services.actors import ActorContext, require_owner_actor
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+
+def _require_admin(actor: ActorContext = Depends(require_owner_actor)) -> ActorContext:
+    settings = get_settings()
+    if settings.admin_uids and actor.owner_user_id not in settings.admin_uids:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return actor
+
+
+class AdminUserRow(APIModel):
+    userId: str
+    email: str
+    displayName: str
+    livenessState: str
+    lastCheckInAt: datetime | None
+    checkInCount: int
+    createdAt: datetime | None
+
+
+class AdminUsersResponse(APIModel):
+    users: list[AdminUserRow]
+    total: int
+
+
+class SetLivenessStateRequest(APIModel):
+    state: LivenessStateValue
+    reason: str = ""
+
+
+class SetLivenessStateResponse(APIModel):
+    ok: bool
+    userId: str
+    previousState: str
+    newState: LivenessStateValue
+
+
+class AdminStatsResponse(APIModel):
+    totalUsers: int
+    totalCheckIns: int
+    totalJournalEntries: int
+    totalAuditLogs: int
+
+
+@router.get("/stats", response_model=AdminStatsResponse)
+async def get_admin_stats(_: ActorContext = Depends(_require_admin)) -> AdminStatsResponse:
+    db = get_database()
+    total_users, total_checkins, total_journals, total_audits = await _gather(
+        db["users"].count_documents({}),
+        db["checkins"].count_documents({}),
+        db["journal_entries"].count_documents({}),
+        db["audit_logs"].count_documents({}),
+    )
+    return AdminStatsResponse(
+        totalUsers=total_users,
+        totalCheckIns=total_checkins,
+        totalJournalEntries=total_journals,
+        totalAuditLogs=total_audits,
+    )
+
+
+@router.get("/users", response_model=AdminUsersResponse)
+async def list_admin_users(_: ActorContext = Depends(_require_admin)) -> AdminUsersResponse:
+    db = get_database()
+    user_docs = await db["users"].find({}, {"_id": 1, "email": 1, "displayName": 1, "lastCheckInAt": 1, "createdAt": 1}).to_list(length=500)
+
+    rows: list[AdminUserRow] = []
+    for doc in user_docs:
+        user_id = str(doc["_id"])
+        liveness_doc = await db["liveness_state"].find_one({"userId": user_id}, {"state": 1})
+        checkin_count = await db["checkins"].count_documents({"userId": user_id})
+        rows.append(AdminUserRow(
+            userId=user_id,
+            email=doc.get("email") or "",
+            displayName=doc.get("displayName") or "",
+            livenessState=liveness_doc.get("state", "ACTIVE") if liveness_doc else "ACTIVE",
+            lastCheckInAt=doc.get("lastCheckInAt"),
+            checkInCount=checkin_count,
+            createdAt=doc.get("createdAt"),
+        ))
+
+    rows.sort(key=lambda r: r.createdAt or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    return AdminUsersResponse(users=rows, total=len(rows))
+
+
+@router.post("/users/{user_id}/liveness", response_model=SetLivenessStateResponse)
+async def set_liveness_state(
+    user_id: str,
+    payload: SetLivenessStateRequest,
+    actor: ActorContext = Depends(_require_admin),
+) -> SetLivenessStateResponse:
+    db = get_database()
+    now = datetime.now(timezone.utc)
+
+    existing = await db["liveness_state"].find_one({"userId": user_id}, {"state": 1})
+    previous_state = existing.get("state", "ACTIVE") if existing else "ACTIVE"
+
+    await db["liveness_state"].update_one(
+        {"userId": user_id},
+        {
+            "$set": {
+                "userId": user_id,
+                "state": payload.state,
+                "updatedAt": now,
+                "lastEvaluatedAt": now,
+            },
+            "$setOnInsert": {"createdAt": now},
+        },
+        upsert=True,
+    )
+
+    await db["audit_logs"].insert_one({
+        "id": f"audit_admin_{user_id}_{int(now.timestamp())}",
+        "userId": user_id,
+        "agentName": "AdminOverride",
+        "eventType": "liveness_override",
+        "summary": f"Admin {actor.owner_user_id} set state {previous_state} → {payload.state}. {payload.reason}".strip(),
+        "evidence": [f"Manual override by admin {actor.owner_user_id}"],
+        "result": {"previousState": previous_state, "nextState": payload.state, "reason": payload.reason},
+        "createdAt": now,
+    })
+
+    return SetLivenessStateResponse(
+        ok=True,
+        userId=user_id,
+        previousState=previous_state,
+        newState=payload.state,
+    )
+
+
+class AdminUserDetail(APIModel):
+    userId: str
+    email: str
+    displayName: str
+    livenessState: str
+    lastCheckInAt: datetime | None
+    checkInCount: int
+    createdAt: datetime | None
+    contactCount: int
+    assetCount: int
+    billCount: int
+    digitalAccountCount: int
+    wishCount: int
+    routineCount: int
+    journalCount: int
+    recentCheckIns: list[dict]
+    recentAuditLogs: list[dict]
+    profileSettings: dict
+    googleSignals: list[dict]
+
+
+@router.get("/users/{user_id}", response_model=AdminUserDetail)
+async def get_admin_user_detail(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> AdminUserDetail:
+    db = get_database()
+    user_doc = await db["users"].find_one({"_id": user_id}) or {}
+    liveness_doc = await db["liveness_state"].find_one({"userId": user_id}) or {}
+    settings_doc = await db["profile_settings"].find_one({"userId": user_id}) or {}
+
+    checkin_count = await db["checkins"].count_documents({"userId": user_id})
+    journal_count = await db["journal_entries"].count_documents({"userId": user_id})
+
+    counts = await _gather(
+        db["contacts"].count_documents({"userId": user_id}),
+        db["assets"].count_documents({"userId": user_id}),
+        db["bills_subscriptions"].count_documents({"userId": user_id}),
+        db["digital_accounts"].count_documents({"userId": user_id}),
+        db["wishes"].count_documents({"userId": user_id}),
+        db["routines"].count_documents({"userId": user_id}),
+    )
+
+    recent_checkins_cursor = db["checkins"].find(
+        {"userId": user_id}, {"_id": 0, "id": 1, "mood": 1, "note": 1, "checkedInAt": 1}
+    ).sort("checkedInAt", -1).limit(5)
+    recent_checkins = await recent_checkins_cursor.to_list(length=5)
+
+    recent_audits_cursor = db["audit_logs"].find(
+        {"userId": user_id}, {"_id": 0, "eventType": 1, "summary": 1, "createdAt": 1}
+    ).sort("createdAt", -1).limit(5)
+    recent_audits = await recent_audits_cursor.to_list(length=5)
+
+    google_signals_cursor = db["liveness_signals"].find(
+        {"userId": user_id}, {"_id": 0, "source": 1, "label": 1, "summary": 1, "syncedAt": 1}
+    )
+    google_signals_raw = await google_signals_cursor.to_list(length=10)
+    google_signals = [{
+        **s,
+        "syncedAt": s["syncedAt"].isoformat() if hasattr(s.get("syncedAt"), "isoformat") else str(s.get("syncedAt", "")),
+    } for s in google_signals_raw]
+
+    settings_clean = {k: v for k, v in settings_doc.items() if k not in ("_id", "userId")}
+
+    return AdminUserDetail(
+        userId=user_id,
+        email=user_doc.get("email") or "",
+        displayName=user_doc.get("displayName") or "",
+        livenessState=liveness_doc.get("state", "ACTIVE"),
+        lastCheckInAt=user_doc.get("lastCheckInAt"),
+        checkInCount=checkin_count,
+        createdAt=user_doc.get("createdAt"),
+        contactCount=counts[0],
+        assetCount=counts[1],
+        billCount=counts[2],
+        digitalAccountCount=counts[3],
+        wishCount=counts[4],
+        routineCount=counts[5],
+        journalCount=journal_count,
+        recentCheckIns=[{**ci, "checkedInAt": ci["checkedInAt"].isoformat() if hasattr(ci.get("checkedInAt"), "isoformat") else str(ci.get("checkedInAt", ""))} for ci in recent_checkins],
+        recentAuditLogs=[{**a, "createdAt": a["createdAt"].isoformat() if hasattr(a.get("createdAt"), "isoformat") else str(a.get("createdAt", ""))} for a in recent_audits],
+        profileSettings=settings_clean,
+        googleSignals=google_signals,
+    )
+
+
+@router.delete("/users/{user_id}/data")
+async def admin_reset_user_data(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    from app.services.snapshot_store import reset_owner_data
+    counts = await reset_owner_data(user_id)
+    db = get_database()
+    await db["liveness_state"].delete_many({"userId": user_id})
+    await db["checkins"].delete_many({"userId": user_id})
+    return {"ok": True, "userId": user_id, "counts": counts}
+
+
+async def _gather(*coros):
+    import asyncio
+    return await asyncio.gather(*coros)

@@ -120,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       router.push("/login");
     } else if (user && isPublicPath) {
       // First-time users go through onboarding; returning users go home.
-      router.push(hasCompletedOnboarding(user) ? "/home" : "/onboarding/live");
+      router.push(hasCompletedOnboarding(user) ? "/home" : "/onboarding/start");
     }
   }, [user, loading, pathname, router]);
 

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { User as FirebaseUser } from "firebase/auth";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActionRow,
   AppButton,
@@ -26,8 +26,25 @@ import {
 import { useAuth } from "@/components/AuthContext";
 import { ReadinessPanel } from "@/components/ReadinessPanel";
 import { livenessSummary, productDisclaimer } from "@/lib/stillhere-demo-data";
-import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
+import type {
+  AuditLogRecord,
+  LivenessState,
+  StillHereData,
+} from "@/lib/stillhere-data";
+import {
+  contactLabel,
+  fetchLivenessState,
+  fetchRecentAuditLogs,
+  runLivenessCheck,
+  simulateMissedCheckIn,
+  useStillHereData,
+} from "@/lib/stillhere-data";
 import { useBackendReadiness } from "@/lib/stillhere-readiness";
+import {
+  connectAndSyncGoogle,
+  fetchGoogleSources,
+  type GoogleSourceRow,
+} from "@/lib/google-connect";
 
 function getAccountName(user: FirebaseUser | null) {
   if (user?.displayName?.trim()) {
@@ -68,12 +85,48 @@ function getProviderLabel(user: FirebaseUser | null) {
   return providerId.replace(".com", "");
 }
 
+
+function formatDateTime(value: string | null) {
+  if (!value) {
+    return "Not recorded";
+  }
+
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function livenessTone(state?: LivenessState["state"]) {
+  if (state === "ACTIVE") {
+    return "success";
+  }
+
+  if (state === "CHECKIN_MISSED" || state === "AT_RISK") {
+    return "warning";
+  }
+
+  if (state === "UNRESPONSIVE") {
+    return "danger";
+  }
+
+  return "neutral";
+}
+
+
 export default function ProfilePage() {
   const { user, logout } = useAuth();
   const { data, syncStatus } = useStillHereData();
   const readiness = useBackendReadiness({ syncStatus });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [liveness, setLiveness] = useState<LivenessState | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [googleSources, setGoogleSources] = useState<GoogleSourceRow[]>([]);
+  const [googleSyncing, setGoogleSyncing] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [isCheckingLiveness, setIsCheckingLiveness] = useState(false);
+  const [livenessError, setLivenessError] = useState<string | null>(null);
   const accountName = getAccountName(user);
   const accountEmail = getAccountEmail(user);
   const accountInitial = getAccountInitial(user);
@@ -81,6 +134,76 @@ export default function ProfilePage() {
   const emergencyContact = data.contacts.find((contact) =>
     contact.roles.includes("emergency_contact"),
   );
+
+  const refreshLiveness = useCallback(async () => {
+    setLivenessError(null);
+    try {
+      const [state, logs] = await Promise.all([
+        fetchLivenessState(),
+        fetchRecentAuditLogs(),
+      ]);
+      setLiveness(state);
+      setAuditLogs(logs.slice(0, 3));
+    } catch {
+      setLivenessError("Liveness Agent is waiting for backend access.");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void refreshLiveness();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [refreshLiveness]);
+
+  useEffect(() => {
+    fetchGoogleSources().then(setGoogleSources).catch(() => {});
+  }, []);
+
+  const handleConnectGoogle = async () => {
+    setGoogleSyncing(true);
+    setGoogleError(null);
+    try {
+      await connectAndSyncGoogle();
+      const sources = await fetchGoogleSources();
+      setGoogleSources(sources);
+    } catch (e: unknown) {
+      setGoogleError(e instanceof Error ? e.message : "Google 连接失败");
+    } finally {
+      setGoogleSyncing(false);
+    }
+  };
+
+  const handleRunLivenessCheck = async () => {
+    setIsCheckingLiveness(true);
+    setLivenessError(null);
+    try {
+      const response = await runLivenessCheck();
+      setLiveness(response.currentState);
+      const logs = await fetchRecentAuditLogs();
+      setAuditLogs(logs.slice(0, 3));
+    } catch {
+      setLivenessError("Could not run the Liveness Agent.");
+    } finally {
+      setIsCheckingLiveness(false);
+    }
+  };
+
+  const handleSimulateMissedCheckIn = async () => {
+    setIsCheckingLiveness(true);
+    setLivenessError(null);
+    try {
+      const response = await simulateMissedCheckIn(4);
+      setLiveness(response.currentState);
+      const logs = await fetchRecentAuditLogs();
+      setAuditLogs(logs.slice(0, 3));
+    } catch {
+      setLivenessError("Could not simulate a missed check-in.");
+    } finally {
+      setIsCheckingLiveness(false);
+    }
+  };
 
   const confirmSignOut = async () => {
     setIsSigningOut(true);
@@ -148,6 +271,31 @@ export default function ProfilePage() {
         </div>
       </AppCard>
 
+      {/* Minimal Google signal auth row */}
+      <button
+        className="flex w-full items-center justify-between rounded-2xl bg-white/60 px-4 py-3 text-left disabled:opacity-50"
+        disabled={googleSyncing}
+        onClick={handleConnectGoogle}
+        type="button"
+      >
+        <div className="flex items-center gap-3">
+          <span className="text-base">🔗</span>
+          <div>
+            <p className="text-sm font-semibold text-[var(--ink)]">授权 Google 活跃信号采集</p>
+            <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
+          </div>
+        </div>
+        <span className="text-xs font-bold text-[var(--accent)]">
+          {googleSyncing ? "同步中…" : "授权 →"}
+        </span>
+      </button>
+
+      {googleError && (
+        <p className="rounded-xl bg-red-50 px-4 py-2 text-xs font-semibold text-red-600">
+          {googleError}
+        </p>
+      )}
+
       <section className="app-section-stack">
         <Link
           className="app-card app-card-interactive block"
@@ -199,15 +347,89 @@ export default function ProfilePage() {
         <div className="grid grid-cols-1 gap-4">
           <AppCard>
             <div className="flex items-start gap-4">
-              <IconBadge icon={HeartPulse} tone="success" />
-              <div className="min-w-0">
+              <IconBadge icon={HeartPulse} tone={livenessTone(liveness?.state)} />
+              <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold text-[var(--ink)]">
-                  Check-in health is {livenessSummary.label}
+                  Check-in health is {liveness?.state.replaceAll("_", " ") ?? "loading"}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                  Last check-in: {livenessSummary.lastCheckIn}. Next expected:{" "}
-                  {livenessSummary.nextCheckIn}.
+                  Last check-in: {formatDateTime(liveness?.lastCheckInAt ?? null)}.
+                  Next expected:{" "}
+                  {formatDateTime(liveness?.nextExpectedCheckInAt ?? null)}.
                 </p>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                      {liveness?.missedWindows ?? 0}
+                    </span>
+                    <span className="block text-[10px] font-bold text-[var(--muted)]">
+                      missed
+                    </span>
+                  </span>
+                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                      {liveness?.riskLevel ?? "-"}
+                    </span>
+                    <span className="block text-[10px] font-bold text-[var(--muted)]">
+                      risk
+                    </span>
+                  </span>
+                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                      {liveness?.checkInFrequencyDays ?? data.settings.checkInFrequencyDays}
+                    </span>
+                    <span className="block text-[10px] font-bold text-[var(--muted)]">
+                      days
+                    </span>
+                  </span>
+                </div>
+                {liveness?.recommendedNextAction ? (
+                  <p className="mt-3 rounded-xl bg-[#fff8e8] px-3 py-2 text-xs font-semibold leading-5 text-[#6d5520]">
+                    Next action: {liveness.recommendedNextAction.replaceAll("_", " ")}
+                  </p>
+                ) : null}
+                {liveness?.evidence?.length ? (
+                  <ul className="mt-3 space-y-1 text-xs leading-5 text-[var(--muted)]">
+                    {liveness.evidence.slice(0, 2).map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {auditLogs.length ? (
+                  <div className="mt-3 border-t border-[#efe6f4] pt-3">
+                    <p className="text-xs font-bold uppercase text-[var(--muted)]">
+                      Latest audit
+                    </p>
+                    <ul className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted)]">
+                      {auditLogs.map((log) => (
+                        <li key={log.id}>{log.summary}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {livenessError ? (
+                  <p className="mt-3 text-xs font-semibold text-red-500">
+                    {livenessError}
+                  </p>
+                ) : null}
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <AppButton
+                    className="min-h-11"
+                    disabled={isCheckingLiveness}
+                    onClick={handleRunLivenessCheck}
+                    variant="secondary"
+                  >
+                    Run check
+                  </AppButton>
+                  <AppButton
+                    className="min-h-11"
+                    disabled={isCheckingLiveness}
+                    onClick={handleSimulateMissedCheckIn}
+                    variant="primary"
+                  >
+                    Simulate missed
+                  </AppButton>
+                </div>
               </div>
             </div>
           </AppCard>

@@ -1,0 +1,248 @@
+from datetime import datetime, timedelta, timezone
+from math import floor
+from uuid import uuid4
+
+from app.core.database import get_database
+from app.models.stillhere import (
+    AuditLogRecord,
+    LivenessCheckResponse,
+    LivenessRiskLevel,
+    LivenessState,
+    LivenessStateValue,
+    ProfileSettings,
+)
+from app.services.current_user import public_doc
+
+
+LIVENESS_AGENT_NAME = "LivenessAgent"
+
+
+def _agent_doc(document: dict) -> dict:
+    cleaned = dict(document)
+    cleaned.pop("_id", None)
+    return cleaned
+
+
+def _as_utc(value: datetime | str | None) -> datetime | None:
+    if value is None:
+        return None
+
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc)
+
+
+def _state_for_missed_windows(
+    missed_windows: int,
+) -> tuple[LivenessStateValue, LivenessRiskLevel, str]:
+    if missed_windows <= 0:
+        return "ACTIVE", "none", "none"
+
+    if missed_windows == 1:
+        return "CHECKIN_MISSED", "low", "send_gentle_reminder"
+
+    if missed_windows <= 3:
+        return "AT_RISK", "medium", "send_strong_reminder"
+
+    return "UNRESPONSIVE", "high", "request_emergency_contact_confirmation"
+
+
+async def load_liveness_state(user_id: str) -> LivenessState:
+    db = get_database()
+    state_doc = await db["liveness_state"].find_one({"userId": user_id})
+
+    if state_doc:
+        return LivenessState.model_validate(_agent_doc(state_doc))
+
+    state, _ = await _compute_liveness_state(user_id)
+    await _save_liveness_state(state)
+    return state
+
+
+async def recent_audit_logs(user_id: str, limit: int = 20) -> list[AuditLogRecord]:
+    db = get_database()
+    cursor = (
+        db["audit_logs"]
+        .find({"userId": user_id})
+        .sort("createdAt", -1)
+        .limit(max(1, min(limit, 100)))
+    )
+    return [
+        AuditLogRecord.model_validate(_agent_doc(document))
+        async for document in cursor
+    ]
+
+
+async def simulate_missed_checkin(
+    user_id: str,
+    *,
+    days_ago: int = 4,
+) -> LivenessCheckResponse:
+    db = get_database()
+    now = datetime.now(timezone.utc)
+    simulated_check_in_at = now - timedelta(days=max(1, min(days_ago, 365)))
+    checkin_id = f"checkin_{uuid4().hex}"
+
+    await db["checkins"].insert_one(
+        {
+            "id": checkin_id,
+            "userId": user_id,
+            "mood": "tired",
+            "note": "Simulated missed check-in baseline for Liveness Agent demo.",
+            "checkedInAt": simulated_check_in_at,
+            "createdAt": now,
+        }
+    )
+    await db["users"].update_one(
+        {"_id": user_id},
+        {
+            "$set": {
+                "lastCheckInAt": simulated_check_in_at,
+                "updatedAt": now,
+            }
+        },
+        upsert=True,
+    )
+
+    return await evaluate_liveness(user_id, now=now)
+
+
+async def _compute_liveness_state(
+    user_id: str,
+    *,
+    now: datetime | None = None,
+) -> tuple[LivenessState, LivenessStateValue]:
+    db = get_database()
+    evaluated_at = now or datetime.now(timezone.utc)
+
+    previous_doc = await db["liveness_state"].find_one({"userId": user_id})
+    previous_state: LivenessStateValue = (
+        previous_doc.get("state", "ACTIVE") if previous_doc else "ACTIVE"
+    )
+
+    user_doc = await db["users"].find_one({"_id": user_id})
+    settings_doc = await db["profile_settings"].find_one({"userId": user_id})
+    settings = ProfileSettings.model_validate(
+        public_doc(settings_doc) if settings_doc else {}
+    )
+    check_in_frequency_days = max(1, settings.checkInFrequencyDays)
+
+    last_check_in_at = _as_utc(user_doc.get("lastCheckInAt") if user_doc else None)
+    if last_check_in_at is None:
+        latest_checkin = await db["checkins"].find_one(
+            {"userId": user_id},
+            sort=[("checkedInAt", -1)],
+        )
+        last_check_in_at = _as_utc(
+            latest_checkin.get("checkedInAt") if latest_checkin else None
+        )
+
+    evidence: list[str] = []
+    if last_check_in_at is None:
+        missed_windows = 0
+        next_expected_check_in_at = None
+        evidence.append("No check-in has been recorded yet.")
+    else:
+        expected_window = timedelta(days=check_in_frequency_days)
+        next_expected_check_in_at = last_check_in_at + expected_window
+        overdue_for = evaluated_at - next_expected_check_in_at
+        missed_windows = (
+            max(0, floor(overdue_for / expected_window) + 1)
+            if overdue_for.total_seconds() > 0
+            else 0
+        )
+        evidence.append(
+            f"Last check-in was at {last_check_in_at.isoformat()}."
+        )
+        evidence.append(
+            f"Expected check-in frequency is every {check_in_frequency_days} day(s)."
+        )
+        if missed_windows > 0:
+            evidence.append(f"Missed {missed_windows} expected check-in window(s).")
+
+    state, risk_level, next_action = _state_for_missed_windows(missed_windows)
+    if state == "ACTIVE":
+        evidence.append("User is within the expected check-in window.")
+
+    liveness_state = LivenessState(
+        userId=user_id,
+        state=state,
+        riskLevel=risk_level,
+        lastCheckInAt=last_check_in_at,
+        checkInFrequencyDays=check_in_frequency_days,
+        missedWindows=missed_windows,
+        nextExpectedCheckInAt=next_expected_check_in_at,
+        recommendedNextAction=next_action,
+        evidence=evidence,
+        lastEvaluatedAt=evaluated_at,
+        updatedAt=evaluated_at,
+    )
+
+    return liveness_state, previous_state
+
+
+async def _save_liveness_state(liveness_state: LivenessState) -> None:
+    db = get_database()
+    await db["liveness_state"].update_one(
+        {"userId": liveness_state.userId},
+        {
+            "$set": liveness_state.model_dump(mode="json"),
+            "$setOnInsert": {"createdAt": liveness_state.updatedAt},
+        },
+        upsert=True,
+    )
+
+
+async def evaluate_liveness(
+    user_id: str,
+    *,
+    now: datetime | None = None,
+) -> LivenessCheckResponse:
+    db = get_database()
+    liveness_state, previous_state = await _compute_liveness_state(user_id, now=now)
+
+    await db["liveness_state"].update_one(
+        {"userId": user_id},
+        {
+            "$set": liveness_state.model_dump(mode="json"),
+            "$setOnInsert": {"createdAt": liveness_state.updatedAt},
+        },
+        upsert=True,
+    )
+
+    audit_id = f"audit_{uuid4().hex}"
+    transition = (
+        f"{previous_state} -> {liveness_state.state}"
+        if previous_state != liveness_state.state
+        else f"{liveness_state.state} unchanged"
+    )
+    audit = AuditLogRecord(
+        id=audit_id,
+        userId=user_id,
+        agentName=LIVENESS_AGENT_NAME,
+        eventType="liveness_check",
+        summary=f"Liveness Agent evaluated check-in status: {transition}.",
+        evidence=liveness_state.evidence,
+        result={
+            "previousState": previous_state,
+            "nextState": liveness_state.state,
+            "riskLevel": liveness_state.riskLevel,
+            "missedWindows": liveness_state.missedWindows,
+            "recommendedNextAction": liveness_state.recommendedNextAction,
+        },
+        createdAt=liveness_state.lastEvaluatedAt,
+    )
+    await db["audit_logs"].insert_one(audit.model_dump(mode="json"))
+
+    response = LivenessCheckResponse(
+        userId=user_id,
+        previousState=previous_state,
+        currentState=liveness_state,
+        auditId=audit_id,
+    )
+
+    return response

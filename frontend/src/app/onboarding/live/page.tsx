@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -12,13 +12,19 @@ import {
   Folder,
   Home,
   Image as ImageIcon,
-  Mic,
   Pencil,
+  Send,
   Sparkles,
   User,
   Users,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import {
+  agentOnboardingTurn,
+  type AgentTurnMessage,
+  type StillHereData,
+} from "@/lib/stillhere-data";
 
 type OnboardingStep = "people" | "legacy" | "wrapUp";
 type ReviewSheet = "people" | "assets";
@@ -33,57 +39,72 @@ type ConversationMessage = {
 
 type ExtractChip = {
   label: string;
-  icon: typeof User;
+  icon: LucideIcon;
 };
 
-const peopleChips: ExtractChip[] = [
-  { label: "Trusted friend", icon: User },
-  { label: "Family", icon: Users },
-  { label: "Family stories", icon: BookOpen },
-];
+type PeopleRow = { label: string; relationship: string; note: string };
+type AssetRow = { label: string; type: string; detail: string };
 
-const legacyChips: ExtractChip[] = [
-  { label: "Blue folder", icon: Folder },
-  { label: "House papers", icon: FileText },
-  { label: "Family photos", icon: ImageIcon },
-];
+const GREETING =
+  "Hi, I'm your Legacy Agent. I'm here to listen and help you preserve what matters most. Who should your family reach if something happens?";
 
-const peopleReviewRows = [
-  {
-    label: "Trusted friend",
-    relationship: "Important decisions",
-    note: "Name can be added later.",
-  },
-  {
-    label: "Family",
-    relationship: "Family group",
-    note: "Stories behind family photos.",
-  },
-];
+function now() {
+  return new Date().toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
+}
 
-const assetReviewRows = [
-  {
-    label: "Seattle home",
-    type: "Property",
-    detail: "House papers are in the blue folder.",
-  },
-  {
-    label: "Blue folder",
-    type: "Document clue",
-    detail: "Bedroom drawer.",
-  },
-  {
-    label: "Family photos",
-    type: "Memory clue",
-    detail: "Stories for family to review later.",
-  },
-];
+function chipsFromSnapshot(s: StillHereData | null): ExtractChip[] {
+  if (!s) return [];
+  const chips: ExtractChip[] = [];
+  for (const c of s.contacts ?? [])
+    if (c.name)
+      chips.push({
+        label: c.relationship ? `${c.relationship}: ${c.name}` : c.name,
+        icon: User,
+      });
+  for (const a of s.assets ?? [])
+    if (a.title || a.documentsLocation)
+      chips.push({
+        label: a.title || a.documentsLocation,
+        icon: a.documentsLocation && !a.title ? Folder : FileText,
+      });
+  return chips;
+}
+
+function peopleRowsFromSnapshot(s: StillHereData | null): PeopleRow[] {
+  if (!s?.contacts?.length) return [];
+  return s.contacts.map((c) => ({
+    label: c.name || "Unnamed contact",
+    relationship: c.relationship || "",
+    note: c.note || "",
+  }));
+}
+
+function assetRowsFromSnapshot(s: StillHereData | null): AssetRow[] {
+  if (!s?.assets?.length) return [];
+  return s.assets.map((a) => ({
+    label: a.title || "Untitled asset",
+    type: "Asset",
+    detail: a.documentsLocation || a.notes || "",
+  }));
+}
 
 export default function OnboardingLivePage() {
   const router = useRouter();
+  const [messages, setMessages] = useState<ConversationMessage[]>([
+    { id: "welcome", role: "agent", text: GREETING, time: now(), icon: "flower" },
+  ]);
+  const [agentHistory, setAgentHistory] = useState<AgentTurnMessage[]>([
+    { role: "agent", text: GREETING },
+  ]);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [chips, setChips] = useState<ExtractChip[]>([]);
   const [step, setStep] = useState<OnboardingStep>("people");
   const [activeSheet, setActiveSheet] = useState<ReviewSheet | null>(null);
   const [expandedSheet, setExpandedSheet] = useState<ReviewSheet | null>(null);
+  const [snapshot, setSnapshot] = useState<StillHereData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -104,31 +125,83 @@ export default function OnboardingLivePage() {
       nextStep = "wrapUp";
     }
 
-    if (!nextStep && !nextSheet) {
-      return undefined;
-    }
+    if (!nextStep && !nextSheet) return;
 
     const handle = window.setTimeout(() => {
-      if (nextStep) {
-        setStep(nextStep);
-      }
-      if (nextSheet) {
-        setActiveSheet(nextSheet);
-      }
+      if (nextStep) setStep(nextStep);
+      if (nextSheet) setActiveSheet(nextSheet);
     }, 0);
 
     return () => window.clearTimeout(handle);
   }, []);
 
-  const isListening = !activeSheet && (step === "people" || step === "legacy");
-  const status = activeSheet
-    ? "Review together"
-    : isListening
-      ? "Agent is listening"
-      : "Agent is speaking";
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, sending]);
 
-  const messages = useMemo(() => buildMessages(step, activeSheet), [step, activeSheet]);
-  const chips = step === "people" ? peopleChips : step === "legacy" ? legacyChips : [];
+  const status = sending
+    ? "Agent is thinking…"
+    : activeSheet
+      ? "Review together"
+      : step === "wrapUp"
+        ? "Wrap-up"
+        : "Agent is listening";
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || sending) return;
+
+    const t = now();
+    const msgId = `msg-${messages.length}`;
+    const userMessage: ConversationMessage = { id: msgId, role: "user", text, time: t };
+    const newHistory: AgentTurnMessage[] = [...agentHistory, { role: "user", text }];
+
+    setMessages((prev) => [...prev, userMessage]);
+    setAgentHistory(newHistory);
+    setInput("");
+    setSending(true);
+    setError(null);
+
+    try {
+      const res = await agentOnboardingTurn(newHistory);
+      const replyId = `msg-${messages.length + 1}`;
+      const replyMessage: ConversationMessage = {
+        id: replyId,
+        role: "agent",
+        text: res.reply,
+        time: now(),
+        icon: "flower",
+      };
+      setMessages((prev) => [...prev, replyMessage]);
+      setAgentHistory((prev) => [...prev, { role: "agent", text: res.reply }]);
+
+      if (res.snapshot) {
+        setSnapshot(res.snapshot);
+        const newChips = chipsFromSnapshot(res.snapshot);
+        if (newChips.length) setChips(newChips);
+
+        if (res.snapshot.contacts?.length && step === "people") {
+          setStep("legacy");
+        } else if (res.snapshot.assets?.length && step === "legacy") {
+          setStep("wrapUp");
+        }
+      }
+    } catch {
+      setError("Couldn't reach the agent. Is the backend running?");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg-err-${Date.now()}`,
+          role: "agent",
+          text: "Sorry, I lost connection for a moment. Please try again.",
+          time: now(),
+          icon: "flower",
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
+  };
 
   const openSheet = (sheet: ReviewSheet) => {
     setActiveSheet(sheet);
@@ -141,22 +214,18 @@ export default function OnboardingLivePage() {
   };
 
   const keepSheet = () => {
-    if (activeSheet === "people") {
-      setStep("legacy");
-    } else if (activeSheet === "assets") {
-      setStep("wrapUp");
-    }
+    if (activeSheet === "people") setStep("legacy");
+    else if (activeSheet === "assets") setStep("wrapUp");
     closeSheet();
   };
 
   const skipSheet = () => {
-    if (activeSheet === "people") {
-      setStep("legacy");
-    } else if (activeSheet === "assets") {
-      setStep("wrapUp");
-    }
+    if (activeSheet === "people") setStep("legacy");
+    else if (activeSheet === "assets") setStep("wrapUp");
     closeSheet();
   };
+
+  const isInputVisible = !sending && !activeSheet && step !== "wrapUp";
 
   return (
     <main className="live-page">
@@ -179,11 +248,16 @@ export default function OnboardingLivePage() {
           </div>
         </header>
 
-        <div className="live-scroll" aria-live="polite">
+        <div className="live-scroll" aria-live="polite" ref={scrollRef}>
           <div className="live-thread live-thread-flow">
             {messages.map((message) => (
               <ConversationBubble key={message.id} message={message} />
             ))}
+            {sending && (
+              <ConversationBubble
+                message={{ id: "thinking", role: "agent", text: "· · ·", time: "", icon: "flower" }}
+              />
+            )}
           </div>
 
           {chips.length ? <ExtractionPanel chips={chips} /> : null}
@@ -194,14 +268,13 @@ export default function OnboardingLivePage() {
                 <CircleCheck size={18} strokeWidth={2.6} />
               </span>
               <span>
-                This is a gentle first pass. You can review everything before
-                entering the app.
+                This is a gentle first pass. You can review everything before entering the app.
               </span>
             </div>
           ) : null}
         </div>
 
-        {isListening ? (
+        {sending ? (
           <div className="live-dock">
             <div className="live-listening">
               <div className="live-wave" aria-hidden="true">
@@ -209,35 +282,10 @@ export default function OnboardingLivePage() {
                   <span key={index} style={{ animationDelay: `${index * 0.09}s` }} />
                 ))}
               </div>
-              <span className="live-listening-text">I&apos;m listening...</span>
+              <span className="live-listening-text">Processing your message…</span>
             </div>
-
-            <p className="live-transcript">
-              <span className="live-status-dot" aria-hidden="true" />
-              {step === "people" ? (
-                <>
-                  <span className="live-transcript-strong">My closest friend...</span>{" "}
-                  has always been there for me...
-                </>
-              ) : (
-                <>
-                  The blue folder has my{" "}
-                  <span className="live-transcript-strong">insurance papers</span>{" "}
-                  too...
-                </>
-              )}
-            </p>
-
-            <button
-              className="live-footer live-footer-primary"
-              onClick={() => openSheet(step === "people" ? "people" : "assets")}
-              type="button"
-            >
-              <Mic size={20} strokeWidth={2} />
-              Review what I said
-            </button>
           </div>
-        ) : (
+        ) : step === "wrapUp" ? (
           <div className="live-dock">
             <div className="live-dock-actions">
               <button
@@ -257,7 +305,40 @@ export default function OnboardingLivePage() {
               </button>
             </div>
           </div>
-        )}
+        ) : isInputVisible ? (
+          <div className="live-dock">
+            {chips.length > 0 && (
+              <button
+                className="live-footer live-footer-secondary"
+                onClick={() => openSheet(step === "people" ? "people" : "assets")}
+                type="button"
+              >
+                Review what I captured
+              </button>
+            )}
+            <div className="live-inputbar">
+              <input
+                autoFocus
+                className="live-input"
+                disabled={sending}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
+                placeholder="Type your answer…"
+                value={input}
+              />
+              <button
+                aria-label="Send"
+                className="live-send"
+                disabled={sending || !input.trim()}
+                onClick={() => void send()}
+                type="button"
+              >
+                <Send size={20} strokeWidth={2.2} />
+              </button>
+            </div>
+            {error && <p className="live-error">{error}</p>}
+          </div>
+        ) : null}
 
         {activeSheet ? (
           <ReviewBottomSheet
@@ -266,106 +347,14 @@ export default function OnboardingLivePage() {
             onEdit={() => setExpandedSheet(activeSheet)}
             onKeep={keepSheet}
             onSkip={skipSheet}
+            peopleRows={peopleRowsFromSnapshot(snapshot)}
+            assetRows={assetRowsFromSnapshot(snapshot)}
             sheet={activeSheet}
           />
         ) : null}
       </section>
     </main>
   );
-}
-
-function buildMessages(
-  step: OnboardingStep,
-  activeSheet: ReviewSheet | null,
-): ConversationMessage[] {
-  const messages: ConversationMessage[] = [
-    {
-      id: "welcome",
-      role: "agent",
-      icon: "flower",
-      text: "Hi, I'm your Legacy Agent. I'm here to listen and help you preserve what matters most.",
-      time: "10:42 AM",
-    },
-    {
-      id: "people-prompt",
-      role: "agent",
-      icon: "flower",
-      text: "Tell me a little about the people most important to you.",
-      time: "10:42 AM",
-    },
-    {
-      id: "people-user",
-      role: "user",
-      text: "My closest friend means a lot to me. I'd also want my family to know the stories behind our photos.",
-      time: "10:43 AM",
-    },
-  ];
-
-  if (step === "people" && activeSheet === "people") {
-    messages.push({
-      id: "people-review-prompt",
-      role: "agent",
-      icon: "sparkles",
-      text: "I found a few important people and story clues. Let's quickly review them together.",
-      time: "10:44 AM",
-    });
-  }
-
-  if (step === "legacy" || step === "wrapUp" || activeSheet === "assets") {
-    messages.push(
-      {
-        id: "legacy-thanks",
-        role: "agent",
-        icon: "flower",
-        text: "Thank you. I'll keep those people and stories organized.",
-        time: "10:46 AM",
-      },
-      {
-        id: "legacy-prompt",
-        role: "agent",
-        icon: "flower",
-        text: "Now let's make sure I remember the important things your family may need one day. We can go one by one, and you can skip anything.",
-        time: "10:46 AM",
-      },
-      {
-        id: "legacy-user",
-        role: "user",
-        text: "There's a blue folder in my bedroom drawer, my house papers, and some family photos.",
-        time: "10:47 AM",
-      },
-    );
-  }
-
-  if (activeSheet === "assets") {
-    messages.push({
-      id: "asset-review-prompt",
-      role: "agent",
-      icon: "sparkles",
-      text: "I heard a few useful clues about documents and property. Let's keep only what looks right.",
-      time: "10:48 AM",
-    });
-  }
-
-  if (step === "wrapUp") {
-    messages.push(
-      {
-        id: "wrap-thanks",
-        role: "agent",
-        icon: "flower",
-        text: "Thank you. That is enough for a gentle first pass.",
-        time: "10:50 AM",
-      },
-      {
-        id: "wrap-next",
-        role: "agent",
-        icon: "flower",
-        text: "Next, I'll show you a simple summary. You can edit anything or finish and come back later.",
-        time: "10:50 AM",
-      },
-    );
-  }
-
-  return messages;
 }
 
 function ConversationBubble({ message }: { message: ConversationMessage }) {
@@ -382,7 +371,7 @@ function ConversationBubble({ message }: { message: ConversationMessage }) {
       ) : null}
       <div className={`live-bubble ${message.role}`}>
         <p>{message.text}</p>
-        <span className="live-time">{message.time}</span>
+        {message.time ? <span className="live-time">{message.time}</span> : null}
       </div>
     </div>
   );
@@ -416,6 +405,8 @@ function ReviewBottomSheet({
   onEdit,
   onKeep,
   onSkip,
+  peopleRows,
+  assetRows,
   sheet,
 }: {
   expanded: boolean;
@@ -423,10 +414,12 @@ function ReviewBottomSheet({
   onEdit: () => void;
   onKeep: () => void;
   onSkip: () => void;
+  peopleRows: PeopleRow[];
+  assetRows: AssetRow[];
   sheet: ReviewSheet;
 }) {
   const isPeople = sheet === "people";
-  const rows = isPeople ? peopleReviewRows : assetReviewRows;
+  const rows = isPeople ? peopleRows : assetRows;
   const title = isPeople
     ? "Review the important people in your life"
     : "Review your assets and clues";
@@ -471,70 +464,44 @@ function ReviewBottomSheet({
           <h2 className="review-title onboarding-sheet-title">{title}</h2>
           <p className="review-subtitle onboarding-sheet-subtitle">{subtitle}</p>
 
-          <div className="onboarding-review-list">
-            {rows.map((row) => (
-              <div className="onboarding-review-row" key={row.label}>
-                <span className="review-avatar" aria-hidden="true">
-                  {isPeople ? (
-                    <User size={25} strokeWidth={2} />
-                  ) : row.label.toLowerCase().includes("folder") ? (
-                    <Folder size={24} strokeWidth={2} />
-                  ) : row.label.toLowerCase().includes("photo") ? (
-                    <ImageIcon size={24} strokeWidth={2} />
-                  ) : (
-                    <Home size={24} strokeWidth={2} />
-                  )}
-                </span>
-                <div className="onboarding-review-copy">
-                  <strong>{row.label}</strong>
-                  <span>
-                    {isPeople
-                      ? `${"relationship" in row ? row.relationship : ""}`
-                      : `${"type" in row ? row.type : ""}`}
+          {rows.length > 0 ? (
+            <div className="onboarding-review-list">
+              {rows.map((row) => (
+                <div className="onboarding-review-row" key={row.label}>
+                  <span className="review-avatar" aria-hidden="true">
+                    {isPeople ? (
+                      <User size={25} strokeWidth={2} />
+                    ) : (row as AssetRow).label.toLowerCase().includes("folder") ? (
+                      <Folder size={24} strokeWidth={2} />
+                    ) : (row as AssetRow).label.toLowerCase().includes("photo") ? (
+                      <ImageIcon size={24} strokeWidth={2} />
+                    ) : (
+                      <Home size={24} strokeWidth={2} />
+                    )}
                   </span>
-                  <p>
-                    {isPeople
-                      ? `${"note" in row ? row.note : ""}`
-                      : `${"detail" in row ? row.detail : ""}`}
-                  </p>
+                  <div className="onboarding-review-copy">
+                    <strong>{row.label}</strong>
+                    <span>
+                      {isPeople
+                        ? (row as PeopleRow).relationship
+                        : (row as AssetRow).type}
+                    </span>
+                    <p>
+                      {isPeople
+                        ? (row as PeopleRow).note
+                        : (row as AssetRow).detail}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <p className="review-subtitle">Nothing captured yet. Keep talking and I&apos;ll fill this in.</p>
+          )}
 
-          {expanded ? (
+          {expanded && rows.length > 0 ? (
             <div className="onboarding-detail-fields">
-              {isPeople ? (
-                <>
-                  <label>
-                    <span>Primary label</span>
-                    <input defaultValue="Trusted friend" />
-                  </label>
-                  <label>
-                    <span>Relationship</span>
-                    <input defaultValue="Important decisions" />
-                  </label>
-                  <label>
-                    <span>Note</span>
-                    <textarea defaultValue="Family stories and photo context." rows={2} />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label>
-                    <span>Label</span>
-                    <input defaultValue="Seattle home" />
-                  </label>
-                  <label>
-                    <span>Location or documents</span>
-                    <input defaultValue="Blue folder in bedroom drawer" />
-                  </label>
-                  <label>
-                    <span>Notes</span>
-                    <textarea defaultValue="House papers and insurance papers are together." rows={2} />
-                  </label>
-                </>
-              )}
+              <p className="review-subtitle">Edit details directly in the app after setup.</p>
             </div>
           ) : null}
         </div>

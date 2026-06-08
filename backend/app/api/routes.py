@@ -6,9 +6,11 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
 from app.models.stillhere import (
+    APIModel,
     AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
+    RecentCheckInsResponse,
     JournalCancelResponse,
     JournalDeleteResponse,
     JournalEntryListResponse,
@@ -23,15 +25,36 @@ from app.models.stillhere import (
     SnapshotSaveResponse,
     StillHereSnapshot,
 )
+from app.services.agent import run_onboarding_turn
 from app.services import agent_proposals
 from app.services.actors import ActorContext, require_owner_actor
 from app.services.audit import record_audit_event, request_id_from_headers
+from app.services.current_user import get_current_user_id
 from app.services import journal_processing, journal_store
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, reset_owner_data, save_snapshot
 
 
 router = APIRouter()
+
+
+class AgentTurnMessage(APIModel):
+    role: str
+    text: str
+
+
+class AgentTurnRequest(APIModel):
+    messages: list[AgentTurnMessage]
+
+
+class AgentTurnResponse(APIModel):
+    reply: str
+    added: dict[str, int]
+    snapshot: StillHereSnapshot
+
+
+class SimulateMissedCheckInRequest(APIModel):
+    daysAgo: int = 4
 
 
 @router.get("/health")
@@ -141,6 +164,36 @@ async def create_check_in(
     return record
 
 
+@router.get("/api/check-ins/recent", response_model=RecentCheckInsResponse)
+async def get_recent_check_ins(
+    limit: int = 14,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> RecentCheckInsResponse:
+    db = get_database()
+    cursor = db["checkins"].find(
+        {"userId": actor.owner_user_id},
+        {"_id": 0, "id": 1, "mood": 1, "note": 1, "checkedInAt": 1},
+    ).sort("checkedInAt", -1).limit(limit)
+    docs = await cursor.to_list(length=limit)
+    records = [CheckInRecord(**doc) for doc in docs]
+    return RecentCheckInsResponse(userId=actor.owner_user_id, records=records)
+
+
+@router.post("/api/agent/onboarding-turn", response_model=AgentTurnResponse)
+async def onboarding_turn(
+    payload: AgentTurnRequest,
+    user_id: str = Depends(get_current_user_id),
+) -> AgentTurnResponse:
+    snapshot = await load_snapshot(user_id)
+    history = [{"role": m.role, "text": m.text} for m in payload.messages]
+
+    reply, added = await run_onboarding_turn(history, snapshot)
+
+    if added:
+        await save_snapshot(user_id, snapshot)
+        snapshot = await load_snapshot(user_id)
+
+    return AgentTurnResponse(reply=reply, added=added, snapshot=snapshot)
 @router.get("/api/journal/entries", response_model=JournalEntryListResponse)
 async def get_journal_entries(
     actor: ActorContext = Depends(require_owner_actor),
@@ -311,4 +364,3 @@ async def review_agent_proposal(
         request=payload,
         request_id=request_id_from_headers(request.headers),
     )
-

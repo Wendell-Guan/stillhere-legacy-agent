@@ -137,6 +137,49 @@ export type ReadinessReport = {
   generatedAt: string;
 };
 
+export type LivenessStateValue =
+  | "ACTIVE"
+  | "CHECKIN_MISSED"
+  | "AT_RISK"
+  | "UNRESPONSIVE"
+  | "VERIFYING"
+  | "LEGACY_MODE_READY"
+  | "PAUSED";
+
+export type LivenessRiskLevel = "none" | "low" | "medium" | "high";
+
+export type LivenessState = {
+  userId: string;
+  state: LivenessStateValue;
+  riskLevel: LivenessRiskLevel;
+  lastCheckInAt: string | null;
+  checkInFrequencyDays: number;
+  missedWindows: number;
+  nextExpectedCheckInAt: string | null;
+  recommendedNextAction: string;
+  evidence: string[];
+  lastEvaluatedAt: string;
+  updatedAt: string;
+};
+
+export type LivenessCheckResponse = {
+  userId: string;
+  previousState: LivenessStateValue;
+  currentState: LivenessState;
+  auditId: string;
+};
+
+export type AuditLogRecord = {
+  id: string;
+  userId: string;
+  agentName: string;
+  eventType: string;
+  summary: string;
+  evidence: string[];
+  result: Record<string, unknown>;
+  createdAt: string;
+};
+
 type SnapshotSaveResponse = {
   ok: boolean;
   userId: string;
@@ -390,7 +433,7 @@ export function stillHereErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Backend is unavailable";
 }
 
-async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
+export async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
   const { authToken, ...requestInit } = init ?? {};
   const headers = new Headers(requestInit.headers);
 
@@ -612,10 +655,64 @@ export async function createCheckIn(
   });
 }
 
+export type RecentCheckInsResponse = {
+  userId: string;
+  records: CheckInRecord[];
+};
+
+export async function fetchRecentCheckIns(limit = 14): Promise<RecentCheckInsResponse> {
+  return apiRequest<RecentCheckInsResponse>(`/api/check-ins/recent?limit=${limit}`);
+}
+
 export async function fetchReadinessReport() {
   return apiRequest<ReadinessReport>("/api/agent/readiness-report", {
     method: "POST",
   });
+}
+
+export async function fetchLivenessState() {
+  return apiRequest<LivenessState>("/api/liveness/state");
+}
+
+export async function runLivenessCheck() {
+  return apiRequest<LivenessCheckResponse>("/api/agent/liveness-check", {
+    method: "POST",
+  });
+}
+
+export async function simulateMissedCheckIn(daysAgo = 4) {
+  return apiRequest<LivenessCheckResponse>(
+    "/api/agent/simulate-missed-checkin",
+    {
+      method: "POST",
+      body: JSON.stringify({ daysAgo }),
+    },
+  );
+}
+
+export async function fetchRecentAuditLogs() {
+  return apiRequest<AuditLogRecord[]>("/api/audit/recent");
+}
+
+export type AgentTurnMessage = { role: "user" | "agent"; text: string };
+
+export type AgentTurnResponse = {
+  reply: string;
+  added: Record<string, number>;
+  snapshot: StillHereData;
+};
+
+export async function agentOnboardingTurn(
+  messages: AgentTurnMessage[],
+): Promise<AgentTurnResponse> {
+  const response = await apiRequest<AgentTurnResponse>(
+    "/api/agent/onboarding-turn",
+    {
+      method: "POST",
+      body: JSON.stringify({ messages }),
+    },
+  );
+  return { ...response, snapshot: mergeData(response.snapshot) };
 }
 
 export function contactLabel(contact?: Contact) {
