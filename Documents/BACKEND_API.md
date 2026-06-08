@@ -666,6 +666,39 @@ Important behavior:
 
 Because snapshot save is destructive for omitted list items, frontend code should avoid sending partially loaded snapshots.
 
+## Phase 03.1 Frontend Field and Page Mapping
+
+Phase 03.1 treats the backend snapshot models as the source of truth for frontend field coverage. The lightweight contract lives in `frontend/src/lib/stillhere-contract.ts`, and the drift test lives in `backend/tests/test_frontend_snapshot_contract.py`. This phase does not introduce OpenAPI generation or a generated client.
+
+`/profile/plan` is the summary and backend-readiness hub. It links into dedicated module pages instead of acting as a large all-fields editor.
+
+| Frontend route | Backend snapshot key | Backend entity | Editable fields |
+| --- | --- | --- | --- |
+| `/profile/plan/people` | `contacts` | `Contact` | `id`, `name`, `relationship`, `note`, `phone`, `email`, `whatsapp`, `roles`, `verified` |
+| `/profile/plan/assets` | `assets` | `Asset` | `id`, `type`, `title`, `address`, `documentsLocation`, `notes`, `accessDetails`, `beneficiaryContactId`, `sensitivityLevel`, `status` |
+| `/profile/plan/digital-accounts` | `digitalAccounts` | `DigitalAccount` | `id`, `serviceName`, `accountEmail`, `username`, `loginUrl`, `recoveryInstructions`, `sensitivityLevel` |
+| `/profile/plan/bills` | `bills` | `BillSubscription` | `id`, `serviceName`, `category`, `billingCycle`, `amount`, `accountEmail`, `cancelInstructions`, `notes`, `status` |
+| `/profile/plan/routines` | `routines` | `Routine` | `id`, `title`, `recipient`, `recipientContactId`, `frequency`, `dateRule`, `channel`, `actionMessage`, `useVoiceClone`, `status` |
+| `/profile/plan/wishes` | `wishes` | `PersonalWish` | `id`, `title`, `recipientContactId`, `message`, `channel`, `frequency` |
+
+Settings are split by sensitivity:
+
+| Frontend route | Backend entity | Behavior |
+| --- | --- | --- |
+| `/profile/settings` | `ProfileSettings` | Edits `language`, `dailyReminderEnabled`, `checkInFrequencyDays`, `emergencyVerifyAfterDays`, and `voiceCloneConsent`; displays `billingApiQuotaStatus` as a system status. |
+| `/profile/secret` | `ProfileSettings` | Edits `secretPassphrase` only after the explicit `Update phrase` action. |
+
+Frontend crypto taxonomy for Phase 03.1:
+
+- The backend still accepts `Asset.type = "Crypto Wallet"` for compatibility with the current schema.
+- The frontend Assets UI does not create `Crypto Wallet` assets in Phase 03.1.
+- Crypto-related accounts, exchanges, wallet access notes, and recovery instructions belong in Digital Accounts.
+- No migration or compatibility UI is required because this project is still in MVP development and has no real saved user content.
+
+Typed asset details such as VIN, license plate, bank branch, card number, seed phrase, crypto network, and wallet address are not frontend fields in this phase. The backend model would ignore those unknown fields today, so they should wait for an explicit backend schema expansion.
+
+Journal routine persistence is deferred. The current Journal surface remains mock-only; future real Journal confirmation should create a backend-backed `Routine` that is manageable from `/profile/plan/routines`.
+
 ## Security and Product Caveats
 
 The current model includes sensitive user-provided fields:
@@ -699,4 +732,3 @@ Recommended follow-up documents or artifacts:
 3. Split full snapshot save into narrower endpoints once product behavior stabilizes, for example `PATCH /api/contacts/{id}` or `PUT /api/assets/{id}`.
 4. Add ownership labels for fields that should become server-owned, especially `Contact.verified`, routine execution status, audit logs, notification attempts, and liveness state.
 5. Add encryption status fields when secure storage is implemented, for example `encrypted: true`, `keyVersion`, or a backend-only encryption metadata envelope.
-
