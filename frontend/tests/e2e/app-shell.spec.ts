@@ -438,6 +438,22 @@ test.describe("app shell", () => {
     await expect(page.getByText(/Crypto belongs in Digital Accounts/i)).toBeVisible();
   });
 
+  test("people module does not expose owner-editable contact verification", async () => {
+    const peopleSource = await readFile(
+      path.join(process.cwd(), "src/app/(main)/profile/plan/people/page.tsx"),
+      "utf8",
+    );
+
+    expect(peopleSource).toContain('label="Name"');
+    expect(peopleSource).toContain('label="Relationship"');
+    expect(peopleSource).toContain('label="Roles"');
+    expect(peopleSource).toContain('label="Note"');
+    expect(peopleSource).not.toContain("Contact verified");
+    expect(peopleSource).not.toContain('label="Verified"');
+    expect(peopleSource).not.toContain("updateContact(contact.id, { verified })");
+    expect(peopleSource).not.toContain("ModuleToggle");
+  });
+
   test("unlock phrase only saves from explicit update action", async ({ page }) => {
     await page.goto("/profile/secret");
 

@@ -7,7 +7,6 @@ import {
   ModuleReadonlyField,
   ModuleTextArea,
   ModuleTextInput,
-  ModuleToggle,
   PlanModulePage,
 } from "@/components/PlanModulePage";
 import { CONTACT_ROLES } from "@/lib/stillhere-contract";
@@ -29,7 +28,6 @@ export default function PeopleModulePage() {
       addLabel="Add person"
       emptyDescription="Add emergency contacts, family members, and legacy recipients before any release path can be trusted."
       emptyTitle="No trusted people yet"
-      footerNote="Contact verification is editable in this MVP snapshot, but may become server-owned once real verification workflows are implemented."
       icon={Users}
       items={data.contacts}
       lastSyncError={lastSyncError}
@@ -95,18 +93,6 @@ export default function PeopleModulePage() {
               options={CONTACT_ROLES}
               values={contact.roles}
             />
-          </ModuleField>
-          <ModuleField label="Verified">
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--app-line)] bg-white px-3 py-2">
-              <span className="text-sm font-semibold text-[var(--ink)]">
-                {contact.verified ? "Verified" : "Not verified"}
-              </span>
-              <ModuleToggle
-                checked={contact.verified}
-                label="Contact verified"
-                onChange={(verified) => updateContact(contact.id, { verified })}
-              />
-            </div>
           </ModuleField>
           <ModuleField label="Note">
             <ModuleTextArea
