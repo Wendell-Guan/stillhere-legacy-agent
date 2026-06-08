@@ -245,6 +245,7 @@ test.describe("app shell", () => {
       "href",
       "/profile/plan",
     );
+    await expect(page.getByText(/Backend readiness/i)).toBeVisible();
     await expect(page.getByText(/Emergency contact/i)).toBeVisible();
     await expect(page.getByText(/Delivery remains locked/i)).toBeVisible();
     await expect(page.getByRole("link", { name: /API usage/i })).toHaveCount(0);
@@ -287,6 +288,14 @@ test.describe("app shell", () => {
     await page.goto("/profile/settings");
 
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(page.getByLabel("Language")).toHaveValue("English (US)");
+    await expect(page.getByRole("group", { name: "Check-in frequency" })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Emergency verification threshold" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Voice clone consent" })).toBeVisible();
+    await expect(page.getByText(/Active|Needs setup|Paused/).first()).toBeVisible();
+    await expect(page.getByText("36% used")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Reset account data" })).toBeVisible();
     await page.getByRole("button", { name: "Reset account data" }).click();
 
@@ -308,6 +317,10 @@ test.describe("app shell", () => {
     await expect(
       page.getByRole("heading", { name: "My Legacy Plan" }),
     ).toBeVisible();
+    await expect(page.getByText(/Backend readiness/i)).toBeVisible();
+    await expect(
+      page.getByText(/Readiness unavailable|Loading readiness/i).first(),
+    ).toBeVisible();
     await expect(page.getByText(/Setup progress/i)).toHaveCount(0);
     await expect(page.getByText(/Agent is listening/i)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Future routines" })).toBeVisible();
@@ -317,15 +330,85 @@ test.describe("app shell", () => {
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     await page.getByRole("button", { name: /Edit important people/i }).click();
-    const editor = page.getByRole("dialog", { name: /Edit Important people/i });
-    await expect(editor).toBeVisible();
-    await editor.getByRole("button", { name: "Add person" }).click();
-    await editor.getByLabel("Name").first().fill("Trusted Person");
-    await editor.getByRole("button", { name: "Done" }).click();
-    await expect(editor).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile\/plan\/people$/);
+    await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page).toHaveURL(/\/profile$/);
+    await page.getByRole("link", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/profile\/plan$/);
+  });
+
+  test("profile plan module routes render backend-backed editors", async ({ page }) => {
+    const modules = [
+      {
+        path: "/profile/plan/people",
+        heading: "People",
+        add: "Add person",
+        field: "No trusted people yet",
+      },
+      {
+        path: "/profile/plan/assets",
+        heading: "Assets",
+        add: "Add asset",
+        field: "No assets yet",
+      },
+      {
+        path: "/profile/plan/digital-accounts",
+        heading: "Digital Accounts",
+        add: "Add digital account",
+        field: "No digital accounts yet",
+      },
+      {
+        path: "/profile/plan/bills",
+        heading: "Bills",
+        add: "Add bill",
+        field: "No bills or subscriptions yet",
+      },
+      {
+        path: "/profile/plan/routines",
+        heading: "Routines",
+        add: "Add routine",
+        field: "No future routines yet",
+      },
+      {
+        path: "/profile/plan/wishes",
+        heading: "Wishes",
+        add: "Add wish",
+        field: "No personal wishes yet",
+      },
+    ];
+
+    for (const planModule of modules) {
+      await page.goto(planModule.path);
+      await expect(
+        page.getByRole("heading", { name: planModule.heading, exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: planModule.add }).first()).toBeVisible();
+      await expect(page.getByText(planModule.field)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
+    }
+
+    await page.goto("/profile/plan/assets");
+    await page.getByRole("button", { name: "Add asset" }).first().click();
+    await expect(
+      page.locator("select").first().locator("option", { hasText: "Crypto Wallet" }),
+    ).toHaveCount(0);
+
+    await page.goto("/profile/plan/digital-accounts");
+    await expect(page.getByText(/Crypto belongs in Digital Accounts/i)).toBeVisible();
+  });
+
+  test("unlock phrase only saves from explicit update action", async ({ page }) => {
+    await page.goto("/profile/secret");
+
+    await expect(
+      page.getByRole("heading", { name: "Unlock phrase", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/Typing here does not save/i)).toBeVisible();
+    const input = page.locator('input[type="text"]');
+    await input.fill("open sesame");
+    await expect(page.getByText("Unsaved draft")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Update phrase" })).toBeEnabled();
   });
 
   test("profile summary compatibility route redirects to the plan hub", async ({ page }) => {

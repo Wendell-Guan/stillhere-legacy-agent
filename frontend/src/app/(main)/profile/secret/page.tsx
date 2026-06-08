@@ -76,13 +76,13 @@ export default function SecretPage() {
             Phrase status
           </p>
           <p className="mt-1 text-sm font-semibold text-[var(--ink)]">
-            {lastSyncError
-              ? "Save failed"
-              : syncStatus === "saving"
+            {syncStatus === "saving"
                 ? "Saving phrase..."
                 : hasUnsavedChanges
                   ? "Unsaved draft"
-                  : saveMessage ?? "Phrase matches saved snapshot"}
+                  : lastSyncError
+                    ? "Save failed"
+                    : saveMessage ?? "Phrase matches saved snapshot"}
           </p>
           {lastSyncError ? (
             <p className="mt-2 text-xs font-semibold leading-5 text-amber-700">

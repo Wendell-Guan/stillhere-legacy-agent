@@ -117,3 +117,20 @@ def test_editable_settings_exclude_system_quota_status() -> None:
     assert "secretPassphrase" in editable_fields
     assert "billingApiQuotaStatus" not in editable_fields
     assert "agentPersonaMode" not in editable_fields
+
+
+def test_frontend_contract_declares_all_plan_module_routes() -> None:
+    source = _read_contract()
+    expected_routes = [
+        "/profile/plan/people",
+        "/profile/plan/assets",
+        "/profile/plan/digital-accounts",
+        "/profile/plan/bills",
+        "/profile/plan/routines",
+        "/profile/plan/wishes",
+    ]
+
+    for route in expected_routes:
+        assert f'route: "{route}"' in source
+
+    assert "Crypto belongs in Digital Accounts" in source
