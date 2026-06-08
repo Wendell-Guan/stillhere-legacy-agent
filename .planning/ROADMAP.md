@@ -155,7 +155,7 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 **Goal:** [Urgent work - to be planned]
 **Requirements**: TBD
 **Depends on:** Phase 3
-**Plans:** 1/5 plans executed
+**Plans:** 2/5 plans executed
 
 Plans:
 
