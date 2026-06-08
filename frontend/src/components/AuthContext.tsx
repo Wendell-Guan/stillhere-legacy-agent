@@ -28,7 +28,6 @@ const publicPaths = new Set([
   "/verify-death",
 ]);
 
-export const DEMO_AUTH_USER_ID = "demo_user";
 const onboardedKey = (uid: string) => `stillhere_onboarded_${uid}`;
 export const isDemoAuthMode = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
 

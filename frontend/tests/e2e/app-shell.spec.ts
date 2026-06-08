@@ -24,17 +24,27 @@ test.describe("app shell", () => {
     await expect(page.getByRole("heading", { name: "StillHere" })).toBeVisible();
   });
 
-  test("demo Google sign-in enters onboarding or home", async ({ page }) => {
-    await page.goto("/login");
-    await page.getByRole("button", { name: /Continue with Google/i }).click();
-    await expect(page).toHaveURL(/\/onboarding\/live$/);
+  test("Google sign-in does not include a demo auth bypass", async () => {
+    const loginSource = await readFile(
+      path.join(process.cwd(), "src/app/login/page.tsx"),
+      "utf8",
+    );
+    const authSource = await readFile(
+      path.join(process.cwd(), "src/components/AuthContext.tsx"),
+      "utf8",
+    );
+    const successSource = await readFile(
+      path.join(process.cwd(), "src/app/onboarding/success/page.tsx"),
+      "utf8",
+    );
 
-    await page.goto("/login");
-    await page.evaluate(() => {
-      localStorage.setItem("stillhere_onboarded_demo_user", "1");
-    });
-    await page.getByRole("button", { name: /Continue with Google/i }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    expect(loginSource).toContain("signInWithPopup");
+    expect(loginSource).toContain("GoogleAuthProvider");
+    expect(loginSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(loginSource).not.toContain("isDemoAuthMode");
+    expect(authSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(successSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(successSource).not.toContain("demo_user");
   });
 
   test("onboarding live keeps reviews inside the conversation flow", async ({ page }) => {
