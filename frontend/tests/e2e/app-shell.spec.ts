@@ -217,6 +217,19 @@ test.describe("app shell", () => {
   });
 
   test("journal opens as a list and composes entries from the floating action", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem("firebase_id_token", "test-token");
+      window.sessionStorage.setItem("firebase_uid", "owner_a");
+    });
+    await page.route("**/api/journal/entries", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({ userId: "owner_a", entries: [] }),
+        });
+      }
+    });
+
     await page.goto("/journal");
 
     await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
@@ -229,27 +242,7 @@ test.describe("app shell", () => {
     await page.getByRole("link", { name: "Create journal entry" }).click();
     await expect(page).toHaveURL(/\/journal\/new$/);
     await expect(page.getByRole("heading", { name: "Record your entry" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Stop recording" }).click();
-    await expect(page.getByRole("heading", { name: "Review your draft" })).toBeVisible();
-    await expect(page.getByText(/遗嘱/)).toHaveCount(0);
-
-    const routineEntity = page.locator(".journal-entity-routine");
-    await expect(routineEntity).toContainText("remember to call David on his birthday");
-
-    const entityStyles = await routineEntity.evaluate((element) => {
-      const styles = window.getComputedStyle(element);
-
-      return {
-        boxDecorationBreak:
-          styles.getPropertyValue("box-decoration-break") ||
-          styles.getPropertyValue("-webkit-box-decoration-break"),
-        display: styles.display,
-      };
-    });
-
-    expect(entityStyles.display).toBe("inline");
-    expect(entityStyles.boxDecorationBreak).toContain("clone");
+    await expect(page.getByText(/David|Seattle|house-in-seattle/i)).toHaveCount(0);
   });
 
   test("dashboard redirects to the profile account hub", async ({ page }) => {

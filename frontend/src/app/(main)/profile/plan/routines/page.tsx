@@ -33,7 +33,7 @@ export default function RoutinesModulePage() {
       addLabel="Add routine"
       emptyDescription="Add future birthday, holiday, reminder, or one-time actions after choosing who should receive them."
       emptyTitle="No future routines yet"
-      footerNote="Journal routine confirmation is deferred while Journal remains a mock surface. This page manually edits backend-backed Routine records only."
+      footerNote="Confirmed Journal routine suggestions appear here after owner review. You can still edit backend-backed Routine records manually."
       icon={CalendarClock}
       items={data.routines}
       lastSyncError={lastSyncError}

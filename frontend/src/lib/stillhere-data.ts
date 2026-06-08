@@ -174,6 +174,157 @@ export type AccountDataResetResponse = {
   counts: Record<string, number>;
 };
 
+export type JournalEntryStatus =
+  | "processing"
+  | "review_ready"
+  | "saved"
+  | "archived"
+  | "deleted"
+  | "failed";
+
+export type JournalAnnotationType =
+  | "asset"
+  | "contact"
+  | "routine"
+  | "hashtag"
+  | "entity";
+
+export type JournalAnnotationStatus =
+  | "pending_review"
+  | "confirmed"
+  | "edit_confirmed"
+  | "ignored"
+  | "linked";
+
+export type JournalTextRange = {
+  paragraphId: string;
+  start: number;
+  end: number;
+};
+
+export type JournalAnnotation = {
+  id: string;
+  type: JournalAnnotationType;
+  label: string;
+  range: JournalTextRange;
+  status: JournalAnnotationStatus;
+  proposalId?: string | null;
+  setupRecordId?: string | null;
+  targetRoute?: string | null;
+};
+
+export type JournalParagraph = {
+  id: string;
+  text: string;
+};
+
+export type JournalSourceMetadata = {
+  inputType: "voice";
+  sttProvider: string;
+  sttModel: string;
+  processingModel: string;
+  promptVersion: string;
+  redactionPolicyVersion: string;
+  rawTranscriptStored: false;
+  audioArtifactId?: string | null;
+};
+
+export type JournalEntry = {
+  id: string;
+  status: JournalEntryStatus;
+  title: string;
+  paragraphs: JournalParagraph[];
+  annotations: JournalAnnotation[];
+  source?: JournalSourceMetadata | null;
+  proposalIds: string[];
+  failureCode?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  savedAt?: string | null;
+};
+
+export type JournalEntryListItem = {
+  id: string;
+  status: JournalEntryStatus;
+  title: string;
+  excerpt: string;
+  annotationCount: number;
+  proposalCount: number;
+  createdAt: string;
+  updatedAt: string;
+  savedAt?: string | null;
+};
+
+export type JournalEntryListResponse = {
+  userId: string;
+  entries: JournalEntryListItem[];
+};
+
+export type JournalProcessResponse = {
+  ok: boolean;
+  userId: string;
+  entry: JournalEntry;
+};
+
+export type JournalSaveRequest = {
+  retainAudioForVoiceCloneCandidate?: boolean;
+  voiceCloneConsentVersion?: string | null;
+};
+
+export type JournalSaveResponse = {
+  ok: boolean;
+  userId: string;
+  entry: JournalEntry;
+};
+
+export type JournalDeleteResponse = {
+  ok: boolean;
+  userId: string;
+  journalEntryId: string;
+  deleted: boolean;
+};
+
+export type JournalCancelResponse = {
+  ok: boolean;
+  userId: string;
+  journalEntryId: string;
+  status: JournalEntryStatus;
+};
+
+export type AgentProposal = {
+  id: string;
+  userId: string;
+  source: "demo_fixture" | "voice_journal" | "onboarding_transcript" | "mcp_seed" | "agent_review";
+  visibility: "owner_private" | "reviewer_demo" | "system_internal";
+  proposalType: "asset" | "contact" | "routine";
+  title: string;
+  reviewPayload: {
+    asset?: Asset | null;
+    contact?: Contact | null;
+    routine?: Routine | null;
+  };
+  confidence: number;
+  status: "pending" | "shown" | "confirmed" | "edit_confirmed" | "ignored" | "validation_failed";
+  sourceRecordId?: string | null;
+  sourceAnnotationId?: string | null;
+};
+
+export type ProposalReviewRequest = {
+  action: "confirm" | "edit_confirm" | "ignore";
+  editedPayload?: AgentProposal["reviewPayload"] | null;
+};
+
+export type ProposalReviewResponse = {
+  ok: boolean;
+  userId: string;
+  proposalId: string;
+  status: AgentProposal["status"];
+  warnings: string[];
+  setupCollection?: string | null;
+  setupRecordId?: string | null;
+  proposal?: AgentProposal | null;
+};
+
 export function createId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -243,7 +394,10 @@ async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T>
   const { authToken, ...requestInit } = init ?? {};
   const headers = new Headers(requestInit.headers);
 
-  if (requestInit.body && !headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && requestInit.body instanceof FormData;
+
+  if (requestInit.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -375,6 +529,61 @@ export async function resetCurrentOwnerAccountData(authToken?: string) {
     authToken,
     method: "DELETE",
   });
+}
+
+export async function fetchJournalEntries() {
+  return apiRequest<JournalEntryListResponse>("/api/journal/entries");
+}
+
+export async function processJournalRecording(formData: FormData) {
+  return apiRequest<JournalProcessResponse>("/api/journal/entries/process", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function saveJournalEntry(
+  entryId: string,
+  payload: JournalSaveRequest,
+) {
+  return apiRequest<JournalSaveResponse>(`/api/journal/entries/${entryId}/save`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteJournalEntry(entryId: string) {
+  return apiRequest<JournalDeleteResponse>(`/api/journal/entries/${entryId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function cancelJournalEntry(entryId: string) {
+  return apiRequest<JournalCancelResponse>(
+    `/api/journal/entries/${entryId}/cancel`,
+    {
+      method: "POST",
+    },
+  );
+}
+
+export async function fetchAgentProposals() {
+  return apiRequest<{ userId: string; proposals: AgentProposal[] }>(
+    "/api/agent/proposals",
+  );
+}
+
+export async function reviewAgentProposal(
+  proposalId: string,
+  payload: ProposalReviewRequest,
+) {
+  return apiRequest<ProposalReviewResponse>(
+    `/api/agent/proposals/${proposalId}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export async function saveStillHereSnapshot(snapshot: StillHereData) {
