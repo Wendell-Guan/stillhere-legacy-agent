@@ -40,6 +40,11 @@ import {
   useStillHereData,
 } from "@/lib/stillhere-data";
 import { useBackendReadiness } from "@/lib/stillhere-readiness";
+import {
+  connectAndSyncGoogle,
+  fetchGoogleSources,
+  type GoogleSourceRow,
+} from "@/lib/google-connect";
 
 function getAccountName(user: FirebaseUser | null) {
   if (user?.displayName?.trim()) {
@@ -117,6 +122,9 @@ export default function ProfilePage() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [liveness, setLiveness] = useState<LivenessState | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [googleSources, setGoogleSources] = useState<GoogleSourceRow[]>([]);
+  const [googleSyncing, setGoogleSyncing] = useState(false);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [isCheckingLiveness, setIsCheckingLiveness] = useState(false);
   const [livenessError, setLivenessError] = useState<string | null>(null);
   const accountName = getAccountName(user);
@@ -148,6 +156,24 @@ export default function ProfilePage() {
 
     return () => window.clearTimeout(timer);
   }, [refreshLiveness]);
+
+  useEffect(() => {
+    fetchGoogleSources().then(setGoogleSources).catch(() => {});
+  }, []);
+
+  const handleConnectGoogle = async () => {
+    setGoogleSyncing(true);
+    setGoogleError(null);
+    try {
+      await connectAndSyncGoogle();
+      const sources = await fetchGoogleSources();
+      setGoogleSources(sources);
+    } catch (e: unknown) {
+      setGoogleError(e instanceof Error ? e.message : "Google 连接失败");
+    } finally {
+      setGoogleSyncing(false);
+    }
+  };
 
   const handleRunLivenessCheck = async () => {
     setIsCheckingLiveness(true);
@@ -244,6 +270,31 @@ export default function ProfilePage() {
           </span>
         </div>
       </AppCard>
+
+      {/* Minimal Google signal auth row */}
+      <button
+        className="flex w-full items-center justify-between rounded-2xl bg-white/60 px-4 py-3 text-left disabled:opacity-50"
+        disabled={googleSyncing}
+        onClick={handleConnectGoogle}
+        type="button"
+      >
+        <div className="flex items-center gap-3">
+          <span className="text-base">🔗</span>
+          <div>
+            <p className="text-sm font-semibold text-[var(--ink)]">授权 Google 活跃信号采集</p>
+            <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
+          </div>
+        </div>
+        <span className="text-xs font-bold text-[var(--accent)]">
+          {googleSyncing ? "同步中…" : "授权 →"}
+        </span>
+      </button>
+
+      {googleError && (
+        <p className="rounded-xl bg-red-50 px-4 py-2 text-xs font-semibold text-red-600">
+          {googleError}
+        </p>
+      )}
 
       <section className="app-section-stack">
         <Link

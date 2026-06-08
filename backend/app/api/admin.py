@@ -155,6 +155,7 @@ class AdminUserDetail(APIModel):
     recentCheckIns: list[dict]
     recentAuditLogs: list[dict]
     profileSettings: dict
+    googleSignals: list[dict]
 
 
 @router.get("/users/{user_id}", response_model=AdminUserDetail)
@@ -189,6 +190,15 @@ async def get_admin_user_detail(
     ).sort("createdAt", -1).limit(5)
     recent_audits = await recent_audits_cursor.to_list(length=5)
 
+    google_signals_cursor = db["liveness_signals"].find(
+        {"userId": user_id}, {"_id": 0, "source": 1, "label": 1, "summary": 1, "syncedAt": 1}
+    )
+    google_signals_raw = await google_signals_cursor.to_list(length=10)
+    google_signals = [{
+        **s,
+        "syncedAt": s["syncedAt"].isoformat() if hasattr(s.get("syncedAt"), "isoformat") else str(s.get("syncedAt", "")),
+    } for s in google_signals_raw]
+
     settings_clean = {k: v for k, v in settings_doc.items() if k not in ("_id", "userId")}
 
     return AdminUserDetail(
@@ -209,6 +219,7 @@ async def get_admin_user_detail(
         recentCheckIns=[{**ci, "checkedInAt": ci["checkedInAt"].isoformat() if hasattr(ci.get("checkedInAt"), "isoformat") else str(ci.get("checkedInAt", ""))} for ci in recent_checkins],
         recentAuditLogs=[{**a, "createdAt": a["createdAt"].isoformat() if hasattr(a.get("createdAt"), "isoformat") else str(a.get("createdAt", ""))} for a in recent_audits],
         profileSettings=settings_clean,
+        googleSignals=google_signals,
     )
 
 

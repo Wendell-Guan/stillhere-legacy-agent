@@ -137,6 +137,25 @@ class Routine(APIModel):
     status: RoutineStatus = "Draft"
 
 
+class PersonalIdentity(APIModel):
+    legalFullName: str = ""
+    dateOfBirth: str = ""
+    homeAddress: str = ""
+    idNumber: str = ""
+    idType: str = "driver_license"
+    occupation: str = ""
+    bloodType: str = ""
+    allergies: str = ""
+    primaryDoctorName: str = ""
+    primaryDoctorPhone: str = ""
+    insuranceProvider: str = ""
+    insurancePolicyNumber: str = ""
+    willLocation: str = ""
+    lawyerName: str = ""
+    lawyerPhone: str = ""
+    funeralPreferences: str = ""
+
+
 class ProfileSettings(APIModel):
     agentPersonaMode: PersonaMode = "first"
     language: Language = "English (US)"

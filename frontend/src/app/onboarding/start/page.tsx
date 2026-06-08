@@ -23,7 +23,7 @@ export default function OnboardingStartPage() {
           <div className="intake-options" role="group" aria-label="Intake method">
             <button
               className="intake-card photo"
-              onClick={() => router.push("/onboarding/live")}
+              onClick={() => router.push("/onboarding/scan-id")}
               type="button"
             >
               <span className="intake-card-icon" aria-hidden="true">

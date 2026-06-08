@@ -4093,6 +4093,36 @@ button {
   color: #6745b8;
 }
 
+.intake-primary-btn {
+  width: 100%;
+  padding: 14px 20px;
+  border-radius: 14px;
+  border: 0;
+  background: #7a5bd0;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.intake-primary-btn:hover:not(:disabled) {
+  background: #6745b8;
+}
+
+.intake-primary-btn:disabled {
+  cursor: not-allowed;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
 /* ============================================================
    Onboarding · Live Conversation — real chat additions
    ============================================================ */

@@ -51,6 +51,7 @@ type AdminUserDetail = AdminUserRow & {
   recentCheckIns: { id: string; mood: string; note: string; checkedInAt: string }[];
   recentAuditLogs: { eventType: string; summary: string; createdAt: string }[];
   profileSettings: Record<string, unknown>;
+  googleSignals: { source: string; label: string; summary: string; syncedAt: string }[];
 };
 
 type AdminStats = {
@@ -233,6 +234,31 @@ function UserRow({
                   </div>
                 </div>
               )}
+
+              {/* Google 第三方信号 */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  Google 活跃信号
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {(["calendar","fit","gmail","drive","photos"] as const).map(src => {
+                    const signal = detail.googleSignals?.find(s => s.source === src);
+                    const labels: Record<string, string> = { calendar: "Google Calendar", fit: "Google Fit", gmail: "Gmail", drive: "Google Drive", photos: "Google Photos" };
+                    return (
+                      <div key={src} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, background: "rgba(0,0,0,0.03)", borderRadius: 6, padding: "5px 8px" }}>
+                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: signal ? "#6aa139" : "#c8c0d8", flexShrink: 0, display: "inline-block" }} />
+                        <span style={{ fontWeight: 700, color: "#6a6080", minWidth: 100 }}>{labels[src]}</span>
+                        <span style={{ color: "#a39ab8", flex: 1 }}>{signal ? signal.summary : "未同步"}</span>
+                        {signal?.syncedAt && (
+                          <span style={{ color: "#c0b8d0", fontSize: 10, flexShrink: 0 }}>
+                            {new Date(signal.syncedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </>
           )}
 
