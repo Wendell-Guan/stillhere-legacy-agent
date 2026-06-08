@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  AlertCircle,
   Bell,
   BookOpen,
   Check,
@@ -16,8 +15,10 @@ import {
   Plus,
   User,
 } from "lucide-react";
+import { ReadinessPanel } from "@/components/ReadinessPanel";
 import type { Asset } from "@/lib/stillhere-data";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
+import { useBackendReadiness } from "@/lib/stillhere-readiness";
 
 type LegacySummaryMode = "profile" | "onboarding";
 
@@ -100,7 +101,9 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
     updateDigitalAccount,
     updateRoutine,
     updateWish,
+    syncStatus,
   } = useStillHereData();
+  const backendReadiness = useBackendReadiness({ syncStatus });
   const [activeSection, setActiveSection] = useState<PlanSection | null>(null);
   const isOnboarding = mode === "onboarding";
   const backHref = isOnboarding ? "/onboarding/property" : "/profile";
@@ -133,23 +136,6 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
       .filter(Boolean),
     4,
   );
-  const readinessChecks = [
-    Boolean(emergencyContact),
-    data.assets.length > 0,
-    documentItems.length > 0,
-    data.digitalAccounts.length > 0,
-    data.bills.length > 0,
-    data.routines.length > 0,
-    data.wishes.length > 0,
-  ];
-  const readiness = Math.round(
-    (readinessChecks.filter(Boolean).length / readinessChecks.length) * 100,
-  );
-  const attentionCount =
-    data.wishes.filter((wish) => !wish.recipientContactId.trim()).length +
-    data.routines.filter(
-      (routine) => !routine.recipientContactId.trim() && !routine.recipient.trim(),
-    ).length;
 
   const go = (href: string) => () => router.push(href);
   const openSection = (section: PlanSection) => () => setActiveSection(section);
@@ -185,16 +171,12 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             one place.
           </p>
           {!isOnboarding ? (
-            <div className="summary-readiness" aria-label="Legacy plan readiness">
-              <span>
-                <Check size={14} strokeWidth={2.6} />
-                {readiness}% ready
-              </span>
-              <span className={attentionCount ? "warn" : ""}>
-                <AlertCircle size={14} strokeWidth={2.4} />
-                {attentionCount ? `${attentionCount} need attention` : "No urgent gaps"}
-              </span>
-            </div>
+            <ReadinessPanel
+              className="mt-4 text-left"
+              state={backendReadiness}
+              surface="bare"
+              title="Backend readiness"
+            />
           ) : null}
         </header>
 
