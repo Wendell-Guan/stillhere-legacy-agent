@@ -187,7 +187,7 @@ In profile mode, edit and add buttons route to dedicated module pages instead of
 
 Dedicated module routes:
 
-- `/profile/plan/people`: `Contact` fields, including roles and current MVP `verified` toggle.
+- `/profile/plan/people`: owner-owned `Contact` fields: ID display, name, relationship, phone, email, WhatsApp, roles, and note. `Contact.verified` is backend-supported but not owner-editable in the current UI; future contact verification workflow or server logic should own it.
 - `/profile/plan/assets`: `Asset` fields for non-crypto assets. Asset type choices use the frontend asset UI taxonomy and do not show `Crypto Wallet`.
 - `/profile/plan/digital-accounts`: `DigitalAccount` fields. Crypto exchanges, wallets, and platform recovery context belong here.
 - `/profile/plan/bills`: `BillSubscription` fields, including billing cycle, amount, account email, cancellation instructions, notes, and status.

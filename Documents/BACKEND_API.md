@@ -266,7 +266,7 @@ Unique key: `(userId, id)`
 | `email` | string | No | `""` | Yes | Used by readiness if contact is an emergency contact |
 | `whatsapp` | string | No | `""` | Yes | Used by readiness if contact is an emergency contact |
 | `roles` | `ContactRole[]` | No | `["family_member"]` | Yes | Multiple roles allowed |
-| `verified` | boolean | No | `false` | Current API accepts it | Product may later make this server-owned |
+| `verified` | boolean | No | `false` | No in current owner UI | Backend-supported status field; current People setup page does not write it. Future contact verification workflows should own this value. |
 
 Allowed `roles` values:
 
@@ -742,7 +742,7 @@ Phase 03.1 treats the backend snapshot models as the source of truth for fronten
 
 | Frontend route | Backend snapshot key | Backend entity | Editable fields |
 | --- | --- | --- | --- |
-| `/profile/plan/people` | `contacts` | `Contact` | `id`, `name`, `relationship`, `note`, `phone`, `email`, `whatsapp`, `roles`, `verified` |
+| `/profile/plan/people` | `contacts` | `Contact` | Owner-editable: `id` read-only display, `name`, `relationship`, `note`, `phone`, `email`, `whatsapp`, `roles`. Not owner-editable in current UI: `verified` (`Contact.verified`), which is reserved for server-owned or future verification workflow state. |
 | `/profile/plan/assets` | `assets` | `Asset` | `id`, `type`, `title`, `address`, `documentsLocation`, `notes`, `accessDetails`, `beneficiaryContactId`, `sensitivityLevel`, `status` |
 | `/profile/plan/digital-accounts` | `digitalAccounts` | `DigitalAccount` | `id`, `serviceName`, `accountEmail`, `username`, `loginUrl`, `recoveryInstructions`, `sensitivityLevel` |
 | `/profile/plan/bills` | `bills` | `BillSubscription` | `id`, `serviceName`, `category`, `billingCycle`, `amount`, `accountEmail`, `cancelInstructions`, `notes`, `status` |
@@ -798,5 +798,5 @@ Recommended follow-up documents or artifacts:
 1. Generate OpenAPI JSON from FastAPI in CI and keep it as a review artifact.
 2. Add a shared TypeScript schema generated from backend models, or add contract tests comparing frontend types against backend OpenAPI.
 3. Split full snapshot save into narrower endpoints once product behavior stabilizes, for example `PATCH /api/contacts/{id}` or `PUT /api/assets/{id}`.
-4. Add ownership labels for fields that should become server-owned, especially `Contact.verified`, routine execution status, audit logs, notification attempts, and liveness state.
+4. Continue adding ownership labels for fields that should be server-owned, including routine execution status, audit logs, notification attempts, and liveness state. `Contact.verified` is already documented as not owner-editable in the current People UI.
 5. Add encryption status fields when secure storage is implemented, for example `encrypted: true`, `keyVersion`, or a backend-only encryption metadata envelope.

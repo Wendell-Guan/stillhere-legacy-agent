@@ -101,7 +101,7 @@
 │       │   ├── Routines ──────────────────────────> /profile/plan/routines
 │       │   └── Wishes ────────────────────────────> /profile/plan/wishes
 │       ├── /profile/plan/people
-│       │   └── Edit backend Contact fields
+│       │   └── Edit owner-owned Contact fields; verification is not owner-editable
 │       ├── /profile/plan/assets
 │       │   └── Edit non-crypto Asset fields
 │       ├── /profile/plan/digital-accounts
@@ -168,7 +168,7 @@
 | `/dashboard/routines/new` | Compatibility | Redirects to `/profile/plan`. |
 | `/profile` | Main App | Account identity card, My Legacy Plan CTA, safety status, thresholds, account settings, and confirmed sign out. |
 | `/profile/plan` | Main App | Canonical My Legacy Plan hub with backend readiness and module links. |
-| `/profile/plan/people` | Main App | Backend `Contact` module page. |
+| `/profile/plan/people` | Main App | Backend `Contact` module page for owner-owned fields; contact verification is not owner-editable. |
 | `/profile/plan/assets` | Main App | Backend `Asset` module page for non-crypto assets; no `Crypto Wallet` asset UI choice. |
 | `/profile/plan/digital-accounts` | Main App | Backend `DigitalAccount` module page; crypto/platform account context belongs here. |
 | `/profile/plan/bills` | Main App | Backend `BillSubscription` module page. |

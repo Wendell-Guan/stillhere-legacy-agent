@@ -125,7 +125,7 @@ Bottom navigation:
     - `/profile/plan/routines`
     - `/profile/plan/wishes`
 - `/profile/plan/people`
-  - Edits backend `Contact` fields.
+  - Edits owner-owned backend `Contact` fields; contact verification state is not owner-editable in the current UI.
 - `/profile/plan/assets`
   - Edits backend `Asset` fields for non-crypto assets.
   - Asset type choices exclude `Crypto Wallet`; crypto belongs in Digital Accounts.
