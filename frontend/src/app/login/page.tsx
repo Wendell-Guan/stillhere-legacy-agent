@@ -52,7 +52,6 @@ export default function LoginPage() {
       setIsSigningIn(true);
       const provider = new GoogleAuthProvider();
       await signInWithPopup(auth, provider);
-      router.replace("/home");
     } catch (error) {
       console.error("Google sign in failed:", error);
       setAuthError("Google sign-in failed. Please try again or use email.");

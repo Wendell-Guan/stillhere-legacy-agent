@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Bell,
@@ -33,6 +34,16 @@ type PlanSection =
   | "digital"
   | "routines"
   | "wishes";
+
+const sectionTitles: Record<PlanSection, string> = {
+  people: "Important people",
+  assets: "Property & assets",
+  documents: "Important documents & clues",
+  bills: "Bills & subscriptions",
+  digital: "Digital & crypto",
+  routines: "Future routines",
+  wishes: "Personal wishes",
+};
 
 function GoogleMark() {
   return (
@@ -78,8 +89,9 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
   const { data, syncStatus } = useStillHereData();
   const backendReadiness = useBackendReadiness({ syncStatus });
+  const [activeSection, setActiveSection] = useState<PlanSection | null>(null);
   const isOnboarding = mode === "onboarding";
-  const backHref = isOnboarding ? "/onboarding/property" : "/profile";
+  const backHref = isOnboarding ? "/onboarding/live?step=wrap-up" : "/profile";
   const doneHref = isOnboarding ? "/onboarding/success" : "/profile";
   const pageClassName = isOnboarding
     ? "summary-page"
@@ -123,19 +135,22 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   };
 
   const go = (href: string) => () => router.push(href);
-  const editButton = (label: string, onboardingHref: string, section: PlanSection) => (
-    <button
-      aria-label={label}
-      className="summary-edit"
-      onClick={isOnboarding ? go(onboardingHref) : go(profileSectionRoutes[section])}
-      type="button"
-    >
-      <Pencil size={18} strokeWidth={2} />
-    </button>
-  );
+  const openOnboardingSection = (section: PlanSection) => () => setActiveSection(section);
+  const editButton = (label: string, section: PlanSection) => {
+    return (
+      <button
+        aria-label={label}
+        className="summary-edit"
+        onClick={isOnboarding ? openOnboardingSection(section) : go(profileSectionRoutes[section])}
+        type="button"
+      >
+        <Pencil size={18} strokeWidth={2} />
+      </button>
+    );
+  };
 
-  const sectionAction = (section: PlanSection, onboardingHref: string) =>
-    isOnboarding ? go(onboardingHref) : go(profileSectionRoutes[section]);
+  const sectionAction = (section: PlanSection) =>
+    isOnboarding ? openOnboardingSection(section) : go(profileSectionRoutes[section]);
 
   return (
     <main className={pageClassName}>
@@ -169,7 +184,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="people">
               <div className="summary-card-head">
                 <h2>1. Important people</h2>
-                {editButton("Edit important people", "/onboarding/review", "people")}
+                {editButton("Edit important people", "people")}
               </div>
               {emergencyContact ? (
                 <div className="summary-contact">
@@ -213,7 +228,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   action="Add person"
                   body="StillHere needs a real person you choose before any future verification path can be trusted."
                   heading="Add your first trusted person"
-                  onClick={sectionAction("people", "/onboarding/review")}
+                  onClick={sectionAction("people")}
                 />
               ) : null}
             </article>
@@ -221,7 +236,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="assets">
               <div className="summary-card-head">
                 <h2>3. Property & assets</h2>
-                {editButton("Edit property and assets", "/onboarding/property", "assets")}
+                {editButton("Edit property and assets", "assets")}
               </div>
               {primaryAsset ? (
                 <>
@@ -253,7 +268,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   action="Add asset"
                   body="Start with property, documents, accounts, or another item your trusted people may need context for later."
                   heading="Add your first asset"
-                  onClick={sectionAction("assets", "/onboarding/property")}
+                  onClick={sectionAction("assets")}
                 />
               )}
             </article>
@@ -261,11 +276,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="bills">
               <div className="summary-card-head">
                 <h2>5. Bills & subscriptions</h2>
-                {editButton(
-                  "Edit bills and subscriptions",
-                  "/onboarding/legacy",
-                  "bills",
-                )}
+                {editButton("Edit bills and subscriptions", "bills")}
               </div>
               <div className="summary-items">
                 {data.bills.length ? (
@@ -285,7 +296,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("bills", "/onboarding/legacy")}
+                  onClick={sectionAction("bills")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -299,11 +310,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="documents">
               <div className="summary-card-head">
                 <h2>2. Important documents & clues</h2>
-                {editButton(
-                  "Edit important documents and clues",
-                  "/onboarding/legacy",
-                  "documents",
-                )}
+                {editButton("Edit important documents and clues", "documents")}
               </div>
               <div className="summary-items">
                 {documentItems.length ? (
@@ -327,7 +334,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="digital">
               <div className="summary-card-head">
                 <h2>4. Digital & crypto</h2>
-                {editButton("Edit digital and crypto", "/onboarding/legacy", "digital")}
+                {editButton("Edit digital and crypto", "digital")}
               </div>
               {data.digitalAccounts.length ? (
                 <ul className="summary-digital">
@@ -349,7 +356,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   action="Add account"
                   body="Add recovery context only. Do not store passwords, seed phrases, or raw secrets here."
                   heading="No digital accounts yet"
-                  onClick={sectionAction("digital", "/onboarding/legacy")}
+                  onClick={sectionAction("digital")}
                 />
               )}
               <div className="summary-note">
@@ -361,7 +368,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="routines">
               <div className="summary-card-head">
                 <h2>6. Future routines</h2>
-                {editButton("Edit future routines", "/onboarding/legacy", "routines")}
+                {editButton("Edit future routines", "routines")}
               </div>
               <div className="summary-items">
                 {data.routines.length ? (
@@ -381,7 +388,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("routines", "/onboarding/legacy")}
+                  onClick={sectionAction("routines")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -393,7 +400,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="wishes">
               <div className="summary-card-head">
                 <h2>7. Personal wishes</h2>
-                {editButton("Edit personal wishes", "/journal", "wishes")}
+                {editButton("Edit personal wishes", "wishes")}
               </div>
               <div className="summary-items">
                 {data.wishes.length ? (
@@ -413,7 +420,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                 )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("wishes", "/journal")}
+                  onClick={sectionAction("wishes")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -429,7 +436,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <div className="summary-foot-row">
               <button
                 className="summary-foot-btn"
-                onClick={go("/onboarding/legacy")}
+                onClick={openOnboardingSection("documents")}
                 type="button"
               >
                 <Pencil size={17} strokeWidth={2} />
@@ -437,7 +444,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
               </button>
               <button
                 className="summary-foot-btn"
-                onClick={go("/onboarding/review")}
+                onClick={openOnboardingSection("people")}
                 type="button"
               >
                 <Plus size={18} strokeWidth={2.2} />
@@ -457,6 +464,107 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
           </button>
         </div>
       </section>
+      {isOnboarding && activeSection ? (
+        <OnboardingSummaryEditor
+          data={data}
+          onClose={() => setActiveSection(null)}
+          section={activeSection}
+        />
+      ) : null}
     </main>
+  );
+}
+
+function OnboardingSummaryEditor({
+  data,
+  onClose,
+  section,
+}: {
+  data: ReturnType<typeof useStillHereData>["data"];
+  onClose: () => void;
+  section: PlanSection;
+}) {
+  const primaryContact = data.contacts[0];
+  const primaryAsset = data.assets[0];
+  const firstBill = data.bills[0];
+  const firstDigital = data.digitalAccounts[0];
+  const firstRoutine = data.routines[0];
+  const firstWish = data.wishes[0];
+
+  const rows: { label: string; value: string; multiline?: boolean }[] = {
+    people: [
+      { label: "Name or label", value: primaryContact?.name || "Trusted friend" },
+      { label: "Relationship", value: primaryContact?.relationship || "Important decisions" },
+      { label: "Note", value: primaryContact?.note || "Family stories and photo context.", multiline: true },
+    ],
+    assets: [
+      { label: "Label", value: primaryAsset?.title || "Seattle home" },
+      { label: "Type", value: primaryAsset?.type || "Property" },
+      { label: "Documents", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
+    ],
+    documents: [
+      { label: "Document clue", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
+      { label: "Related item", value: primaryAsset?.title || "House papers" },
+      { label: "Notes", value: primaryAsset?.notes || "Insurance papers and family photos may be together.", multiline: true },
+    ],
+    bills: [
+      { label: "Service", value: firstBill?.serviceName || "Add later" },
+      { label: "Category", value: firstBill?.category || "Review later" },
+      { label: "Notes", value: firstBill?.notes || "Only add bills trusted people may need.", multiline: true },
+    ],
+    digital: [
+      { label: "Account", value: firstDigital?.serviceName || "Add later" },
+      { label: "Recovery context", value: firstDigital?.recoveryInstructions || "Do not store passwords or seed phrases here.", multiline: true },
+    ],
+    routines: [
+      { label: "Routine", value: firstRoutine?.title || "Add later" },
+      { label: "Recipient", value: firstRoutine?.recipient || "Choose later" },
+      { label: "Message", value: firstRoutine?.actionMessage || "Future routines can be reviewed after onboarding.", multiline: true },
+    ],
+    wishes: [
+      { label: "Wish", value: firstWish?.title || "Add later" },
+      { label: "Message", value: firstWish?.message || "Personal wishes can be added from the plan center later.", multiline: true },
+    ],
+  }[section];
+
+  return (
+    <div
+      aria-label={`Edit ${sectionTitles[section]}`}
+      aria-modal="true"
+      className="summary-editor-backdrop"
+      role="dialog"
+    >
+      <section className="summary-editor-sheet">
+        <div className="summary-editor-head">
+          <div>
+            <p>Edit</p>
+            <h2>{sectionTitles[section]}</h2>
+          </div>
+          <button className="summary-editor-close" onClick={onClose} type="button">
+            Done
+          </button>
+        </div>
+
+        <div className="summary-editor-list">
+          <div className="summary-editor-row">
+            <strong>Onboarding draft</strong>
+            {rows.map((row) => (
+              <label key={row.label}>
+                <span>{row.label}</span>
+                {row.multiline ? (
+                  <textarea defaultValue={row.value} rows={2} />
+                ) : (
+                  <input defaultValue={row.value} />
+                )}
+              </label>
+            ))}
+          </div>
+          <button className="summary-editor-add" type="button">
+            <Plus size={15} strokeWidth={2.4} />
+            Add another item
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
