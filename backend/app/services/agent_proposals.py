@@ -30,16 +30,22 @@ from app.services.audit import record_audit_event
 
 async def persist_agent_proposals(
     user_id: str,
-    extraction: TranscriptExtraction,
+    extraction: TranscriptExtraction | list[AgentProposalDraft],
     source: EvidenceSource = "demo_fixture",
     visibility: EvidenceVisibility = "owner_private",
+    source_record_id: str | None = None,
+    source_annotation_ids: list[str | None] | None = None,
 ) -> list[AgentProposalRecord]:
     db = get_database()
     settings = get_settings()
     now = datetime.now(timezone.utc)
     records: list[AgentProposalRecord] = []
 
-    for draft in extraction.proposals:
+    drafts = extraction.proposals if isinstance(extraction, TranscriptExtraction) else extraction
+    source_annotation_ids = source_annotation_ids or []
+
+    for index, draft in enumerate(drafts):
+        source_annotation_id = source_annotation_ids[index] if index < len(source_annotation_ids) else None
         record = AgentProposalRecord(
             id=f"proposal_{uuid4().hex}",
             userId=user_id,
@@ -55,6 +61,8 @@ async def persist_agent_proposals(
             redactionPolicyVersion=settings.stillhere_redaction_policy_version,
             createdAt=now,
             updatedAt=now,
+            sourceRecordId=source_record_id,
+            sourceAnnotationId=source_annotation_id,
         )
         await db["agent_proposals"].insert_one(record.model_dump(mode="json"))
         records.append(record)
@@ -87,6 +95,12 @@ async def review_agent_proposal(
     proposal = AgentProposalRecord.model_validate(proposal_doc)
     if request.action == "ignore":
         updated = await _set_proposal_status(proposal, "ignored")
+        await _sync_journal_annotation_from_review(
+            user_id=user_id,
+            proposal=updated,
+            setup_record_id=None,
+            target_route=None,
+        )
         await _record_review_audit(
             actor=actor,
             action="agent.proposal.ignored",
@@ -150,6 +164,12 @@ async def review_agent_proposal(
             "warnings": warnings,
         },
     )
+    await _sync_journal_annotation_from_review(
+        user_id=user_id,
+        proposal=updated,
+        setup_record_id=setup_item.id,
+        target_route=_target_route_for_type(proposal.proposalType),
+    )
     await _record_review_audit(
         actor=actor,
         action=f"agent.proposal.{new_status}",
@@ -194,6 +214,12 @@ async def _validation_failed_response(
         proposal,
         "validation_failed",
         {"validationReason": "proposal payload failed backend validation"},
+    )
+    await _sync_journal_annotation_from_review(
+        user_id=actor.owner_user_id,
+        proposal=updated,
+        setup_record_id=None,
+        target_route=None,
     )
     await _record_review_audit(
         actor=actor,
@@ -293,6 +319,14 @@ def _collection_for_type(proposal_type: ProposalType) -> str:
     return {"contact": "contacts", "asset": "assets", "routine": "routines"}[proposal_type]
 
 
+def _target_route_for_type(proposal_type: ProposalType) -> str:
+    return {
+        "asset": "/profile/plan/assets",
+        "contact": "/profile/plan/people",
+        "routine": "/profile/plan/routines",
+    }[proposal_type]
+
+
 def _model_for_type(proposal_type: ProposalType) -> type[Contact] | type[Asset] | type[Routine]:
     return {"contact": Contact, "asset": Asset, "routine": Routine}[proposal_type]
 
@@ -336,6 +370,28 @@ async def _record_review_audit(
             "setupRecordId": setup_record_id,
             "warningCount": warning_count,
         },
+    )
+
+
+async def _sync_journal_annotation_from_review(
+    *,
+    user_id: str,
+    proposal: AgentProposalRecord,
+    setup_record_id: str | None,
+    target_route: str | None,
+) -> None:
+    if not proposal.sourceRecordId or not proposal.sourceAnnotationId:
+        return
+    from app.services import journal_store
+
+    await journal_store.update_annotation_from_proposal_review(
+        user_id,
+        proposal.sourceRecordId,
+        proposal.sourceAnnotationId,
+        proposal.id,
+        proposal.status,
+        setup_record_id,
+        target_route,
     )
 
 

@@ -8,13 +8,25 @@ from fastapi import HTTPException, UploadFile, status
 
 from app.core.config import get_settings
 from app.models.stillhere import (
+    AgentProposalDraft,
+    Asset,
+    Contact,
     JournalAnnotation,
     JournalParagraph,
     JournalProcessResponse,
     JournalSourceMetadata,
+    JournalTextRange,
+    ProposalPayload,
+    Routine,
 )
+from app.services import agent_proposals
 from app.services.actors import ActorContext
 from app.services.audit import record_audit_event
+from app.services.journal_ai.adk_processor import JournalAiProcessor
+from app.services.journal_ai.schemas import (
+    JournalAiSetupProposalDraft,
+    JournalProcessingResult,
+)
 from app.services.journal_store import (
     attach_pending_audio,
     create_processing_entry,
@@ -61,6 +73,39 @@ class UnavailableJournalDraftProcessor:
     ) -> JournalDraft:
         _ = owner_id, processing_id, transient_transcript
         raise RuntimeError("Journal AI processor is not configured")
+
+
+class JournalAiDraftProcessor:
+    def __init__(self, ai_processor: JournalAiProcessor | None = None) -> None:
+        self.ai_processor = ai_processor or JournalAiProcessor()
+
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+    ) -> JournalDraft:
+        last_error: Exception | None = None
+        for _attempt in range(3):
+            try:
+                result = await self.ai_processor.process_transient_transcript(
+                    owner_id=owner_id,
+                    processing_id=processing_id,
+                    transient_transcript=transient_transcript,
+                    owner_context={},
+                )
+                validate_journal_processing_result(transient_transcript, result)
+                return await _journal_draft_from_ai_result(
+                    owner_id=owner_id,
+                    journal_entry_id=processing_id,
+                    transient_transcript=transient_transcript,
+                    result=result,
+                )
+            except ValueError as exc:
+                last_error = exc
+                continue
+        raise RuntimeError("journal_ai_validation_failed") from last_error
 
 
 async def process_journal_recording(
@@ -181,7 +226,142 @@ def build_stt_provider() -> GoogleSpeechToTextProvider:
 
 
 def build_journal_draft_processor() -> JournalDraftProcessor:
-    return UnavailableJournalDraftProcessor()
+    return JournalAiDraftProcessor()
+
+
+def validate_journal_processing_result(
+    transient_transcript: str,
+    result: JournalProcessingResult,
+) -> None:
+    paragraphs = {paragraph.id: paragraph.text for paragraph in result.paragraphs}
+    annotation_ids = {annotation.id for annotation in result.annotations}
+    proposal_temp_ids = {proposal.tempId for proposal in result.proposalDrafts}
+    serialized = result.model_dump_json().lower()
+    normalized_transcript = " ".join(transient_transcript.lower().split())
+    if len(normalized_transcript) > 24 and normalized_transcript in " ".join(serialized.split()):
+        raise ValueError("raw transcript echo detected")
+
+    forbidden_claims = (
+        "legally binding",
+        "legal will",
+        "replaces your will",
+        "voice clone exists",
+        "voice clone has been created",
+        "trained your voice",
+        "setup record has been created",
+    )
+    for claim in forbidden_claims:
+        if claim in serialized:
+            raise ValueError(f"forbidden journal claim: {claim}")
+
+    for annotation in result.annotations:
+        paragraph = paragraphs.get(annotation.range.paragraphId)
+        if paragraph is None:
+            raise ValueError("annotation references a missing paragraph")
+        if annotation.range.end > len(paragraph) or annotation.range.start >= annotation.range.end:
+            raise ValueError("annotation range is out of bounds")
+        if paragraph[annotation.range.start : annotation.range.end] != annotation.range.quote:
+            raise ValueError("annotation quote does not match range")
+        if annotation.proposalTempId and annotation.proposalTempId not in proposal_temp_ids:
+            raise ValueError("annotation references a missing proposal draft")
+
+    for proposal in result.proposalDrafts:
+        if proposal.annotationId not in annotation_ids:
+            raise ValueError("proposal references a missing annotation")
+        if proposal.kind == "routine" and proposal.routine is None:
+            raise ValueError("routine proposal requires full routine fields")
+
+
+async def _journal_draft_from_ai_result(
+    *,
+    owner_id: str,
+    journal_entry_id: str,
+    transient_transcript: str,
+    result: JournalProcessingResult,
+) -> JournalDraft:
+    _ = transient_transcript
+    annotations = [
+        JournalAnnotation(
+            id=annotation.id,
+            type=annotation.type,
+            label=annotation.label,
+            range=JournalTextRange(
+                paragraphId=annotation.range.paragraphId,
+                start=annotation.range.start,
+                end=annotation.range.end,
+            ),
+            status="pending_review",
+        )
+        for annotation in result.annotations
+    ]
+    proposals = [_agent_proposal_from_journal_draft(proposal) for proposal in result.proposalDrafts]
+    proposal_records = await agent_proposals.persist_agent_proposals(
+        owner_id,
+        proposals,
+        source="voice_journal",
+        visibility="owner_private",
+        source_record_id=journal_entry_id,
+        source_annotation_ids=[proposal.annotationId for proposal in result.proposalDrafts],
+    )
+    proposal_id_by_temp_id = {
+        proposal.tempId: record.id
+        for proposal, record in zip(result.proposalDrafts, proposal_records, strict=False)
+    }
+    for annotation in annotations:
+        matching = next(
+            (
+                draft
+                for draft in result.annotations
+                if draft.id == annotation.id and draft.proposalTempId
+            ),
+            None,
+        )
+        if matching and matching.proposalTempId:
+            annotation.proposalId = proposal_id_by_temp_id.get(matching.proposalTempId)
+
+    return JournalDraft(
+        title=result.title,
+        paragraphs=[
+            JournalParagraph(id=paragraph.id, text=paragraph.text)
+            for paragraph in result.paragraphs
+        ],
+        annotations=annotations,
+        proposalIds=[record.id for record in proposal_records],
+        processingModel=get_settings().journal_ai_model,
+        promptVersion=get_settings().journal_ai_prompt_version,
+    )
+
+
+def _agent_proposal_from_journal_draft(proposal: JournalAiSetupProposalDraft) -> AgentProposalDraft:
+    if proposal.kind == "asset" and proposal.asset is not None:
+        payload = ProposalPayload(asset=Asset.model_validate(proposal.asset))
+    elif proposal.kind == "contact" and proposal.contact is not None:
+        payload = ProposalPayload(contact=Contact.model_validate(proposal.contact))
+    elif proposal.kind == "routine" and proposal.routine is not None:
+        payload = ProposalPayload(
+            routine=Routine(
+                id=f"routine_{proposal.tempId}",
+                title=proposal.routine.title,
+                recipient=proposal.routine.recipient,
+                recipientContactId=proposal.routine.recipientContactId,
+                frequency=proposal.routine.frequency,
+                dateRule=proposal.routine.dateRule,
+                channel=proposal.routine.channel,
+                actionMessage=proposal.routine.actionMessage,
+                useVoiceClone=proposal.routine.useVoiceClone,
+                status=proposal.routine.status,
+            )
+        )
+    else:
+        raise ValueError("proposal payload does not match proposal kind")
+    return AgentProposalDraft(
+        proposalType=proposal.kind,
+        title=proposal.title,
+        reviewPayload=payload,
+        confidence=proposal.confidence,
+        similarityHints=[],
+        redactionNotes=["Draft created from a reviewed Journal annotation."],
+    )
 
 
 def _validate_mime_type(mime_type: str) -> None:

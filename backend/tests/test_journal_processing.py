@@ -2,10 +2,22 @@ from io import BytesIO
 
 import pytest
 from fastapi import HTTPException, UploadFile
+from pydantic import ValidationError
 
-from app.models.stillhere import JournalParagraph
+from app.models.stillhere import Asset, JournalParagraph
+from app.services.journal_ai.schemas import (
+    JournalAiAnnotationDraft,
+    JournalAiParagraph,
+    JournalAiSetupProposalDraft,
+    JournalAiSpan,
+    JournalProcessingResult,
+)
 from app.services.actors import ActorContext
-from app.services.journal_processing import JournalDraft, process_journal_recording
+from app.services.journal_processing import (
+    JournalDraft,
+    process_journal_recording,
+    validate_journal_processing_result,
+)
 from app.services.voice.fakes import FakeSpeechToTextProvider
 from app.services.voice.storage import FakeAudioStorage
 
@@ -49,6 +61,32 @@ def _actor(user_id: str = "owner_a") -> ActorContext:
 
 def _upload(content: bytes = b"audio") -> UploadFile:
     return UploadFile(filename="journal.webm", file=BytesIO(content))
+
+
+def _valid_ai_result() -> JournalProcessingResult:
+    text = "Please keep the house documents safe."
+    return JournalProcessingResult(
+        title="House documents",
+        paragraphs=[JournalAiParagraph(id="p1", text=text)],
+        annotations=[
+            JournalAiAnnotationDraft(
+                id="ann_asset",
+                type="asset",
+                label="house documents",
+                range=JournalAiSpan(paragraphId="p1", start=16, end=31, quote="house documents"),
+                proposalTempId="proposal_asset",
+            )
+        ],
+        proposalDrafts=[
+            JournalAiSetupProposalDraft(
+                tempId="proposal_asset",
+                kind="asset",
+                title="House documents",
+                annotationId="ann_asset",
+                asset=Asset(id="asset_house_documents", title="House documents", type="Real Estate"),
+            )
+        ],
+    )
 
 
 @pytest.mark.asyncio
@@ -132,3 +170,44 @@ async def test_invalid_audio_inputs_fail_before_persistence(fake_db):
 
     assert exc.value.status_code == 400
     assert fake_db["journal_entries"].documents == []
+
+
+def test_journal_ai_schema_rejects_extra_hidden_reasoning_fields():
+    with pytest.raises(ValidationError):
+        JournalProcessingResult.model_validate(
+            {
+                "title": "Bad output",
+                "paragraphs": [{"id": "p1", "text": "Safe text"}],
+                "hiddenReasoning": "do not persist this",
+            }
+        )
+
+
+def test_journal_ai_validation_rejects_bad_span_missing_refs_and_forbidden_claims():
+    result = _valid_ai_result()
+    result.annotations[0].range.end = 999
+    with pytest.raises(ValueError, match="out of bounds"):
+        validate_journal_processing_result("transient owner speech", result)
+
+    result = _valid_ai_result()
+    result.proposalDrafts[0].annotationId = "missing_annotation"
+    with pytest.raises(ValueError, match="missing annotation"):
+        validate_journal_processing_result("transient owner speech", result)
+
+    result = _valid_ai_result()
+    result.paragraphs[0].text = "This is legally binding and replaces your will."
+    result.annotations = []
+    result.proposalDrafts = []
+    with pytest.raises(ValueError, match="forbidden journal claim"):
+        validate_journal_processing_result("transient owner speech", result)
+
+
+def test_journal_ai_validation_rejects_raw_transcript_echo():
+    transcript = "RAW TRANSCRIPT CANARY with enough words to detect a full echo"
+    result = JournalProcessingResult(
+        title="Echo",
+        paragraphs=[JournalAiParagraph(id="p1", text=transcript)],
+    )
+
+    with pytest.raises(ValueError, match="raw transcript echo"):
+        validate_journal_processing_result(transcript, result)

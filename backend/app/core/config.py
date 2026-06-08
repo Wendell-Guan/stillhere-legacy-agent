@@ -67,6 +67,13 @@ class Settings(BaseModel):
     journal_stt_timeout_seconds: int = Field(
         default_factory=lambda: int(os.getenv("JOURNAL_STT_TIMEOUT_SECONDS", "120"))
     )
+    journal_ai_model: str = Field(default_factory=lambda: os.getenv("JOURNAL_AI_MODEL", "gemini-2.5-flash"))
+    journal_ai_prompt_version: str = Field(
+        default_factory=lambda: os.getenv("JOURNAL_AI_PROMPT_VERSION", "journal_semantic_formatter_v1")
+    )
+    journal_ai_max_output_tokens: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "8192"))
+    )
     cors_origins: list[str] = Field(
       default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
     )
