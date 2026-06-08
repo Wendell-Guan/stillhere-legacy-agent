@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-06-07T07:30:54.955Z"
-last_activity: 2026-06-07 -- Completed quick task 260607-4vr: 执行方案B对UI进行优化
+status: ready_to_plan
+stopped_at: Phase 4 complete (4/4) — ready to discuss Phase 05
+last_updated: 2026-06-08T20:38:00.316Z
+last_activity: 2026-06-08 -- Phase 05 planning complete
 progress:
-  total_phases: 5
-  completed_phases: 1
-  total_plans: 6
-  completed_plans: 3
-  percent: 20
+  total_phases: 6
+  completed_phases: 5
+  total_plans: 24
+  completed_plans: 19
+  percent: 83
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-06)
 
 **Core value:** StillHere must let a user safely configure and control legacy instructions that can be verified and delivered only after the right trigger conditions are met.
-**Current focus:** Phase 2 — backend, auth, and data foundation
+**Current focus:** Phase 05 — implement real voice ai onboarding and replace onboarding mo
 
 ## Current Position
 
-Phase: 2
+Phase: 05
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-06-07 -- Completed quick task 260607-4vr: 执行方案B对UI进行优化
+Status: Ready to plan
+Last activity: 2026-06-08
 
 Progress: [██████████] 100%
 
@@ -36,7 +36,7 @@ Progress: [██████████] 100%
 
 **Velocity:**
 
-- Total plans completed: 3
+- Total plans completed: 18
 - Average duration: n/a
 - Total execution time: 0.0 hours
 
@@ -45,6 +45,10 @@ Progress: [██████████] 100%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01 | 3 | - | - |
+| 02 | 3 | - | - |
+| 03 | 3 | - | - |
+| 03.1 | 5 | - | - |
+| 4 | 4 | - | - |
 
 **Recent Trend:**
 
@@ -55,6 +59,17 @@ Progress: [██████████] 100%
 | Phase 01 P01 | 20 min | 3 tasks | 13 files |
 | Phase 01 P02 | 30 min | 3 tasks | 8 files |
 | Phase 01 P03 | 35 min | 3 tasks | 7 files |
+| Phase 02 P01 | 35 min | 3 tasks | 9 files |
+| Phase 02 P02 | 7 min | 4 tasks | 10 files |
+| Phase 02 P03 | 10 min | 5 tasks | 14 files |
+| Phase 03 P01 | 8 min | 3 tasks | 12 files |
+| Phase 03 P02 | 6 min | 3 tasks | 5 files |
+| Phase 03 P03 | 5 min | 3 tasks | 10 files |
+| Phase 03.1 P01 | 10 min | 3 tasks | 3 files |
+| Phase 03.1 P02 | 6 min | 3 tasks | 4 files |
+| Phase 03.1 P04 | 4 min | 3 tasks | 2 files |
+| Phase 03.1 P03 | 8 min | 4 tasks | 8 files |
+| Phase 03.1 P05 | 28 min | 4 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -68,21 +83,46 @@ Recent decisions affecting current work:
 - v1 includes encrypted sensitive storage, real voice, and real AI intent extraction.
 - Stack centers on Next.js, FastAPI, Google Cloud Run/Firebase, Google ADK/Gemini, MongoDB Atlas, Cloud Scheduler, Cloud Storage, KMS, and Secret Manager.
 - Use PyMongo Async for new MongoDB async code; do not start on Motor.
+- ROADMAP now tracks completed Phases 1-3 plus manually added Phase 4; later phases remain intentionally manual.
+- Phase 2 prioritizes real account isolation: verified Firebase tokens, no unauthenticated `demo_user` writes, demo-data dedupe, and blank initial data for real users.
+- Phase 3 prioritizes MongoDB MCP / Agent Builder evidence for agent memory and audit behavior.
+- Phase 4 will replace the current mock Journal flow with real authenticated, owner-scoped journal behavior.
+- Phase 4 voice implementation must be a shared STT/TTS service abstraction for Journal, onboarding, and future voice-first flows, with Google as the first provider.
+- Phase 5 will replace the current mock onboarding flow with real voice-guided AI onboarding that consumes Phase 4 shared voice infrastructure and Phase 3 proposal review gates.
+
+### Roadmap Evolution
+
+- Phase 2 added: Authenticated Account Isolation and Clean User Data
+- Phase 3 added: MongoDB MCP Agent Memory and Audit Evidence Chain
+- Phase 03.1 inserted after Phase 3: Frontend/backend interface synchronization and readiness contract alignment (URGENT)
+- Phase 4 added: Implement real Journal system and replace mock Journal placeholders
+- Phase 4 edited: added Phase 03.1 Journal routine persistence carry-forward
+- Phase 4 edited: added Google-first shared STT/TTS service abstraction requirement
+- Phase 5 added: Implement real voice AI onboarding and replace onboarding mock flow
 
 ### Pending Todos
 
-None yet.
+- Run `$gsd-plan-phase 4` when ready to plan the real Journal system work.
+- After Phase 4 is planned, run `$gsd-discuss-phase 5` while executing Phase 4; plan Phase 5 only after Phase 4 completes.
 
 ### Blockers/Concerns
 
-- Voice provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term.
-- Encryption implementation detail must be decided during Phase 3 planning.
+- Later phase boundaries beyond Phase 5 remain intentionally unset and will be added manually when ready.
+- Phone-call provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term. STT/TTS provider strategy is Google-first.
+- Encryption implementation detail remains open for future backend/security planning.
 
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 260607-4vr | 执行方案B对UI进行优化 | 2026-06-07 | 77a9f41 | [260607-4vr-b-ui](./quick/260607-4vr-b-ui/) |
+| 260607-m7l | 更新 ROADMAP：移除所有 phase 计划，只保留第一个 phase，并同步项目状态 | 2026-06-07 | d40337c | [260607-m7l-roadmap-phase-phase](./quick/260607-m7l-roadmap-phase-phase/) |
+| 260607-mbp | 更新 Documents/UI_SPEC.md 以反映当前前端状态 | 2026-06-07 | d89d4d0 | [260607-mbp-documents-ui-spec-md](./quick/260607-mbp-documents-ui-spec-md/) |
+| 260607-pyc | Add account reset UAT action and fix mobile modal/check-in layout | 2026-06-07 | 373e877 | [260607-pyc-add-account-reset-uat-action-and-fix-mob](./quick/260607-pyc-add-account-reset-uat-action-and-fix-mob/) |
+| 260607-wpr | 优化 onboarding UI mock 流程，保持现有 StillHere 视觉风格，统一 live conversation 与 review sheet，修复路由和布局问题，不接入后端业务逻辑 | 2026-06-08 | 09f2660 | [260607-wpr-onboarding-ui-mock-stillhere-live-conver](./quick/260607-wpr-onboarding-ui-mock-stillhere-live-conver/) |
+| 260608-0xu | Fix auth regression: remove mock Google sign-in bypass and require real Firebase Google auth | 2026-06-08 | 0f11ee0 | [260608-0xu-fix-auth-regression-remove-mock-google-s](./quick/260608-0xu-fix-auth-regression-remove-mock-google-s/) |
+| 260608-ui2 | Onboarding mobile visual fixes | 2026-06-08 | f67d9a5 | [260608-ui2-onboarding-mobile-visual-fixes](./quick/260608-ui2-onboarding-mobile-visual-fixes/) |
+| 260608-gemini | Use Gemini 3 Flash for Journal AI | 2026-06-08 | 3d9b563 | [260608-gemini-3-flash-journal-model](./quick/260608-gemini-3-flash-journal-model/) |
 
 ## Deferred Items
 
@@ -94,6 +134,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-07T00:53:23.449Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-check-in-escalation-and-notifications/04-CONTEXT.md
+Last session: 2026-06-08T17:36:10.401Z
+Stopped at: Phase 5 UI-SPEC approved
+Resume file: .planning/phases/05-implement-real-voice-ai-onboarding-and-replace-onboarding-mo/05-UI-SPEC.md

@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   Bell,
   BookOpen,
   Check,
@@ -16,8 +15,10 @@ import {
   Plus,
   User,
 } from "lucide-react";
-import type { Asset } from "@/lib/stillhere-data";
+import { ReadinessPanel } from "@/components/ReadinessPanel";
+import { PLAN_MODULES } from "@/lib/stillhere-contract";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
+import { useBackendReadiness } from "@/lib/stillhere-readiness";
 
 type LegacySummaryMode = "profile" | "onboarding";
 
@@ -59,26 +60,38 @@ function compactList<T>(items: T[], limit: number) {
   return items.slice(0, limit);
 }
 
+function EmptySectionAction({
+  action,
+  body,
+  heading,
+  onClick,
+}: {
+  action: string;
+  body: string;
+  heading: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className="summary-items">
+      <div className="summary-empty">
+        <strong>{heading}</strong>
+        <span>{body}</span>
+      </div>
+      <button className="summary-additem" onClick={onClick} type="button">
+        <Plus size={15} strokeWidth={2.4} />
+        <span>{action}</span>
+      </button>
+    </div>
+  );
+}
+
 export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
-  const {
-    data,
-    addAsset,
-    addBill,
-    addContact,
-    addDigitalAccount,
-    addRoutine,
-    addWish,
-    updateAsset,
-    updateBill,
-    updateContact,
-    updateDigitalAccount,
-    updateRoutine,
-    updateWish,
-  } = useStillHereData();
+  const { data, syncStatus } = useStillHereData();
+  const backendReadiness = useBackendReadiness({ syncStatus });
   const [activeSection, setActiveSection] = useState<PlanSection | null>(null);
   const isOnboarding = mode === "onboarding";
-  const backHref = isOnboarding ? "/onboarding/property" : "/profile";
+  const backHref = isOnboarding ? "/onboarding/live?step=wrap-up" : "/profile";
   const doneHref = isOnboarding ? "/onboarding/success" : "/profile";
   const pageClassName = isOnboarding
     ? "summary-page"
@@ -108,39 +121,36 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
       .filter(Boolean),
     4,
   );
-  const readinessChecks = [
-    Boolean(emergencyContact),
-    data.assets.length > 0,
-    documentItems.length > 0,
-    data.digitalAccounts.length > 0,
-    data.bills.length > 0,
-    data.routines.length > 0,
-    data.wishes.length > 0,
-  ];
-  const readiness = Math.round(
-    (readinessChecks.filter(Boolean).length / readinessChecks.length) * 100,
-  );
-  const attentionCount =
-    data.wishes.filter((wish) => !wish.recipientContactId.trim()).length +
-    data.routines.filter(
-      (routine) => !routine.recipientContactId.trim() && !routine.recipient.trim(),
-    ).length;
+
+  const moduleRoute = (key: string) =>
+    PLAN_MODULES.find((module) => module.key === key)?.route ?? "/profile/plan";
+  const profileSectionRoutes: Record<PlanSection, string> = {
+    people: moduleRoute("people"),
+    assets: moduleRoute("assets"),
+    documents: moduleRoute("assets"),
+    bills: moduleRoute("bills"),
+    digital: moduleRoute("digitalAccounts"),
+    routines: moduleRoute("routines"),
+    wishes: moduleRoute("wishes"),
+  };
 
   const go = (href: string) => () => router.push(href);
-  const openSection = (section: PlanSection) => () => setActiveSection(section);
-  const editButton = (label: string, onboardingHref: string, section: PlanSection) => (
-    <button
-      aria-label={label}
-      className="summary-edit"
-      onClick={isOnboarding ? go(onboardingHref) : openSection(section)}
-      type="button"
-    >
-      <Pencil size={18} strokeWidth={2} />
-    </button>
-  );
+  const openOnboardingSection = (section: PlanSection) => () => setActiveSection(section);
+  const editButton = (label: string, section: PlanSection) => {
+    return (
+      <button
+        aria-label={label}
+        className="summary-edit"
+        onClick={isOnboarding ? openOnboardingSection(section) : go(profileSectionRoutes[section])}
+        type="button"
+      >
+        <Pencil size={18} strokeWidth={2} />
+      </button>
+    );
+  };
 
-  const sectionAction = (section: PlanSection, onboardingHref: string) =>
-    isOnboarding ? go(onboardingHref) : openSection(section);
+  const sectionAction = (section: PlanSection) =>
+    isOnboarding ? openOnboardingSection(section) : go(profileSectionRoutes[section]);
 
   return (
     <main className={pageClassName}>
@@ -160,16 +170,12 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             one place.
           </p>
           {!isOnboarding ? (
-            <div className="summary-readiness" aria-label="Legacy plan readiness">
-              <span>
-                <Check size={14} strokeWidth={2.6} />
-                {readiness}% ready
-              </span>
-              <span className={attentionCount ? "warn" : ""}>
-                <AlertCircle size={14} strokeWidth={2.4} />
-                {attentionCount ? `${attentionCount} need attention` : "No urgent gaps"}
-              </span>
-            </div>
+            <ReadinessPanel
+              className="mt-4 text-left"
+              state={backendReadiness}
+              surface="bare"
+              title="Backend readiness"
+            />
           ) : null}
         </header>
 
@@ -178,7 +184,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="people">
               <div className="summary-card-head">
                 <h2>1. Important people</h2>
-                {editButton("Edit important people", "/onboarding/review", "people")}
+                {editButton("Edit important people", "people")}
               </div>
               {emergencyContact ? (
                 <div className="summary-contact">
@@ -217,12 +223,20 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   </li>
                 ))}
               </ul>
+              {!data.contacts.length ? (
+                <EmptySectionAction
+                  action="Add person"
+                  body="StillHere needs a real person you choose before any future verification path can be trusted."
+                  heading="Add your first trusted person"
+                  onClick={sectionAction("people")}
+                />
+              ) : null}
             </article>
 
             <article className="summary-card" id="assets">
               <div className="summary-card-head">
                 <h2>3. Property & assets</h2>
-                {editButton("Edit property and assets", "/onboarding/property", "assets")}
+                {editButton("Edit property and assets", "assets")}
               </div>
               {primaryAsset ? (
                 <>
@@ -250,40 +264,39 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                   </dl>
                 </>
               ) : (
-                <div className="summary-items">
-                  <button
-                    className="summary-additem"
-                    onClick={sectionAction("assets", "/onboarding/property")}
-                    type="button"
-                  >
-                    <Plus size={15} strokeWidth={2.4} />
-                    <span>Add property or asset</span>
-                  </button>
-                </div>
+                <EmptySectionAction
+                  action="Add asset"
+                  body="Start with property, documents, accounts, or another item your trusted people may need context for later."
+                  heading="Add your first asset"
+                  onClick={sectionAction("assets")}
+                />
               )}
             </article>
 
             <article className="summary-card" id="bills">
               <div className="summary-card-head">
                 <h2>5. Bills & subscriptions</h2>
-                {editButton(
-                  "Edit bills and subscriptions",
-                  "/onboarding/legacy",
-                  "bills",
-                )}
+                {editButton("Edit bills and subscriptions", "bills")}
               </div>
               <div className="summary-items">
-                {compactList(data.bills, 3).map((bill) => (
-                  <span className="summary-item" key={bill.id}>
-                    <span className="summary-item-icon soft">
-                      <CreditCard size={17} strokeWidth={2} />
+                {data.bills.length ? (
+                  compactList(data.bills, 3).map((bill) => (
+                    <span className="summary-item" key={bill.id}>
+                      <span className="summary-item-icon soft">
+                        <CreditCard size={17} strokeWidth={2} />
+                      </span>
+                      <span>{bill.serviceName || "Untitled subscription"}</span>
                     </span>
-                    <span>{bill.serviceName || "Untitled subscription"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No bills or subscriptions yet</strong>
+                    <span>Add only the services trusted people may need to review later.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("bills", "/onboarding/legacy")}
+                  onClick={sectionAction("bills")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -297,11 +310,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="documents">
               <div className="summary-card-head">
                 <h2>2. Important documents & clues</h2>
-                {editButton(
-                  "Edit important documents and clues",
-                  "/onboarding/legacy",
-                  "documents",
-                )}
+                {editButton("Edit important documents and clues", "documents")}
               </div>
               <div className="summary-items">
                 {documentItems.length ? (
@@ -314,7 +323,10 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
                     </span>
                   ))
                 ) : (
-                  <span className="summary-empty">Add document locations.</span>
+                  <div className="summary-empty">
+                    <strong>No document locations yet</strong>
+                    <span>Add locations or clues only after you are ready to review them.</span>
+                  </div>
                 )}
               </div>
             </article>
@@ -322,22 +334,31 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="digital">
               <div className="summary-card-head">
                 <h2>4. Digital & crypto</h2>
-                {editButton("Edit digital and crypto", "/onboarding/legacy", "digital")}
+                {editButton("Edit digital and crypto", "digital")}
               </div>
-              <ul className="summary-digital">
-                {compactList(data.digitalAccounts, 3).map((account) => (
-                  <li key={account.id}>
-                    {account.serviceName.toLowerCase().includes("google") ? (
-                      <GoogleMark />
-                    ) : (
-                      <span className="brand-wallet" aria-hidden="true">
-                        {(account.serviceName || "A").charAt(0)}
-                      </span>
-                    )}
-                    <span>{account.serviceName || "Digital account"}</span>
-                  </li>
-                ))}
-              </ul>
+              {data.digitalAccounts.length ? (
+                <ul className="summary-digital">
+                  {compactList(data.digitalAccounts, 3).map((account) => (
+                    <li key={account.id}>
+                      {account.serviceName.toLowerCase().includes("google") ? (
+                        <GoogleMark />
+                      ) : (
+                        <span className="brand-wallet" aria-hidden="true">
+                          {(account.serviceName || "A").charAt(0)}
+                        </span>
+                      )}
+                      <span>{account.serviceName || "Digital account"}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptySectionAction
+                  action="Add account"
+                  body="Add recovery context only. Do not store passwords, seed phrases, or raw secrets here."
+                  heading="No digital accounts yet"
+                  onClick={sectionAction("digital")}
+                />
+              )}
               <div className="summary-note">
                 <Lock size={15} strokeWidth={2} />
                 <span>Passwords and seed phrases are not stored here.</span>
@@ -347,20 +368,27 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="routines">
               <div className="summary-card-head">
                 <h2>6. Future routines</h2>
-                {editButton("Edit future routines", "/onboarding/legacy", "routines")}
+                {editButton("Edit future routines", "routines")}
               </div>
               <div className="summary-items">
-                {compactList(data.routines, 3).map((routine) => (
-                  <span className="summary-item" key={routine.id}>
-                    <span className="summary-item-icon soft">
-                      <Bell size={17} strokeWidth={2} />
+                {data.routines.length ? (
+                  compactList(data.routines, 3).map((routine) => (
+                    <span className="summary-item" key={routine.id}>
+                      <span className="summary-item-icon soft">
+                        <Bell size={17} strokeWidth={2} />
+                      </span>
+                      <span>{routine.title || "Untitled routine"}</span>
                     </span>
-                    <span>{routine.title || "Untitled routine"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No future routines yet</strong>
+                    <span>Create a birthday, holiday, or one-time message only after you choose who should receive it.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("routines", "/onboarding/legacy")}
+                  onClick={sectionAction("routines")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -372,20 +400,27 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <article className="summary-card" id="wishes">
               <div className="summary-card-head">
                 <h2>7. Personal wishes</h2>
-                {editButton("Edit personal wishes", "/journal", "wishes")}
+                {editButton("Edit personal wishes", "wishes")}
               </div>
               <div className="summary-items">
-                {compactList(data.wishes, 3).map((wish) => (
-                  <span className="summary-item" key={wish.id}>
-                    <span className="summary-item-icon soft">
-                      <BookOpen size={17} strokeWidth={2} />
+                {data.wishes.length ? (
+                  compactList(data.wishes, 3).map((wish) => (
+                    <span className="summary-item" key={wish.id}>
+                      <span className="summary-item-icon soft">
+                        <BookOpen size={17} strokeWidth={2} />
+                      </span>
+                      <span>{wish.title || "Untitled wish"}</span>
                     </span>
-                    <span>{wish.title || "Untitled wish"}</span>
-                  </span>
-                ))}
+                  ))
+                ) : (
+                  <div className="summary-empty">
+                    <strong>No personal wishes yet</strong>
+                    <span>Add a message or instruction, then assign who may see it after verified release gates.</span>
+                  </div>
+                )}
                 <button
                   className="summary-additem"
-                  onClick={sectionAction("wishes", "/journal")}
+                  onClick={sectionAction("wishes")}
                   type="button"
                 >
                   <Plus size={15} strokeWidth={2.4} />
@@ -401,7 +436,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
             <div className="summary-foot-row">
               <button
                 className="summary-foot-btn"
-                onClick={go("/onboarding/legacy")}
+                onClick={openOnboardingSection("documents")}
                 type="button"
               >
                 <Pencil size={17} strokeWidth={2} />
@@ -409,7 +444,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
               </button>
               <button
                 className="summary-foot-btn"
-                onClick={go("/onboarding/review")}
+                onClick={openOnboardingSection("people")}
                 type="button"
               >
                 <Plus size={18} strokeWidth={2.2} />
@@ -429,365 +464,107 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
           </button>
         </div>
       </section>
-      {activeSection ? (
-        <div
-          aria-label={`Edit ${sectionTitles[activeSection]}`}
-          aria-modal="true"
-          className="summary-editor-backdrop"
-          role="dialog"
-        >
-          <section
-            aria-label={`Edit ${sectionTitles[activeSection]}`}
-            className="summary-editor-sheet"
-          >
-            <div className="summary-editor-head">
-              <div>
-                <p>Edit</p>
-                <h2>{sectionTitles[activeSection]}</h2>
-              </div>
-              <button
-                className="summary-editor-close"
-                onClick={() => setActiveSection(null)}
-                type="button"
-              >
-                Done
-              </button>
-            </div>
-
-            {activeSection === "people" ? (
-              <div className="summary-editor-list">
-                {data.contacts.map((contact) => (
-                  <div className="summary-editor-row" key={contact.id}>
-                    <label>
-                      <span>Name</span>
-                      <input
-                        onChange={(event) =>
-                          updateContact(contact.id, { name: event.target.value })
-                        }
-                        placeholder="Name"
-                        value={contact.name}
-                      />
-                    </label>
-                    <label>
-                      <span>Relationship</span>
-                      <input
-                        onChange={(event) =>
-                          updateContact(contact.id, {
-                            relationship: event.target.value,
-                          })
-                        }
-                        placeholder="Relationship"
-                        value={contact.relationship}
-                      />
-                    </label>
-                    <label>
-                      <span>Phone</span>
-                      <input
-                        onChange={(event) =>
-                          updateContact(contact.id, { phone: event.target.value })
-                        }
-                        placeholder="Phone"
-                        value={contact.phone}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={addContact} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add person
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "assets" ? (
-              <div className="summary-editor-list">
-                {data.assets.map((asset) => (
-                  <div className="summary-editor-row" key={asset.id}>
-                    <label>
-                      <span>Title</span>
-                      <input
-                        onChange={(event) =>
-                          updateAsset(asset.id, { title: event.target.value })
-                        }
-                        placeholder="Asset title"
-                        value={asset.title}
-                      />
-                    </label>
-                    <label>
-                      <span>Type</span>
-                      <select
-                        onChange={(event) =>
-                          updateAsset(asset.id, {
-                            type: event.target.value as Asset["type"],
-                          })
-                        }
-                        value={asset.type}
-                      >
-                        <option>Real Estate</option>
-                        <option>Bank Account</option>
-                        <option>Crypto Wallet</option>
-                        <option>Vehicle</option>
-                        <option>Other</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span>Documents</span>
-                      <input
-                        onChange={(event) =>
-                          updateAsset(asset.id, {
-                            documentsLocation: event.target.value,
-                          })
-                        }
-                        placeholder="Where supporting documents are kept"
-                        value={asset.documentsLocation}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={() => addAsset()} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add asset
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "documents" ? (
-              <div className="summary-editor-list">
-                {data.assets.map((asset) => (
-                  <div className="summary-editor-row" key={asset.id}>
-                    <strong>{asset.title || "Asset"}</strong>
-                    <label>
-                      <span>Document location</span>
-                      <input
-                        onChange={(event) =>
-                          updateAsset(asset.id, {
-                            documentsLocation: event.target.value,
-                          })
-                        }
-                        placeholder="Blue folder in bedroom drawer"
-                        value={asset.documentsLocation}
-                      />
-                    </label>
-                    <label>
-                      <span>Notes or clues</span>
-                      <textarea
-                        onChange={(event) =>
-                          updateAsset(asset.id, { notes: event.target.value })
-                        }
-                        placeholder="Helpful context for trusted people"
-                        rows={2}
-                        value={asset.notes}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={() => addAsset()} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add document clue
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "bills" ? (
-              <div className="summary-editor-list">
-                {data.bills.map((bill) => (
-                  <div className="summary-editor-row" key={bill.id}>
-                    <label>
-                      <span>Service</span>
-                      <input
-                        onChange={(event) =>
-                          updateBill(bill.id, {
-                            serviceName: event.target.value,
-                          })
-                        }
-                        placeholder="Phone bill"
-                        value={bill.serviceName}
-                      />
-                    </label>
-                    <label>
-                      <span>Category</span>
-                      <input
-                        onChange={(event) =>
-                          updateBill(bill.id, { category: event.target.value })
-                        }
-                        placeholder="Utilities"
-                        value={bill.category}
-                      />
-                    </label>
-                    <label>
-                      <span>Notes</span>
-                      <textarea
-                        onChange={(event) =>
-                          updateBill(bill.id, { notes: event.target.value })
-                        }
-                        placeholder="What should happen later"
-                        rows={2}
-                        value={bill.notes}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={addBill} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add subscription
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "digital" ? (
-              <div className="summary-editor-list">
-                {data.digitalAccounts.map((account) => (
-                  <div className="summary-editor-row" key={account.id}>
-                    <label>
-                      <span>Service</span>
-                      <input
-                        onChange={(event) =>
-                          updateDigitalAccount(account.id, {
-                            serviceName: event.target.value,
-                          })
-                        }
-                        placeholder="Google account"
-                        value={account.serviceName}
-                      />
-                    </label>
-                    <label>
-                      <span>Login URL</span>
-                      <input
-                        onChange={(event) =>
-                          updateDigitalAccount(account.id, {
-                            loginUrl: event.target.value,
-                          })
-                        }
-                        placeholder="https://..."
-                        value={account.loginUrl}
-                      />
-                    </label>
-                    <label>
-                      <span>Recovery notes</span>
-                      <textarea
-                        onChange={(event) =>
-                          updateDigitalAccount(account.id, {
-                            recoveryInstructions: event.target.value,
-                          })
-                        }
-                        placeholder="Do not store passwords or seed phrases here"
-                        rows={2}
-                        value={account.recoveryInstructions}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={addDigitalAccount} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add digital account
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "routines" ? (
-              <div className="summary-editor-list">
-                {data.routines.map((routine) => (
-                  <div className="summary-editor-row" key={routine.id}>
-                    <label>
-                      <span>Title</span>
-                      <input
-                        onChange={(event) =>
-                          updateRoutine(routine.id, {
-                            title: event.target.value,
-                          })
-                        }
-                        placeholder="Birthday wish"
-                        value={routine.title}
-                      />
-                    </label>
-                    <label>
-                      <span>Recipient</span>
-                      <input
-                        onChange={(event) =>
-                          updateRoutine(routine.id, {
-                            recipient: event.target.value,
-                          })
-                        }
-                        placeholder="Recipient"
-                        value={routine.recipient}
-                      />
-                    </label>
-                    <label>
-                      <span>Message</span>
-                      <textarea
-                        onChange={(event) =>
-                          updateRoutine(routine.id, {
-                            actionMessage: event.target.value,
-                          })
-                        }
-                        placeholder="What should StillHere send later"
-                        rows={2}
-                        value={routine.actionMessage}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={() => addRoutine()} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add routine
-                </button>
-              </div>
-            ) : null}
-
-            {activeSection === "wishes" ? (
-              <div className="summary-editor-list">
-                {data.wishes.map((wish) => (
-                  <div className="summary-editor-row" key={wish.id}>
-                    <label>
-                      <span>Title</span>
-                      <input
-                        onChange={(event) =>
-                          updateWish(wish.id, { title: event.target.value })
-                        }
-                        placeholder="Wish title"
-                        value={wish.title}
-                      />
-                    </label>
-                    <label>
-                      <span>Recipient</span>
-                      <select
-                        onChange={(event) =>
-                          updateWish(wish.id, {
-                            recipientContactId: event.target.value,
-                          })
-                        }
-                        value={wish.recipientContactId}
-                      >
-                        <option value="">Unassigned</option>
-                        {data.contacts.map((contact) => (
-                          <option key={contact.id} value={contact.id}>
-                            {contactLabel(contact)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Message</span>
-                      <textarea
-                        onChange={(event) =>
-                          updateWish(wish.id, { message: event.target.value })
-                        }
-                        placeholder="What should trusted people know?"
-                        rows={2}
-                        value={wish.message}
-                      />
-                    </label>
-                  </div>
-                ))}
-                <button className="summary-editor-add" onClick={addWish} type="button">
-                  <Plus size={15} strokeWidth={2.4} />
-                  Add wish
-                </button>
-              </div>
-            ) : null}
-          </section>
-        </div>
+      {isOnboarding && activeSection ? (
+        <OnboardingSummaryEditor
+          data={data}
+          onClose={() => setActiveSection(null)}
+          section={activeSection}
+        />
       ) : null}
     </main>
+  );
+}
+
+function OnboardingSummaryEditor({
+  data,
+  onClose,
+  section,
+}: {
+  data: ReturnType<typeof useStillHereData>["data"];
+  onClose: () => void;
+  section: PlanSection;
+}) {
+  const primaryContact = data.contacts[0];
+  const primaryAsset = data.assets[0];
+  const firstBill = data.bills[0];
+  const firstDigital = data.digitalAccounts[0];
+  const firstRoutine = data.routines[0];
+  const firstWish = data.wishes[0];
+
+  const rows: { label: string; value: string; multiline?: boolean }[] = {
+    people: [
+      { label: "Name or label", value: primaryContact?.name || "Trusted friend" },
+      { label: "Relationship", value: primaryContact?.relationship || "Important decisions" },
+      { label: "Note", value: primaryContact?.note || "Family stories and photo context.", multiline: true },
+    ],
+    assets: [
+      { label: "Label", value: primaryAsset?.title || "Seattle home" },
+      { label: "Type", value: primaryAsset?.type || "Property" },
+      { label: "Documents", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
+    ],
+    documents: [
+      { label: "Document clue", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
+      { label: "Related item", value: primaryAsset?.title || "House papers" },
+      { label: "Notes", value: primaryAsset?.notes || "Insurance papers and family photos may be together.", multiline: true },
+    ],
+    bills: [
+      { label: "Service", value: firstBill?.serviceName || "Add later" },
+      { label: "Category", value: firstBill?.category || "Review later" },
+      { label: "Notes", value: firstBill?.notes || "Only add bills trusted people may need.", multiline: true },
+    ],
+    digital: [
+      { label: "Account", value: firstDigital?.serviceName || "Add later" },
+      { label: "Recovery context", value: firstDigital?.recoveryInstructions || "Do not store passwords or seed phrases here.", multiline: true },
+    ],
+    routines: [
+      { label: "Routine", value: firstRoutine?.title || "Add later" },
+      { label: "Recipient", value: firstRoutine?.recipient || "Choose later" },
+      { label: "Message", value: firstRoutine?.actionMessage || "Future routines can be reviewed after onboarding.", multiline: true },
+    ],
+    wishes: [
+      { label: "Wish", value: firstWish?.title || "Add later" },
+      { label: "Message", value: firstWish?.message || "Personal wishes can be added from the plan center later.", multiline: true },
+    ],
+  }[section];
+
+  return (
+    <div
+      aria-label={`Edit ${sectionTitles[section]}`}
+      aria-modal="true"
+      className="summary-editor-backdrop"
+      role="dialog"
+    >
+      <section className="summary-editor-sheet">
+        <div className="summary-editor-head">
+          <div>
+            <p>Edit</p>
+            <h2>{sectionTitles[section]}</h2>
+          </div>
+          <button className="summary-editor-close" onClick={onClose} type="button">
+            Done
+          </button>
+        </div>
+
+        <div className="summary-editor-list">
+          <div className="summary-editor-row">
+            <strong>Onboarding draft</strong>
+            {rows.map((row) => (
+              <label key={row.label}>
+                <span>{row.label}</span>
+                {row.multiline ? (
+                  <textarea defaultValue={row.value} rows={2} />
+                ) : (
+                  <input defaultValue={row.value} />
+                )}
+              </label>
+            ))}
+          </div>
+          <button className="summary-editor-add" type="button">
+            <Plus size={15} strokeWidth={2.4} />
+            Add another item
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }

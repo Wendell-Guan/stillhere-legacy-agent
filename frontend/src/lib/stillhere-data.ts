@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const STORAGE_KEY = "stillhere.editable-demo.v1";
+const LOCAL_STORAGE_FALLBACK_KEY = "stillhere.local.blank.v1";
+const OWNER_STORAGE_PREFIX = "stillhere.owner";
+const FIREBASE_UID_SESSION_KEY = "firebase_uid";
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
@@ -185,240 +187,335 @@ type SnapshotSaveResponse = {
   snapshot: StillHereData;
 };
 
+type ApiRequestOptions = RequestInit & {
+  authToken?: string;
+};
+
+const BACKEND_AUTH_DETAILS = new Set([
+  "Missing bearer token",
+  "Firebase authentication is not configured",
+  "Invalid credentials",
+]);
+
+export const BACKEND_AUTH_SESSION_MESSAGE =
+  "Sign in with Google again to refresh your backend session.";
+
+class StillHereApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly detail: string,
+  ) {
+    super(message);
+    this.name = "StillHereApiError";
+  }
+}
+
+export type AccountDataResetResponse = {
+  ok: boolean;
+  userId: string;
+  counts: Record<string, number>;
+};
+
+export type JournalEntryStatus =
+  | "processing"
+  | "review_ready"
+  | "saved"
+  | "archived"
+  | "deleted"
+  | "failed";
+
+export type JournalAnnotationType =
+  | "asset"
+  | "contact"
+  | "routine"
+  | "hashtag"
+  | "entity";
+
+export type JournalAnnotationStatus =
+  | "pending_review"
+  | "confirmed"
+  | "edit_confirmed"
+  | "ignored"
+  | "linked";
+
+export type JournalTextRange = {
+  paragraphId: string;
+  start: number;
+  end: number;
+};
+
+export type JournalAnnotation = {
+  id: string;
+  type: JournalAnnotationType;
+  label: string;
+  range: JournalTextRange;
+  status: JournalAnnotationStatus;
+  proposalId?: string | null;
+  setupRecordId?: string | null;
+  targetRoute?: string | null;
+};
+
+export type JournalParagraph = {
+  id: string;
+  text: string;
+};
+
+export type JournalSourceMetadata = {
+  inputType: "voice";
+  sttProvider: string;
+  sttModel: string;
+  processingModel: string;
+  promptVersion: string;
+  redactionPolicyVersion: string;
+  rawTranscriptStored: false;
+  audioArtifactId?: string | null;
+};
+
+export type JournalEntry = {
+  id: string;
+  status: JournalEntryStatus;
+  title: string;
+  paragraphs: JournalParagraph[];
+  annotations: JournalAnnotation[];
+  source?: JournalSourceMetadata | null;
+  proposalIds: string[];
+  failureCode?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  savedAt?: string | null;
+};
+
+export type JournalEntryListItem = {
+  id: string;
+  status: JournalEntryStatus;
+  title: string;
+  excerpt: string;
+  annotationCount: number;
+  proposalCount: number;
+  createdAt: string;
+  updatedAt: string;
+  savedAt?: string | null;
+};
+
+export type JournalEntryListResponse = {
+  userId: string;
+  entries: JournalEntryListItem[];
+};
+
+export type JournalProcessResponse = {
+  ok: boolean;
+  userId: string;
+  entry: JournalEntry;
+};
+
+export type JournalSaveRequest = {
+  retainAudioForVoiceCloneCandidate?: boolean;
+  voiceCloneConsentVersion?: string | null;
+};
+
+export type JournalSaveResponse = {
+  ok: boolean;
+  userId: string;
+  entry: JournalEntry;
+};
+
+export type JournalDeleteResponse = {
+  ok: boolean;
+  userId: string;
+  journalEntryId: string;
+  deleted: boolean;
+};
+
+export type JournalCancelResponse = {
+  ok: boolean;
+  userId: string;
+  journalEntryId: string;
+  status: JournalEntryStatus;
+};
+
+export type AgentProposal = {
+  id: string;
+  userId: string;
+  source: "demo_fixture" | "voice_journal" | "onboarding_transcript" | "mcp_seed" | "agent_review";
+  visibility: "owner_private" | "reviewer_demo" | "system_internal";
+  proposalType: "asset" | "contact" | "routine";
+  title: string;
+  reviewPayload: {
+    asset?: Asset | null;
+    contact?: Contact | null;
+    routine?: Routine | null;
+  };
+  confidence: number;
+  status: "pending" | "shown" | "confirmed" | "edit_confirmed" | "ignored" | "validation_failed";
+  sourceRecordId?: string | null;
+  sourceAnnotationId?: string | null;
+};
+
+export type ProposalReviewRequest = {
+  action: "confirm" | "edit_confirm" | "ignore";
+  editedPayload?: AgentProposal["reviewPayload"] | null;
+};
+
+export type ProposalReviewResponse = {
+  ok: boolean;
+  userId: string;
+  proposalId: string;
+  status: AgentProposal["status"];
+  warnings: string[];
+  setupCollection?: string | null;
+  setupRecordId?: string | null;
+  proposal?: AgentProposal | null;
+};
+
 export function createId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const defaultStillHereData: StillHereData = {
-  contacts: [
-    {
-      id: "contact_lily",
-      name: "Lily Chen",
-      relationship: "Daughter",
-      note: "Lives nearby",
-      phone: "",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "legacy_recipient"],
-      verified: false,
-    },
-    {
-      id: "contact_daniel",
-      name: "Daniel Chen",
-      relationship: "Son",
-      note: "Seattle",
-      phone: "",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "legacy_recipient"],
-      verified: false,
-    },
-    {
-      id: "contact_emma",
-      name: "Emma Chen",
-      relationship: "Sister",
-      note: "Helps with appointments",
-      phone: "+1 (206) 555-0189",
-      email: "",
-      whatsapp: "",
-      roles: ["family_member", "emergency_contact"],
-      verified: true,
-    },
-  ],
-  assets: [
-    {
-      id: "asset_seattle_home",
-      type: "Real Estate",
-      title: "Seattle home",
-      address: "",
-      documentsLocation: "Blue folder in bedroom drawer",
-      notes: "Family home",
-      accessDetails: "",
-      beneficiaryContactId: "contact_lily",
-      sensitivityLevel: "Medium",
-      status: "Needs review",
-    },
-    {
-      id: "asset_chase_savings",
-      type: "Bank Account",
-      title: "Chase Savings",
-      address: "",
-      documentsLocation: "",
-      notes: "Ending in 4092",
-      accessDetails: "See physical safe for detailed access instructions.",
-      beneficiaryContactId: "",
-      sensitivityLevel: "High",
-      status: "Draft",
-    },
-    {
-      id: "asset_ledger",
-      type: "Crypto Wallet",
-      title: "Ledger Nano X",
-      address: "",
-      documentsLocation: "Safe deposit box",
-      notes: "Seed phrase should be encrypted before production storage.",
-      accessDetails: "",
-      beneficiaryContactId: "",
-      sensitivityLevel: "High",
-      status: "Secured",
-    },
-  ],
-  bills: [
-    {
-      id: "bill_phone",
-      serviceName: "Phone bill",
-      category: "Utilities",
-      billingCycle: "Monthly",
-      amount: "",
-      accountEmail: "",
-      cancelInstructions: "",
-      notes: "Keep active until emergency contacts are reached.",
-      status: "Review later",
-    },
-    {
-      id: "bill_storage",
-      serviceName: "Storage unit",
-      category: "Storage",
-      billingCycle: "Monthly",
-      amount: "",
-      accountEmail: "",
-      cancelInstructions: "",
-      notes: "Family photos may be inside.",
-      status: "Review later",
-    },
-  ],
-  digitalAccounts: [
-    {
-      id: "digital_google",
-      serviceName: "Google account",
-      accountEmail: "",
-      username: "",
-      loginUrl: "https://accounts.google.com",
-      recoveryInstructions: "",
-      sensitivityLevel: "High",
-    },
-    {
-      id: "digital_coinbase",
-      serviceName: "Coinbase",
-      accountEmail: "",
-      username: "",
-      loginUrl: "https://www.coinbase.com",
-      recoveryInstructions: "",
-      sensitivityLevel: "High",
-    },
-    {
-      id: "digital_metamask",
-      serviceName: "MetaMask",
-      accountEmail: "",
-      username: "",
-      loginUrl: "",
-      recoveryInstructions: "Do not store seed phrase in plaintext.",
-      sensitivityLevel: "High",
-    },
-  ],
-  wishes: [
-    {
-      id: "wish_photo_albums",
-      title: "Photo albums for daughter",
-      recipientContactId: "contact_lily",
-      message: "Give the family photo albums to Lily.",
-      channel: "Text message",
-      frequency: "One-time",
-    },
-    {
-      id: "wish_family_stories",
-      title: "Family stories for Leo",
-      recipientContactId: "",
-      message: "Share family stories with Leo.",
-      channel: "Email",
-      frequency: "One-time",
-    },
-  ],
-  routines: [
-    {
-      id: "routine_david_birthday",
-      title: "David's Birthday Wish",
-      recipient: "David (Son)",
-      recipientContactId: "",
-      frequency: "Annual",
-      dateRule: "Aug 13",
-      channel: "Voice Call",
-      actionMessage: "Tell him I'm proud of him.",
-      useVoiceClone: true,
-      status: "Active",
-    },
-    {
-      id: "routine_final_goodbye",
-      title: "Final Goodbye",
-      recipient: "Sarah (Sister)",
-      recipientContactId: "",
-      frequency: "One-time",
-      dateRule: "Immediate after verification",
-      channel: "WhatsApp",
-      actionMessage: "Send a final goodbye voice note.",
-      useVoiceClone: false,
-      status: "Draft",
-    },
-  ],
-  settings: {
+export function createBlankProfileSettings(): ProfileSettings {
+  return {
     agentPersonaMode: "first",
     language: "English (US)",
     dailyReminderEnabled: true,
     checkInFrequencyDays: 1,
     emergencyVerifyAfterDays: 7,
-    secretPassphrase: "The red fox jumps at midnight",
+    secretPassphrase: "",
     billingApiQuotaStatus: "Active",
     voiceCloneConsent: false,
-  },
-};
+  };
+}
+
+export function createBlankStillHereData(): StillHereData {
+  return {
+    contacts: [],
+    assets: [],
+    bills: [],
+    digitalAccounts: [],
+    wishes: [],
+    routines: [],
+    settings: createBlankProfileSettings(),
+  };
+}
 
 function mergeData(raw: unknown): StillHereData {
   const candidate = raw as Partial<StillHereData>;
+  const blank = createBlankStillHereData();
 
   return {
-    contacts: candidate.contacts ?? defaultStillHereData.contacts,
-    assets: candidate.assets ?? defaultStillHereData.assets,
-    bills: candidate.bills ?? defaultStillHereData.bills,
-    digitalAccounts:
-      candidate.digitalAccounts ?? defaultStillHereData.digitalAccounts,
-    wishes: candidate.wishes ?? defaultStillHereData.wishes,
-    routines: candidate.routines ?? defaultStillHereData.routines,
+    contacts: Array.isArray(candidate.contacts) ? candidate.contacts : blank.contacts,
+    assets: Array.isArray(candidate.assets) ? candidate.assets : blank.assets,
+    bills: Array.isArray(candidate.bills) ? candidate.bills : blank.bills,
+    digitalAccounts: Array.isArray(candidate.digitalAccounts)
+      ? candidate.digitalAccounts
+      : blank.digitalAccounts,
+    wishes: Array.isArray(candidate.wishes) ? candidate.wishes : blank.wishes,
+    routines: Array.isArray(candidate.routines) ? candidate.routines : blank.routines,
     settings: {
-      ...defaultStillHereData.settings,
+      ...blank.settings,
       ...(candidate.settings ?? {}),
     },
   };
 }
 
-function errorMessage(error: unknown) {
+export function isBackendAuthSessionError(error: unknown) {
+  return (
+    error instanceof StillHereApiError &&
+    error.status === 401 &&
+    BACKEND_AUTH_DETAILS.has(error.detail)
+  );
+}
+
+export function stillHereErrorMessage(error: unknown) {
+  if (isBackendAuthSessionError(error)) {
+    return BACKEND_AUTH_SESSION_MESSAGE;
+  }
+
   return error instanceof Error ? error.message : "Backend is unavailable";
 }
 
-async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
+async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
+  const { authToken, ...requestInit } = init ?? {};
+  const headers = new Headers(requestInit.headers);
 
-  if (init?.body && !headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && requestInit.body instanceof FormData;
+
+  if (requestInit.body && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
-  // Inject Firebase ID Token if authenticated
+  if (authToken) {
+    headers.set("Authorization", `Bearer ${authToken}`);
+  }
+
   if (typeof window !== "undefined") {
     const token = sessionStorage.getItem("firebase_id_token");
-    if (token) {
+    if (!authToken && token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
+    ...requestInit,
     headers,
   });
 
   if (!response.ok) {
-    throw new Error(`${response.status} ${response.statusText}`);
+    let detail = "";
+
+    try {
+      const payload = (await response.json()) as { detail?: unknown };
+      if (typeof payload.detail === "string") {
+        detail = payload.detail;
+      }
+    } catch {
+      detail = "";
+    }
+
+    const message =
+      detail
+        ? `${response.status} ${detail}`
+        : `${response.status} ${response.statusText}`;
+
+    throw new StillHereApiError(message, response.status, detail);
   }
 
   return (await response.json()) as T;
+}
+
+function scopedStorageKey() {
+  if (typeof window === "undefined") {
+    return LOCAL_STORAGE_FALLBACK_KEY;
+  }
+
+  const uid = window.sessionStorage.getItem(FIREBASE_UID_SESSION_KEY);
+  if (uid) {
+    return `${OWNER_STORAGE_PREFIX}.${uid}.snapshot.v1`;
+  }
+
+  return LOCAL_STORAGE_FALLBACK_KEY;
+}
+
+function ownerStorageKey(uid: string) {
+  return `${OWNER_STORAGE_PREFIX}.${uid}.snapshot.v1`;
+}
+
+export function clearCurrentOwnerLocalData(uid?: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  if (snapshotSaveTimer) {
+    clearTimeout(snapshotSaveTimer);
+    snapshotSaveTimer = null;
+  }
+
+  const ownerUid = uid ?? window.sessionStorage.getItem(FIREBASE_UID_SESSION_KEY);
+  if (ownerUid) {
+    window.localStorage.removeItem(ownerStorageKey(ownerUid));
+  }
+
+  window.localStorage.removeItem(LOCAL_STORAGE_FALLBACK_KEY);
 }
 
 function persistLocalSnapshot(snapshot: StillHereData) {
@@ -426,119 +523,24 @@ function persistLocalSnapshot(snapshot: StillHereData) {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  window.localStorage.setItem(scopedStorageKey(), JSON.stringify(snapshot));
 }
 
 function readLocalSnapshot() {
   if (typeof window === "undefined") {
-    return defaultStillHereData;
+    return createBlankStillHereData();
   }
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(scopedStorageKey());
     if (raw) {
       return mergeData(JSON.parse(raw));
     }
   } catch {
-    return defaultStillHereData;
+    return createBlankStillHereData();
   }
 
-  return defaultStillHereData;
-}
-
-function countFilled(values: string[]) {
-  return values.filter((value) => value.trim()).length;
-}
-
-function snapshotCompleteness(snapshot: StillHereData) {
-  return (
-    snapshot.contacts.reduce(
-      (total, contact) =>
-        total +
-        countFilled([
-          contact.name,
-          contact.relationship,
-          contact.phone,
-          contact.email,
-          contact.whatsapp,
-        ]) +
-        contact.roles.length,
-      0,
-    ) +
-    snapshot.assets.reduce(
-      (total, asset) =>
-        total +
-        countFilled([
-          asset.title,
-          asset.address,
-          asset.documentsLocation,
-          asset.notes,
-          asset.accessDetails,
-          asset.beneficiaryContactId,
-        ]),
-      0,
-    ) +
-    snapshot.bills.reduce(
-      (total, bill) =>
-        total +
-        countFilled([
-          bill.serviceName,
-          bill.category,
-          bill.amount,
-          bill.accountEmail,
-          bill.cancelInstructions,
-          bill.notes,
-        ]),
-      0,
-    ) +
-    snapshot.digitalAccounts.reduce(
-      (total, account) =>
-        total +
-        countFilled([
-          account.serviceName,
-          account.accountEmail,
-          account.username,
-          account.loginUrl,
-          account.recoveryInstructions,
-        ]),
-      0,
-    ) +
-    snapshot.wishes.reduce(
-      (total, wish) =>
-        total +
-        countFilled([
-          wish.title,
-          wish.recipientContactId,
-          wish.message,
-          wish.channel,
-        ]),
-      0,
-    ) +
-    snapshot.routines.reduce(
-      (total, routine) =>
-        total +
-        countFilled([
-          routine.title,
-          routine.recipient,
-          routine.recipientContactId,
-          routine.dateRule,
-          routine.actionMessage,
-        ]) +
-        (routine.useVoiceClone ? 1 : 0),
-      0,
-    ) +
-    countFilled([
-      snapshot.settings.secretPassphrase,
-      snapshot.settings.language,
-      snapshot.settings.billingApiQuotaStatus,
-    ])
-  );
-}
-
-function chooseInitialSnapshot(local: StillHereData, remote: StillHereData) {
-  return snapshotCompleteness(local) >= snapshotCompleteness(remote)
-    ? local
-    : remote;
+  return createBlankStillHereData();
 }
 
 function queueSnapshotSave(
@@ -556,13 +558,75 @@ function queueSnapshotSave(
     snapshotSaveTimer = null;
     void saveStillHereSnapshot(snapshot)
       .then(() => callbacks.onSuccess?.())
-      .catch((error: unknown) => callbacks.onError?.(errorMessage(error)));
+      .catch((error: unknown) => callbacks.onError?.(stillHereErrorMessage(error)));
   }, SNAPSHOT_SYNC_DELAY_MS);
 }
 
 export async function fetchStillHereSnapshot() {
   const snapshot = await apiRequest<StillHereData>("/api/me/bootstrap");
   return mergeData(snapshot);
+}
+
+export async function resetCurrentOwnerAccountData(authToken?: string) {
+  return apiRequest<AccountDataResetResponse>("/api/me/account-data", {
+    authToken,
+    method: "DELETE",
+  });
+}
+
+export async function fetchJournalEntries() {
+  return apiRequest<JournalEntryListResponse>("/api/journal/entries");
+}
+
+export async function processJournalRecording(formData: FormData) {
+  return apiRequest<JournalProcessResponse>("/api/journal/entries/process", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function saveJournalEntry(
+  entryId: string,
+  payload: JournalSaveRequest,
+) {
+  return apiRequest<JournalSaveResponse>(`/api/journal/entries/${entryId}/save`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteJournalEntry(entryId: string) {
+  return apiRequest<JournalDeleteResponse>(`/api/journal/entries/${entryId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function cancelJournalEntry(entryId: string) {
+  return apiRequest<JournalCancelResponse>(
+    `/api/journal/entries/${entryId}/cancel`,
+    {
+      method: "POST",
+    },
+  );
+}
+
+export async function fetchAgentProposals() {
+  return apiRequest<{ userId: string; proposals: AgentProposal[] }>(
+    "/api/agent/proposals",
+  );
+}
+
+export async function reviewAgentProposal(
+  proposalId: string,
+  payload: ProposalReviewRequest,
+) {
+  return apiRequest<ProposalReviewResponse>(
+    `/api/agent/proposals/${proposalId}/review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
 }
 
 export async function saveStillHereSnapshot(snapshot: StillHereData) {
@@ -685,17 +749,9 @@ export function useStillHereData() {
           return;
         }
 
-        const localSnapshot = dataRef.current;
-        const nextSnapshot = chooseInitialSnapshot(localSnapshot, remoteSnapshot);
-        const shouldPushLocalSnapshot = nextSnapshot === localSnapshot;
-
-        dataRef.current = nextSnapshot;
-        persistLocalSnapshot(nextSnapshot);
-        setDataState(nextSnapshot);
-
-        if (shouldPushLocalSnapshot) {
-          await saveStillHereSnapshot(nextSnapshot);
-        }
+        dataRef.current = remoteSnapshot;
+        persistLocalSnapshot(remoteSnapshot);
+        setDataState(remoteSnapshot);
 
         if (!cancelled) {
           setSyncStatus("synced");
@@ -704,7 +760,7 @@ export function useStillHereData() {
       } catch (error) {
         if (!cancelled) {
           setSyncStatus("local-only");
-          setLastSyncError(errorMessage(error));
+          setLastSyncError(stillHereErrorMessage(error));
         }
       }
     }
@@ -760,7 +816,7 @@ export function useStillHereData() {
       setSyncStatus("synced");
     } catch (error) {
       setSyncStatus("local-only");
-      setLastSyncError(errorMessage(error));
+      setLastSyncError(stillHereErrorMessage(error));
     }
   };
 
@@ -774,9 +830,11 @@ export function useStillHereData() {
       persistLocalSnapshot(snapshot);
       setDataState(snapshot);
       setSyncStatus("synced");
+      return true;
     } catch (error) {
       setSyncStatus("local-only");
-      setLastSyncError(errorMessage(error));
+      setLastSyncError(stillHereErrorMessage(error));
+      return false;
     }
   };
 
@@ -1006,6 +1064,6 @@ export function useStillHereData() {
         ...current,
         routines: current.routines.filter((routine) => routine.id !== id),
       })),
-    resetDemoData: () => commitData(defaultStillHereData),
+    resetDemoData: () => commitData(createBlankStillHereData()),
   };
 }

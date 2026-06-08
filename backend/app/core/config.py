@@ -20,9 +20,65 @@ class Settings(BaseModel):
     mongodb_uri: str = Field(default_factory=lambda: os.getenv("MONGODB_URI", ""))
     mongodb_db: str = Field(default_factory=lambda: os.getenv("MONGODB_DB", "stillhere"))
     firebase_project_id: str = Field(default_factory=lambda: os.getenv("FIREBASE_PROJECT_ID", ""))
-    demo_user_id: str = Field(default_factory=lambda: os.getenv("DEMO_USER_ID", "demo_user"))
+    actor_token_secret: str = Field(default_factory=lambda: os.getenv("ACTOR_TOKEN_SECRET", ""))
+    service_job_secret: str = Field(default_factory=lambda: os.getenv("SERVICE_JOB_SECRET", ""))
+    gemini_api_key: str = Field(default_factory=lambda: os.getenv("GEMINI_API_KEY", ""))
+    stillhere_gemini_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_GEMINI_MODEL", "gemini-3.5-flash")
+    )
+    stillhere_embedding_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_EMBEDDING_MODEL", "gemini-embedding-2")
+    )
+    stillhere_ai_prompt_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_AI_PROMPT_VERSION", "phase03.v1")
+    )
+    stillhere_redaction_policy_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_REDACTION_POLICY_VERSION", "redaction.v1")
+    )
+    stillhere_vector_search_index: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_VECTOR_SEARCH_INDEX", "stillhere_memory_vector_v1")
+    )
+    google_cloud_project: str = Field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_PROJECT", ""))
+    stillhere_speech_location: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_LOCATION", "global")
+    )
+    stillhere_speech_recognizer: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_RECOGNIZER", "")
+    )
+    stillhere_speech_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_MODEL", "latest_long")
+    )
+    stillhere_speech_language_codes: list[str] = Field(
+        default_factory=lambda: _csv_env("STILLHERE_SPEECH_LANGUAGE_CODES", "en-US")
+    )
+    stillhere_audio_bucket: str = Field(default_factory=lambda: os.getenv("STILLHERE_AUDIO_BUCKET", ""))
+    stillhere_audio_temp_ttl_days: int = Field(
+        default_factory=lambda: int(os.getenv("STILLHERE_AUDIO_TEMP_TTL_DAYS", "7"))
+    )
+    stillhere_voice_consent_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_VOICE_CONSENT_VERSION", "voice-consent.v1")
+    )
+    journal_max_recording_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_MAX_RECORDING_SECONDS", "600"))
+    )
+    journal_max_upload_bytes: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+    )
+    journal_stt_timeout_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_STT_TIMEOUT_SECONDS", "120"))
+    )
+    journal_ai_model: str = Field(default_factory=lambda: os.getenv("JOURNAL_AI_MODEL", "gemini-3-flash-preview"))
+    journal_ai_prompt_version: str = Field(
+        default_factory=lambda: os.getenv("JOURNAL_AI_PROMPT_VERSION", "journal_semantic_formatter_v1")
+    )
+    journal_ai_max_output_tokens: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "8192"))
+    )
     cors_origins: list[str] = Field(
-      default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
+      default_factory=lambda: _csv_env(
+          "CORS_ORIGINS",
+          "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001",
+      )
     )
 
     @property

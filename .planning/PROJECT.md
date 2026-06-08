@@ -4,7 +4,7 @@
 
 StillHere is a check-in and legacy delivery agent that helps a living user configure what should happen if they become unreachable or die. The product uses daily check-ins, voice journaling, encrypted legacy setup, emergency-contact verification, and an AI agent to organize sensitive instructions, assets, messages, and future routines for trusted recipients.
 
-The current repository contains documentation and a Next.js frontend. Phase 1 converted the previous reference prototype into a validated UI foundation for the product shell, dashboard-first setup experience, public verification routes, recipient unlock preview, and frontend deployment guidance.
+The current repository contains documentation, a Next.js frontend, and a FastAPI backend foundation. Phase 1 converted the previous reference prototype into a validated UI foundation for the product shell, dashboard-first setup experience, public verification routes, recipient unlock preview, and frontend deployment guidance. Phase 2 and Phase 3 added authenticated backend ownership boundaries plus MongoDB-backed agent evidence paths.
 
 ## Core Value
 
@@ -17,10 +17,12 @@ StillHere must let a user safely configure and control legacy instructions that 
 - [x] Phase 1 validated a complete product UI shell covering login, onboarding, owner check-in, dashboard, profile/setup, emergency-contact verification, and recipient unlock routes.
 - [x] Phase 1 validated dashboard-first setup readiness, missing setup tasks, safe copy that StillHere is not a legal will replacement, and desktop/mobile browser route coverage.
 - [x] Phase 1 documented the frontend deployment path: Next.js on Cloud Run, with Firebase Hosting rewrites as an optional CDN/routing layer.
+- [x] Phase 2 validated Firebase-token fail-closed backend APIs, owner-scoped ActorContext routing, redacted audit logs, and no fallback current-user path.
+- [x] Phase 2 validated blank authenticated owner initialization, uid-scoped frontend local state, and dry-run-first cleanup tooling for old sample records.
+- [x] Phase 3 validated redacted MongoDB agent memory/proposal evidence, owner review gates for AI suggestions, state-only audit transitions, and reviewer-visible MongoDB MCP / Vector Search evidence with deterministic fallback.
 
 ### Active
 
-- [ ] User can authenticate through Firebase Auth or Google Identity Platform.
 - [ ] User can configure legacy profile settings, including agent persona, emergency contacts, disconnection thresholds, and unlock secrets.
 - [ ] User can enter and protect sensitive legacy information, including structured assets, fallback text instructions, and private messages.
 - [ ] User can use real voice features for onboarding or journaling through STT/TTS-capable flows.
@@ -79,6 +81,11 @@ The existing frontend is a Next.js reference with a login screen and mood check-
 | Include real voice and real AI intent extraction | The user selected both real voice capability and real intent extraction for v1 | - Pending |
 | Use Google Cloud-centered architecture | The selected stack is Cloud Run/Firebase, Google ADK/Gemini, Cloud Scheduler, Cloud Storage, and Google auth | - Pending |
 | Deploy the Phase 1 frontend on Cloud Run first | Next.js App Router routes and future backend integration are safer behind a Node service; Firebase Hosting can rewrite to Cloud Run when CDN/custom-domain behavior is needed | Phase 1 deployment guidance documented |
+| Require verified actor scope before protected backend writes | Phase 2 removed fallback identity paths and made owner scope derive from Firebase uid / ActorContext | Phase 2 backend auth, actor isolation, and audit logs verified |
+| Keep real authenticated accounts blank by default | Old sample records must not pollute real owner data or upload from browser storage | Phase 2 blank backend/frontend state and cleanup tooling verified |
+| Keep MongoDB MCP out of the elderly-owner workflow | MCP is useful for reviewer/developer inspection, but owners need simple cards rather than database tooling | Phase 3 runbook and evidence scripts verified |
+| Require owner review before AI suggestions become setup records | Agent extraction can propose contacts, assets, and routines, but durable setup writes must wait for confirm/edit-confirm plus backend validation | Phase 3 proposal review endpoints and tests verified |
+| Build voice as a shared Google-first STT/TTS service abstraction | Journal, onboarding, and future agent interactions all need voice, so STT/TTS must not be page-specific plumbing | Phase 4 planning input |
 
 ## Evolution
 
@@ -98,4 +105,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-06 after Phase 1 completion*
+*Last updated: 2026-06-07 after Phase 3 completion*

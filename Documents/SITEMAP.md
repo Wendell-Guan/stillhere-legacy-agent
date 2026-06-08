@@ -65,7 +65,7 @@
 │   │           ├── Cancel ────────────────────────> /journal
 │   │           ├── Simulated voice recording/review
 │   │           ├── Asset tag ─────────────────────> /profile/plan#assets
-│   │           ├── Routine phrase opens local modal
+│   │           ├── Routine phrase opens local modal (Journal routine persistence deferred)
 │   │           └── Save draft ────────────────────> /journal
 │   │
 │   ├── 3.2 Deprecated Dashboard Compatibility
@@ -93,16 +93,36 @@
 │       ├── /profile/plan
 │       │   ├── Back ──────────────────────────────> /profile
 │       │   ├── Done ──────────────────────────────> /profile
-│       │   └── Edit cards ────────────────────────> in-place editor sheet
+│       │   ├── Backend readiness panel
+│       │   ├── People ────────────────────────────> /profile/plan/people
+│       │   ├── Assets ────────────────────────────> /profile/plan/assets
+│       │   ├── Digital Accounts ──────────────────> /profile/plan/digital-accounts
+│       │   ├── Bills ─────────────────────────────> /profile/plan/bills
+│       │   ├── Routines ──────────────────────────> /profile/plan/routines
+│       │   └── Wishes ────────────────────────────> /profile/plan/wishes
+│       ├── /profile/plan/people
+│       │   └── Edit owner-owned Contact fields; verification is not owner-editable
+│       ├── /profile/plan/assets
+│       │   └── Edit non-crypto Asset fields
+│       ├── /profile/plan/digital-accounts
+│       │   └── Edit DigitalAccount fields; crypto belongs here
+│       ├── /profile/plan/bills
+│       │   └── Edit BillSubscription fields
+│       ├── /profile/plan/routines
+│       │   └── Edit Routine fields; Journal persistence remains deferred
+│       ├── /profile/plan/wishes
+│       │   └── Edit PersonalWish fields
 │       ├── /profile/summary
 │       │   └── redirect ──────────────────────────> /profile/plan
 │       ├── /profile/secret
 │       │   ├── Back ──────────────────────────────> /profile
-│       │   └── Update Phrase ─────────────────────> local button
+│       │   └── Update Phrase ─────────────────────> explicit snapshot save
 │       ├── /profile/settings
 │       │   ├── Back ──────────────────────────────> /profile
-│       │   ├── Language selector ─────────────────> local control
-│       │   ├── Daily Reminders toggle ────────────> local control
+│       │   ├── Language selector ─────────────────> backend snapshot setting
+│       │   ├── Daily Reminders toggle ────────────> backend snapshot setting
+│       │   ├── Threshold presets ─────────────────> backend snapshot settings
+│       │   ├── Voice clone consent ───────────────> backend snapshot setting
 │       │   └── Billing & API Quota ───────────────> /profile/settings/usage
 │       └── /profile/settings/usage
 │           └── Back ──────────────────────────────> /profile/settings
@@ -116,7 +136,12 @@
 │   │   └── Unlock scoped demo preview ────────────> local benign preview
 │
 └── 5. Backend API
-    └── No backend implementation is currently present in this checkout
+    ├── GET /api/me/bootstrap
+    ├── PUT /api/onboarding/snapshot
+    ├── DELETE /api/me/account-data
+    ├── POST /api/check-ins
+    ├── POST /api/agent/readiness-report
+    └── GET/POST /api/agent/proposals*
 ```
 
 ## Route Index
@@ -142,15 +167,20 @@
 | `/dashboard/routines` | Compatibility | Redirects to `/profile/plan`. |
 | `/dashboard/routines/new` | Compatibility | Redirects to `/profile/plan`. |
 | `/profile` | Main App | Account identity card, My Legacy Plan CTA, safety status, thresholds, account settings, and confirmed sign out. |
-| `/profile/plan` | Main App | Canonical My Legacy Plan center with in-place editors for people, assets, documents, accounts, subscriptions, routines, and wishes. |
+| `/profile/plan` | Main App | Canonical My Legacy Plan hub with backend readiness and module links. |
+| `/profile/plan/people` | Main App | Backend `Contact` module page for owner-owned fields; contact verification is not owner-editable. |
+| `/profile/plan/assets` | Main App | Backend `Asset` module page for non-crypto assets; no `Crypto Wallet` asset UI choice. |
+| `/profile/plan/digital-accounts` | Main App | Backend `DigitalAccount` module page; crypto/platform account context belongs here. |
+| `/profile/plan/bills` | Main App | Backend `BillSubscription` module page. |
+| `/profile/plan/routines` | Main App | Backend `Routine` module page; Journal routine persistence deferred. |
+| `/profile/plan/wishes` | Main App | Backend `PersonalWish` module page. |
 | `/profile/summary` | Compatibility | Redirects to `/profile/plan`. |
-| `/profile/secret` | Main App | Recipient unlock phrase screen. |
-| `/profile/settings` | Main App | Language, reminders, billing/API quota link, sign out. |
+| `/profile/secret` | Main App | Recipient unlock phrase screen with explicit `Update phrase` save. |
+| `/profile/settings` | Main App | Backend-backed settings controls, non-editable quota status, and account reset. |
 | `/profile/settings/usage` | Main App | LLM API token usage, budget breakdown, and recent AI calls. |
 | `/verify-death` | Verification | Public simulated contact verification; delivery remains locked. |
 | `/legacy-portal` | Recipient | Public scoped demo preview; no passwords or private secrets. |
 
 ## API Index
 
-No backend implementation is currently present in this checkout, and the current
-frontend does not call backend endpoints.
+The current FastAPI backend exposes owner-scoped snapshot, check-in, backend readiness, reset, and agent proposal endpoints. The frontend uses `/api/me/bootstrap`, `/api/onboarding/snapshot`, `/api/check-ins`, `/api/agent/readiness-report`, and `/api/me/account-data` through `frontend/src/lib/stillhere-data.ts`.

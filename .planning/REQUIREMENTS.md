@@ -26,19 +26,19 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 ### Authentication and Access
 
-- [ ] **AUTH-01**: User can sign in with Google and email/password through Firebase Auth or Google Identity Platform.
-- [ ] **AUTH-02**: Backend can verify authenticated user tokens before serving protected StillHere APIs.
-- [ ] **AUTH-03**: User can access only their own profile, setup data, assets, check-ins, routines, and delivery records.
-- [ ] **AUTH-04**: System can distinguish owner, emergency contact, recipient, and service/job actors for protected operations.
+- [x] **AUTH-01**: User can sign in with Google and email/password through Firebase Auth or Google Identity Platform.
+- [x] **AUTH-02**: Backend can verify authenticated user tokens before serving protected StillHere APIs.
+- [x] **AUTH-03**: User can access only their own profile, setup data, assets, check-ins, routines, and delivery records.
+- [x] **AUTH-04**: System can distinguish owner, emergency contact, recipient, and service/job actors for protected operations.
 
 ### Backend and Data Foundation
 
-- [ ] **DATA-01**: Backend exposes FastAPI endpoints for auth session checks, profile/setup, assets, routines, check-ins, escalation, agent extraction, and delivery preview.
-- [ ] **DATA-02**: System stores user, contact, setup, asset, routine, check-in, escalation, delivery, and audit records in MongoDB Atlas.
-- [ ] **DATA-03**: Backend uses PyMongo Async for MongoDB access and does not introduce Motor for new async code.
+- [x] **DATA-01**: Backend exposes FastAPI endpoints for auth session checks, profile/setup, assets, routines, check-ins, escalation, agent extraction, and delivery preview.
+- [x] **DATA-02**: System stores user, contact, setup, asset, routine, check-in, escalation, delivery, and audit records in MongoDB Atlas.
+- [x] **DATA-03**: Backend uses PyMongo Async for MongoDB access and does not introduce Motor for new async code.
 - [ ] **DATA-04**: System stores uploaded files, voice artifacts, and large binary payloads in Google Cloud Storage.
-- [ ] **DATA-05**: System records audit events for sensitive setup changes, AI suggestion confirmations, escalation transitions, notification attempts, and recipient access.
-- [ ] **DATA-06**: Backend exposes health and readiness checks suitable for Cloud Run deployment.
+- [x] **DATA-05**: System records audit events for sensitive setup changes, AI suggestion confirmations, escalation transitions, notification attempts, and recipient access.
+- [x] **DATA-06**: Backend exposes health and readiness checks suitable for Cloud Run deployment.
 
 ### Security and Encryption
 
@@ -46,7 +46,7 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 - [ ] **SEC-02**: System uses Cloud KMS-backed envelope encryption or an equivalent application-layer encryption design for sensitive payloads.
 - [ ] **SEC-03**: System stores provider credentials and service secrets in Secret Manager, not in source code or committed env files.
 - [ ] **SEC-04**: System prevents decrypted sensitive payloads from being logged.
-- [ ] **SEC-05**: System prevents raw secrets and private payloads from being sent to Gemini, ADK agents, voice providers, or vector indexes without explicit redaction and user-approved purpose.
+- [x] **SEC-05**: System prevents raw secrets and private payloads from being sent to Gemini, ADK agents, voice providers, or vector indexes without explicit redaction and user-approved purpose.
 
 ### Legacy Setup
 
@@ -72,10 +72,10 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 - [ ] **AI-01**: User can complete at least one real voice-enabled flow for onboarding or journaling.
 - [ ] **AI-02**: System can produce or consume voice through a real STT/TTS-capable path rather than only static mock text.
-- [ ] **AI-03**: System can send approved transcript or journal content to Gemini/Google ADK for structured intent extraction.
-- [ ] **AI-04**: System can extract reviewable suggestions for assets, people, routines, profile facts, and legacy instructions from natural language.
-- [ ] **AI-05**: User can accept, edit, reject, or delete AI-generated suggestions before they become durable setup records.
-- [ ] **AI-06**: System can store non-secret memory summaries or embeddings in MongoDB Atlas Vector Search when useful without embedding raw sensitive payloads.
+- [x] **AI-03**: System can send approved transcript or journal content to Gemini/Google ADK for structured intent extraction.
+- [x] **AI-04**: System can extract reviewable suggestions for assets, people, routines, profile facts, and legacy instructions from natural language.
+- [x] **AI-05**: User can accept, edit, reject, or delete AI-generated suggestions before they become durable setup records.
+- [x] **AI-06**: System can store non-secret memory summaries or embeddings in MongoDB Atlas Vector Search when useful without embedding raw sensitive payloads.
 
 ### Notifications and Delivery
 
@@ -89,10 +89,10 @@ Requirements for the first product-shaped demo/MVP. Each requirement maps to exa
 
 ### Deployment and Operations
 
-- [ ] **OPS-01**: Backend can run as a containerized FastAPI service on Google Cloud Run.
+- [x] **OPS-01**: Backend can run as a containerized FastAPI service on Google Cloud Run.
 - [ ] **OPS-02**: Scheduled escalation logic can run as a Cloud Run Job or authenticated scheduled Cloud Run endpoint triggered by Cloud Scheduler.
 - [x] **OPS-03**: Frontend can be deployed through Firebase Hosting, Cloud Run, or Firebase Hosting rewrites to Cloud Run depending on final Next.js runtime needs.
-- [ ] **OPS-04**: Project has environment configuration documentation for local development and Google Cloud deployment.
+- [x] **OPS-04**: Project has environment configuration documentation for local development and Google Cloud deployment.
 
 ## v2 Requirements
 
@@ -160,21 +160,21 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-03 | Phase 1 | Complete |
 | UI-04 | Phase 1 | Complete |
 | UI-05 | Phase 1 | Complete |
-| AUTH-01 | Phase 2 | Pending |
-| AUTH-02 | Phase 2 | Pending |
-| AUTH-03 | Phase 2 | Pending |
-| AUTH-04 | Phase 2 | Pending |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
-| DATA-03 | Phase 2 | Pending |
+| AUTH-01 | Phase 2 | Complete |
+| AUTH-02 | Phase 2 | Complete |
+| AUTH-03 | Phase 2 | Complete |
+| AUTH-04 | Phase 2 | Complete |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
+| DATA-03 | Phase 2 | Complete |
 | DATA-04 | Phase 2 | Pending |
-| DATA-05 | Phase 2 | Pending |
-| DATA-06 | Phase 2 | Pending |
+| DATA-05 | Phase 2 | Complete |
+| DATA-06 | Phase 2 | Complete |
 | SEC-01 | Phase 3 | Pending |
 | SEC-02 | Phase 3 | Pending |
 | SEC-03 | Phase 3 | Pending |
 | SEC-04 | Phase 3 | Pending |
-| SEC-05 | Phase 5 | Pending |
+| SEC-05 | Phase 5 | Complete |
 | SETUP-01 | Phase 3 | Pending |
 | SETUP-02 | Phase 3 | Pending |
 | SETUP-03 | Phase 3 | Pending |
@@ -191,10 +191,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | ESC-04 | Phase 4 | Pending |
 | AI-01 | Phase 5 | Pending |
 | AI-02 | Phase 5 | Pending |
-| AI-03 | Phase 5 | Pending |
-| AI-04 | Phase 5 | Pending |
-| AI-05 | Phase 5 | Pending |
-| AI-06 | Phase 5 | Pending |
+| AI-03 | Phase 5 | Complete |
+| AI-04 | Phase 5 | Complete |
+| AI-05 | Phase 5 | Complete |
+| AI-06 | Phase 5 | Complete |
 | NOTF-01 | Phase 4 | Pending |
 | NOTF-02 | Phase 4 | Pending |
 | NOTF-03 | Phase 5 | Pending |
@@ -202,10 +202,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DELIV-01 | Phase 5 | Pending |
 | DELIV-02 | Phase 5 | Pending |
 | DELIV-03 | Phase 5 | Pending |
-| OPS-01 | Phase 2 | Pending |
+| OPS-01 | Phase 2 | Complete |
 | OPS-02 | Phase 4 | Pending |
 | OPS-03 | Phase 1 | Complete |
-| OPS-04 | Phase 2 | Pending |
+| OPS-04 | Phase 2 | Complete |
 
 **Coverage:**
 - v1 requirements: 51 total

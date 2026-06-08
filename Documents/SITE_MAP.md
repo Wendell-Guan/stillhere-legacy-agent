@@ -89,6 +89,7 @@ Bottom navigation:
   - Asset entity links route to `/profile/plan#assets`.
   - "Cancel" routes to `/journal`; "Save draft" returns to `/journal`.
   - Routine phrase opens a local confirmation modal.
+  - Journal routine persistence is deferred; the modal does not create backend `Routine` records.
 
 ### 3.3 Deprecated Dashboard Compatibility Routes
 
@@ -114,19 +115,38 @@ Bottom navigation:
 
 - `/profile/plan`
   - Canonical "My Legacy Plan" configuration center inside the main app shell.
-  - Shows readiness chips and cards for people, property/assets, documents, digital accounts, bills, routines, and wishes.
+  - Shows backend readiness, summary cards, and module entry points for people, property/assets, documents, digital accounts, bills, routines, and wishes.
   - Back button and "Done" route to `/profile`.
-  - Profile-mode edit controls open an in-place editor sheet for the selected plan section.
+  - Profile-mode edit controls route to dedicated module pages:
+    - `/profile/plan/people`
+    - `/profile/plan/assets`
+    - `/profile/plan/digital-accounts`
+    - `/profile/plan/bills`
+    - `/profile/plan/routines`
+    - `/profile/plan/wishes`
+- `/profile/plan/people`
+  - Edits owner-owned backend `Contact` fields; contact verification state is not owner-editable in the current UI.
+- `/profile/plan/assets`
+  - Edits backend `Asset` fields for non-crypto assets.
+  - Asset type choices exclude `Crypto Wallet`; crypto belongs in Digital Accounts.
+- `/profile/plan/digital-accounts`
+  - Edits backend `DigitalAccount` fields and is the crypto/platform account entry point.
+- `/profile/plan/bills`
+  - Edits backend `BillSubscription` fields.
+- `/profile/plan/routines`
+  - Edits backend `Routine` fields; Journal-to-routine persistence remains deferred.
+- `/profile/plan/wishes`
+  - Edits backend `PersonalWish` fields.
 - `/profile/summary`
   - Compatibility route that redirects to `/profile/plan`.
 - `/profile/secret`
   - Recipient unlock phrase screen.
   - Back link routes to `/profile`.
-  - Demo phrase is editable in the UI.
+  - Secret phrase typing stays local until the explicit `Update phrase` action.
 - `/profile/settings`
-  - Language selector, daily reminders toggle, and billing/API quota link.
+  - Backend-backed language selector, daily reminders toggle, threshold presets, voice clone consent, and billing/API quota link.
   - Back link routes to `/profile`.
-  - Billing/API quota links to `/profile/settings/usage`.
+  - Billing/API quota displays non-editable `billingApiQuotaStatus` and links to `/profile/settings/usage`.
 - `/profile/settings/usage`
   - LLM API token usage dashboard.
   - Shows monthly budget usage, breakdown, and recent AI calls.
@@ -146,5 +166,10 @@ Bottom navigation:
   - Does not expose passwords or private secrets.
 ## 5. Backend API Surfaces
 
-- No `backend/` implementation is currently present in this checkout.
-- The frontend demo data hook can attempt bootstrap/snapshot/check-in API calls against `NEXT_PUBLIC_API_BASE_URL`, then falls back to local browser storage if unavailable.
+- `GET /api/me/bootstrap` loads the current owner snapshot.
+- `PUT /api/onboarding/snapshot` saves the full owner snapshot.
+- `DELETE /api/me/account-data` resets the current owner data after confirmation.
+- `POST /api/check-ins` records check-ins.
+- `POST /api/agent/readiness-report` provides backend readiness for Profile and Legacy Plan.
+- `GET /api/agent/proposals` and `POST /api/agent/proposals/{proposal_id}/review` support backend proposal review infrastructure.
+- The frontend falls back to local-only mode if backend sync or backend readiness is unavailable.

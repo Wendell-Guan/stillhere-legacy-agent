@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const e2ePort = process.env.PLAYWRIGHT_PORT ?? "3000";
+const e2ePort = process.env.PLAYWRIGHT_PORT ?? "3100";
 const baseURL =
   process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${e2ePort}`;
 
@@ -33,7 +33,7 @@ export default defineConfig({
       NEXT_PUBLIC_AUTH_DEMO_MODE: "true",
     },
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120 * 1000,
   },
 });

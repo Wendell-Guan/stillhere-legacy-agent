@@ -2,20 +2,20 @@
 
 ## Overview
 
-StillHere v1 moves from reference material to a product-shaped demo/MVP in five coarse phases. The sequence starts with a complete UI foundation, then builds trusted backend/auth/data infrastructure, encrypted legacy setup, check-in/escalation behavior, and finally real voice/AI extraction plus a safe recipient delivery demo. Every phase is MVP-mode: it should deliver an observable end-to-end user capability, not just an internal layer.
+StillHere's roadmap is now being managed manually to match the team's actual collaboration progress. The tracked sequence keeps the completed UI foundation, then focuses on real account isolation and clean user data, followed by a MongoDB MCP / Agent Builder evidence chain for agent memory and audit credibility, a real Journal implementation to replace current mock placeholder behavior, and then real voice AI onboarding built on the shared Journal voice infrastructure.
 
 ## Phases
 
 **Phase Numbering:**
 
-- Integer phases (1, 2, 3): Planned milestone work
+- Integer phases (1, 2, 3, 4, 5): Manually added milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions marked with INSERTED
 
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
-- [ ] **Phase 2: Backend, Auth, and Data Foundation** - Establish trusted FastAPI, auth, MongoDB, storage, audit, and deployment foundations.
-- [ ] **Phase 3: Encrypted Legacy Setup Dashboard** - Let the owner configure protected legacy setup records through the dashboard/profile flows.
-- [ ] **Phase 4: Check-In, Escalation, and Notifications** - Implement liveness state, scheduled escalation, reminders, and emergency-contact verification.
-- [ ] **Phase 5: Voice, AI Extraction, and Delivery Demo** - Add real voice/AI extraction, reviewable suggestions, recipient unlock, and safe delivery simulation.
+- [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
+- [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
+- [x] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence. (completed 2026-06-08)
+- [ ] **Phase 5: Implement real voice AI onboarding and replace onboarding mock flow** - Replace the current hard-coded onboarding conversation with an authenticated voice-guided AI setup flow that uses shared STT/TTS infrastructure, owner review gates, and backend-backed setup persistence.
 
 ## Phase Details
 
@@ -48,102 +48,142 @@ Plans:
 
 - [x] 01-03: Responsive/accessibility pass, content polish, and frontend deployment decision
 
-### Phase 2: Backend, Auth, and Data Foundation
+### Phase 2: Authenticated Account Isolation and Clean User Data
 
-**Goal:** User-facing UI can connect to a trusted FastAPI backend with verified identity, MongoDB persistence, storage, audit, health checks, and deployment configuration.
+**Goal:** As a real StillHere owner, I want every protected backend read/write isolated to my verified Firebase identity, so that unauthenticated requests cannot write to `demo_user`, duplicated Emma/Daniel demo records do not pollute accounts, and new real users begin with blank scoped data.
 **Mode:** mvp
 **UI hint:** no
 **Depends on:** Phase 1
-**Requirements:** AUTH-01, AUTH-02, AUTH-03, AUTH-04, DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, OPS-01, OPS-04
+**Requirements:** AUTH-01, AUTH-02, AUTH-03, AUTH-04, DATA-01, DATA-02, DATA-03, DATA-05, DATA-06, OPS-01, OPS-04
 **Success Criteria** (what must be TRUE):
 
-  1. User can sign in through the selected Firebase Auth or Identity Platform path and access protected app routes.
-  2. Backend verifies user tokens and rejects unauthorized access to another user's protected data.
-  3. MongoDB Atlas stores core user/setup/check-in/delivery/audit records through PyMongo Async, with no Motor usage.
-  4. Backend exposes health/readiness checks and local/deployment environment documentation.
+  1. Protected backend writes reject missing, invalid, or expired Firebase tokens and never fall back to `demo_user` outside explicit local/demo seed tooling.
+  2. Backend data access derives owner scope from the verified token subject and prevents one authenticated user from reading or writing another user's records.
+  3. Emma/Daniel demo records are deduped or seeded idempotently, and demo data is separated from real account initialization.
+  4. A newly authenticated real user starts with empty owner-scoped setup, journal, check-in, and audit data while the UI/API handle blank states cleanly.
 
-**Plans:** 3 plans
-
-Plans:
-
-- [ ] 02-01: FastAPI service scaffold, Cloud Run readiness, and environment documentation
-- [ ] 02-02: Firebase/Identity auth integration, actor roles, and protected route enforcement
-- [ ] 02-03: MongoDB Atlas data access, Cloud Storage integration, audit model, and health checks
-
-### Phase 3: Encrypted Legacy Setup Dashboard
-
-**Goal:** Owner can configure encrypted legacy profile, contacts, thresholds, secret phrases, assets, fallback instructions, and social routines through controlled setup flows.
-**Mode:** mvp
-**UI hint:** yes
-**Depends on:** Phase 2
-**Requirements:** SEC-01, SEC-02, SEC-03, SEC-04, SETUP-01, SETUP-02, SETUP-03, SETUP-04, SETUP-05, SETUP-06, SETUP-07, SETUP-08
-**Success Criteria** (what must be TRUE):
-
-  1. User can create, edit, pause, and delete persona, emergency contact, threshold, secret phrase, asset, fallback, and routine setup records.
-  2. Sensitive setup payloads are encrypted before persistence and decrypted only inside controlled backend paths.
-  3. Provider credentials and service secrets are loaded from Secret Manager rather than committed files.
-  4. Dashboard setup completeness updates from real backend records.
-
-**Plans:** 3 plans
-
-Plans:
-
-- [ ] 03-01: KMS-backed encryption service, Secret Manager integration, and no-plaintext logging controls
-- [ ] 03-02: Legacy setup APIs and MongoDB models for persona, contacts, thresholds, secrets, assets, fallback, and routines
-- [ ] 03-03: Dashboard/profile setup UI wiring, edit/pause/delete flows, and completeness computation
-
-### Phase 4: Check-In, Escalation, and Notifications
-
-**Goal:** User can check in, see liveness health, and safely simulate the escalation path from missed check-in through reminders and emergency-contact verification.
-**Mode:** mvp
-**UI hint:** yes
-**Depends on:** Phase 3
-**Requirements:** CHECK-01, CHECK-02, ESC-01, ESC-02, ESC-03, ESC-04, NOTF-01, NOTF-02, NOTF-04, OPS-02
-**Success Criteria** (what must be TRUE):
-
-  1. User can complete a check-in and see updated liveness health and next expected check-in.
-  2. System can simulate healthy, missed, reminded, emergency-contact pending, verified, and delivery-ready states.
-  3. Emergency contact can submit a verification flow before delivery-ready state is reached.
-  4. Scheduled escalation checks are idempotent and notification attempts are recorded with provider status/errors.
-
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
 Plans:
 
 **Wave 1**
 
-- [ ] 04-01-PLAN.md — Check-in API/UI, liveness health, and dashboard state integration
+- [x] 02-01: Firebase token verification, protected API dependency, and no-token rejection tests
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 04-02-PLAN.md — Escalation state machine, simulation controls, and emergency-contact verification flow
+- [x] 02-02: User-scoped persistence, actor isolation, and no `demo_user` write guards
+- [x] 02-03: Demo seed dedupe, blank real-user initialization, and regression coverage
 
-**Wave 3** *(blocked on Wave 2 completion)*
+**Cross-cutting constraints:**
 
-- [ ] 04-03-PLAN.md — Cloud Scheduler/Run Job integration, FCM/email reminders, delivery-attempt records, and retry safety
+- D-01: All protected owner API reads and writes require a verified Firebase ID token. Ordinary API paths must never fall back to demo_user.
 
-### Phase 5: Voice, AI Extraction, and Delivery Demo
+### Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain
 
-**Goal:** User can use real voice/AI assistance to create reviewable setup suggestions, then demonstrate safe recipient unlock and scoped delivery without unverified private release.
+**Goal:** As a hackathon reviewer or operator, I want a visible MongoDB MCP / Agent Builder-backed memory and audit trail, so that StillHere can demonstrate an agent memory/audit path beyond direct driver persistence while keeping sensitive data scoped and reviewable.
 **Mode:** mvp
-**UI hint:** yes
-**Depends on:** Phase 4
-**Requirements:** SEC-05, AI-01, AI-02, AI-03, AI-04, AI-05, AI-06, NOTF-03, DELIV-01, DELIV-02, DELIV-03
+**UI hint:** no
+**Depends on:** Phase 2
+**Requirements:** DATA-02, DATA-05, AI-03, AI-04, AI-05, AI-06, SEC-05, OPS-04
 **Success Criteria** (what must be TRUE):
 
-  1. User can complete a real voice-enabled onboarding or journal flow with transcript/retry/skip/review controls.
-  2. Gemini/Google ADK returns structured suggestions for assets, people, routines, profile facts, and legacy instructions.
-  3. User can accept, edit, reject, or delete AI suggestions before any durable setup write occurs.
-  4. Recipient can open an unlock route and view only scoped delivery preview data after delivery-ready state.
-  5. A phone-call delivery path is demonstrated through Vapi, Retell, or Twilio while preserving provider-neutral domain records.
+  1. The MVP includes a documented Agent Builder or agent-service path that records non-secret memory/audit events through MongoDB MCP-compatible collections or operations.
+  2. Agent memory records are owner-scoped, redact sensitive payloads, and are separate from protected legacy secrets.
+  3. Audit events capture agent proposal, user review, accept/edit/reject decisions, and backend validation before any durable setup write.
+  4. Demo evidence shows MongoDB-backed agent memory/audit behavior clearly enough for competition review, even if later phases expand full voice or delivery automation.
 
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
 Plans:
 
-- [ ] 05-01: Voice onboarding/journal capture, transcript handling, and Cloud Storage artifact flow
-- [ ] 05-02: Google ADK/Gemini extraction, redaction controls, suggestion review UI, and safe memory summaries
-- [ ] 05-03: Recipient unlock, scoped delivery preview, phone-call demo adapter, and delivery audit evidence
+**Wave 1**
+
+- [x] 03-01: MongoDB MCP / Agent Builder evidence design, collections, and local demo path
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 03-02: Agent memory/audit write path with owner scoping, redaction, and backend validation
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 03-03: Review evidence, fixtures, documentation, and regression tests for agent memory/audit behavior
+
+### Phase 4: Implement real Journal system and replace mock Journal placeholders
+
+**Goal:** As a real StillHere owner, I want Journal entries and drafts to come from a shared Google-first voice pipeline and authenticated Journal workflow instead of static mock content, so that speech, transcripts, extracted intents, Journal-confirmed routines, and saved drafts are owner-scoped, persisted, and reusable for onboarding and future voice-first flows.
+**Mode:** mvp
+**UI hint:** yes
+**Depends on:** Phase 3
+**Requirements:** TBD
+**Success Criteria** (what must be TRUE):
+
+  1. The Journal UI no longer shows hard-coded mock draft content as if it were real user data.
+  2. Authenticated owners can create, review, save, and revisit journal drafts or entries through backend APIs scoped to their verified identity.
+  3. New real users start with an empty Journal state, while existing users see only their own saved Journal records.
+  4. Any AI-assisted extraction or draft-review behavior records auditable, non-secret metadata through the existing agent memory/audit path where appropriate.
+  5. The deferred Phase 03.1 Journal routine path is connected: confirming the routine entity in `/journal/new` creates a complete backend-backed `Routine` in the `routines` snapshot field via the current snapshot save contract, and that routine is manageable from the Routines module page.
+  6. STT is implemented through a shared backend voice service abstraction, not a Journal-only helper, with Google as the first provider and deterministic/mock behavior available for local tests.
+  7. The voice abstraction includes a TTS-facing interface boundary even if Phase 4 only wires STT, so onboarding, Journal, and future voice interactions can use the same provider contract.
+
+**Interface carry-forward from Phase 03.1:**
+
+- Source decision: Phase 03.1 D-17/D-18 deferred Journal routine persistence because Journal is still a mock surface.
+- Required Phase 4 connection: map the Journal confirmation UI to the existing `Routine` field contract (`title`, `recipient`, `recipientContactId`, `frequency`, `dateRule`, `channel`, `actionMessage`, `useVoiceClone`, `status`) and persist it through `GET /api/me/bootstrap` / `PUT /api/onboarding/snapshot` owner-scoped snapshot behavior unless Phase 4 deliberately introduces a narrower Journal/Routine API.
+
+**Voice service decision:**
+
+- STT/TTS must be product-level infrastructure because Journal, onboarding, and future agent interactions will all use voice as a primary input/output path.
+- Provider strategy is Google-first for STT and TTS. Phase 4 should design provider interfaces so later fallback providers can be added without changing Journal or onboarding page logic.
+- The Journal implementation should call the shared voice API/service for transcription and then pass the resulting transcript into the existing Gemini/ADK extraction path for semantic reformatting, hashtag/entity tagging, and reviewable setup suggestions.
+
+**Plans:** 4/4 plans complete
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 4 to break down)
+
+### Phase 5: Implement real voice AI onboarding and replace onboarding mock flow
+
+**Goal:** As a first-time StillHere owner, I want onboarding to be a real voice-guided AI setup flow instead of static mock conversation content, so that my spoken setup details can be transcribed, transformed into reviewable suggestions, confirmed or edited by me, and saved into my owner-scoped legacy plan.
+**Mode:** mvp
+**UI hint:** yes
+**Depends on:** Phase 4
+**Requirements:** AI-01, AI-02, SEC-05, SETUP-01
+**Success Criteria** (what must be TRUE):
+
+  1. `/onboarding/live` no longer depends on hard-coded transcript, extraction chips, or review rows for the primary onboarding flow.
+  2. Agent prompts use the shared TTS/provider boundary from Phase 4, with visible transcript text as fallback and accessibility support.
+  3. User speech is captured through the shared STT pipeline and processed by Gemini/Google ADK into structured onboarding suggestions.
+  4. Onboarding suggestions become `agent_proposals` with `source="onboarding_transcript"` and require owner confirm, edit-confirm, or ignore before formal setup writes.
+  5. Confirmed onboarding suggestions appear in `/onboarding/summary` and later in `/profile/plan` through the existing owner-scoped backend snapshot.
+  6. Raw transcripts and sensitive spoken payloads are not persisted in Journal entries, memory chunks, vector indexes, proposals, or audit logs.
+  7. The UI keeps the current StillHere onboarding visual style while replacing mock state with real loading, recording, processing, error, review, and saved states.
+
+**Phase 4 dependency:** Phase 5 must consume the shared Google-first STT/TTS provider contract and agent extraction/review infrastructure established in Phase 4. It should not build a separate onboarding-only voice or LLM stack.
+
+**Owner review boundary:** Elderly owners interact only with simple confirmation sheets/cards. MongoDB MCP remains developer/reviewer evidence infrastructure and is not exposed as an owner workflow.
+
+**Plans:** 5 plans
+
+Plans:
+
+**Wave 0**
+
+- [ ] 05-01-PLAN.md — Wave 0 contracts + failing-test scaffolds (persona type, streaming Protocol + fake, the four Critical gates)
+
+**Wave 1** *(blocked on Wave 0)*
+
+- [ ] 05-02-PLAN.md — Persona proposal slice: review write to singleton profile_settings + review-gate/early-exit gates
+- [ ] 05-03-PLAN.md — Streaming STT provider + onboarding_ai extraction + orchestrator with SEC-05 echo guard
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 05-04-PLAN.md — WebSocket onboarding route (auth + owner isolation + bridge) + TTS cache route
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 05-05-PLAN.md — Real /onboarding/live (streaming + non-blocking TTS + proposal review) + Cloud Run WS config + human verify
 
 ## Progress
 
@@ -153,11 +193,28 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
-| 2. Backend, Auth, and Data Foundation | 0/3 | Not started | - |
-| 3. Encrypted Legacy Setup Dashboard | 0/3 | Not started | - |
-| 4. Check-In, Escalation, and Notifications | 0/3 | Not started | - |
-| 5. Voice, AI Extraction, and Delivery Demo | 0/3 | Not started | - |
+| 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
+| 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
+| 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
+| 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
 
 ## Backlog
 
 Backlog items are tracked separately and may be promoted with `$gsd-review-backlog`.
+
+### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
+
+**Goal:** Align the frontend with the current backend field contract, use backend readiness as source of truth, split profile plan editing into module pages, wire settings/secret fields, and document/test the final interface mapping.
+**Requirements**: TBD
+**Depends on:** Phase 3
+**Status:** Needs Review (manual real Firebase UAT pending after 03.1-06)
+**Plans:** 6/6 plans complete
+
+Plans:
+
+- [x] 03.1-01: Contract baseline and frontend mapping metadata
+- [x] 03.1-02: Backend readiness integration
+- [x] 03.1-03: Dedicated profile plan module pages
+- [x] 03.1-04: Settings and unlock phrase field wiring
+- [x] 03.1-05: Final documentation, contract tests, and E2E verification
+- [x] 03.1-06: UAT gap closure for auth token retest and contact verification UX

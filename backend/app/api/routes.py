@@ -1,30 +1,37 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 
+from app.core.config import get_settings
 from app.core.database import get_database, ping_database
 from app.models.stillhere import (
     APIModel,
-    AuditLogRecord,
+    AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
-    LivenessCheckResponse,
-    LivenessState,
+    JournalCancelResponse,
+    JournalDeleteResponse,
+    JournalEntryListResponse,
+    JournalEntryResponse,
+    JournalProcessResponse,
+    JournalSaveRequest,
+    JournalSaveResponse,
+    PendingProposalListResponse,
+    ProposalReviewRequest,
+    ProposalReviewResponse,
     ReadinessReport,
     SnapshotSaveResponse,
     StillHereSnapshot,
 )
 from app.services.agent import run_onboarding_turn
+from app.services import agent_proposals
+from app.services.actors import ActorContext, require_owner_actor
+from app.services.audit import record_audit_event, request_id_from_headers
 from app.services.current_user import get_current_user_id
-from app.services.liveness import (
-    evaluate_liveness,
-    load_liveness_state,
-    recent_audit_logs,
-    simulate_missed_checkin,
-)
+from app.services import journal_processing, journal_store
 from app.services.readiness import build_readiness_report
-from app.services.snapshot_store import load_snapshot, save_snapshot
+from app.services.snapshot_store import load_snapshot, reset_owner_data, save_snapshot
 
 
 router = APIRouter()
@@ -51,22 +58,55 @@ class SimulateMissedCheckInRequest(APIModel):
 
 @router.get("/health")
 async def health() -> dict[str, object]:
+    settings = get_settings()
+    if not settings.is_mongo_configured:
+        return {"ok": True, "database": "not_configured"}
+
     await ping_database()
     return {"ok": True, "database": "connected"}
 
 
 @router.get("/api/me/bootstrap", response_model=StillHereSnapshot)
-async def bootstrap(user_id: str = Depends(get_current_user_id)) -> StillHereSnapshot:
-    return await load_snapshot(user_id)
+async def bootstrap(actor: ActorContext = Depends(require_owner_actor)) -> StillHereSnapshot:
+    return await load_snapshot(actor.owner_user_id)
+
+
+@router.delete("/api/me/account-data", response_model=AccountDataResetResponse)
+async def delete_account_data(
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> AccountDataResetResponse:
+    user_id = actor.owner_user_id
+    counts = await reset_owner_data(user_id)
+    await record_audit_event(
+        actor=actor,
+        action="account_data.reset",
+        route="/api/me/account-data",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={"deletedCounts": counts},
+    )
+
+    return AccountDataResetResponse(ok=True, userId=user_id, counts=counts)
 
 
 @router.put("/api/onboarding/snapshot", response_model=SnapshotSaveResponse)
 async def put_onboarding_snapshot(
+    request: Request,
     snapshot: StillHereSnapshot,
-    user_id: str = Depends(get_current_user_id)
+    actor: ActorContext = Depends(require_owner_actor)
 ) -> SnapshotSaveResponse:
+    user_id = actor.owner_user_id
     counts = await save_snapshot(user_id, snapshot)
     saved_snapshot = await load_snapshot(user_id)
+    await record_audit_event(
+        actor=actor,
+        action="snapshot.save",
+        route="/api/onboarding/snapshot",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload=snapshot,
+    )
 
     return SnapshotSaveResponse(
         ok=True,
@@ -78,11 +118,14 @@ async def put_onboarding_snapshot(
 
 @router.post("/api/check-ins", response_model=CheckInRecord)
 async def create_check_in(
+    request: Request,
     payload: CheckInCreate,
-    user_id: str = Depends(get_current_user_id)
+    actor: ActorContext = Depends(require_owner_actor)
 ) -> CheckInRecord:
+    user_id = actor.owner_user_id
     db = get_database()
     checked_in_at = payload.checkedInAt or datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
     record = CheckInRecord(
         id=f"checkin_{uuid4().hex}",
         mood=payload.mood,
@@ -91,7 +134,7 @@ async def create_check_in(
     )
     document = record.model_dump(mode="json")
     document["userId"] = user_id
-    document["createdAt"] = datetime.now(timezone.utc)
+    document["createdAt"] = now
 
     await db["checkins"].insert_one(document)
     await db["users"].update_one(
@@ -99,44 +142,25 @@ async def create_check_in(
         {
             "$set": {
                 "lastCheckInAt": checked_in_at,
-                "updatedAt": datetime.now(timezone.utc),
-            }
+                "updatedAt": now,
+            },
+            "$setOnInsert": {
+                "createdAt": now,
+                "firebaseUid": user_id,
+            },
         },
+        upsert=True,
+    )
+    await record_audit_event(
+        actor=actor,
+        action="checkin.create",
+        route="/api/check-ins",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload=payload,
     )
 
     return record
-
-
-@router.get("/api/liveness/state", response_model=LivenessState)
-async def get_liveness_state(
-    user_id: str = Depends(get_current_user_id),
-) -> LivenessState:
-    return await load_liveness_state(user_id)
-
-
-@router.post("/api/agent/liveness-check", response_model=LivenessCheckResponse)
-async def run_liveness_check(
-    user_id: str = Depends(get_current_user_id),
-) -> LivenessCheckResponse:
-    return await evaluate_liveness(user_id)
-
-
-@router.post(
-    "/api/agent/simulate-missed-checkin",
-    response_model=LivenessCheckResponse,
-)
-async def run_simulated_missed_checkin(
-    payload: SimulateMissedCheckInRequest,
-    user_id: str = Depends(get_current_user_id),
-) -> LivenessCheckResponse:
-    return await simulate_missed_checkin(user_id, days_ago=payload.daysAgo)
-
-
-@router.get("/api/audit/recent", response_model=list[AuditLogRecord])
-async def get_recent_audit_logs(
-    user_id: str = Depends(get_current_user_id),
-) -> list[AuditLogRecord]:
-    return await recent_audit_logs(user_id)
 
 
 @router.post("/api/agent/onboarding-turn", response_model=AgentTurnResponse)
@@ -154,10 +178,127 @@ async def onboarding_turn(
         snapshot = await load_snapshot(user_id)
 
     return AgentTurnResponse(reply=reply, added=added, snapshot=snapshot)
+@router.get("/api/journal/entries", response_model=JournalEntryListResponse)
+async def get_journal_entries(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalEntryListResponse:
+    return await journal_store.list_journal_entries(actor.owner_user_id)
+
+
+@router.post("/api/journal/entries/process", response_model=JournalProcessResponse)
+async def process_journal_entry(
+    request: Request,
+    durationMs: int = Form(...),
+    mimeType: str = Form(...),
+    audio: UploadFile = File(...),
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalProcessResponse:
+    return await journal_processing.process_journal_recording(
+        actor=actor,
+        upload_file=audio,
+        duration_ms=durationMs,
+        mime_type=mimeType,
+        request_id=request_id_from_headers(request.headers),
+    )
+
+
+@router.get("/api/journal/entries/{entry_id}", response_model=JournalEntryResponse)
+async def get_journal_entry(
+    entry_id: str,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalEntryResponse:
+    return await journal_store.get_journal_entry(actor.owner_user_id, entry_id)
+
+
+@router.post("/api/journal/entries/{entry_id}/save", response_model=JournalSaveResponse)
+async def save_journal_entry(
+    entry_id: str,
+    payload: JournalSaveRequest,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalSaveResponse:
+    record = await journal_store.save_journal_entry(actor.owner_user_id, entry_id, payload)
+    await record_audit_event(
+        actor=actor,
+        action="journal.save",
+        route="/api/journal/entries/{entry_id}/save",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "proposalCount": len(record.proposalIds),
+            "unresolvedCount": 0,
+            "status": record.status,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalSaveResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        entry=journal_store.public_entry(record),
+    )
+
+
+@router.post("/api/journal/entries/{entry_id}/cancel", response_model=JournalCancelResponse)
+async def cancel_journal_entry(
+    entry_id: str,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalCancelResponse:
+    record = await journal_store.cancel_journal_entry(actor.owner_user_id, entry_id)
+    await record_audit_event(
+        actor=actor,
+        action="journal.cancel",
+        route="/api/journal/entries/{entry_id}/cancel",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "status": record.status,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalCancelResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        journalEntryId=entry_id,
+        status=record.status,
+    )
+
+
+@router.delete("/api/journal/entries/{entry_id}", response_model=JournalDeleteResponse)
+async def delete_journal_entry(
+    entry_id: str,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalDeleteResponse:
+    deleted = await journal_store.delete_journal_entry(actor.owner_user_id, entry_id)
+    await record_audit_event(
+        actor=actor,
+        action="journal.delete",
+        route="/api/journal/entries/{entry_id}",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "deleted": deleted,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalDeleteResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        journalEntryId=entry_id,
+        deleted=deleted,
+    )
 
 
 @router.post("/api/agent/readiness-report", response_model=ReadinessReport)
-async def create_readiness_report(user_id: str = Depends(get_current_user_id)) -> ReadinessReport:
+async def create_readiness_report(
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> ReadinessReport:
+    user_id = actor.owner_user_id
     snapshot = await load_snapshot(user_id)
     report = build_readiness_report(user_id, snapshot)
 
@@ -170,5 +311,40 @@ async def create_readiness_report(user_id: str = Depends(get_current_user_id)) -
             "createdAt": datetime.now(timezone.utc),
         }
     )
+    await record_audit_event(
+        actor=actor,
+        action="agent.readiness_report",
+        route="/api/agent/readiness-report",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "missingItems": [item.code for item in report.missingItems],
+            "riskCount": len(report.risks),
+            "nextActionCount": len(report.nextActions),
+        },
+    )
 
     return report
+
+
+@router.get("/api/agent/proposals", response_model=PendingProposalListResponse)
+async def get_agent_proposals(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> PendingProposalListResponse:
+    proposals = await agent_proposals.list_pending_proposals(actor.owner_user_id)
+    return PendingProposalListResponse(userId=actor.owner_user_id, proposals=proposals)
+
+
+@router.post("/api/agent/proposals/{proposal_id}/review", response_model=ProposalReviewResponse)
+async def review_agent_proposal(
+    proposal_id: str,
+    payload: ProposalReviewRequest,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> ProposalReviewResponse:
+    return await agent_proposals.review_agent_proposal(
+        actor=actor,
+        proposal_id=proposal_id,
+        request=payload,
+        request_id=request_id_from_headers(request.headers),
+    )

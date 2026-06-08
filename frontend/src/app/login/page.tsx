@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { hasCompletedOnboardingForUid } from "@/components/AuthContext";
 
 function GoogleIcon() {
   return (
@@ -51,8 +52,10 @@ export default function LoginPage() {
     try {
       setIsSigningIn(true);
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      router.replace("/home");
+      const credential = await signInWithPopup(auth, provider);
+      router.replace(
+        hasCompletedOnboardingForUid(credential.user.uid) ? "/home" : "/onboarding/live",
+      );
     } catch (error) {
       console.error("Google sign in failed:", error);
       setAuthError("Google sign-in failed. Please try again or use email.");

@@ -24,7 +24,8 @@ import {
   IconBadge,
 } from "@/components/AppUI";
 import { useAuth } from "@/components/AuthContext";
-import { productDisclaimer } from "@/lib/stillhere-demo-data";
+import { ReadinessPanel } from "@/components/ReadinessPanel";
+import { livenessSummary, productDisclaimer } from "@/lib/stillhere-demo-data";
 import type {
   AuditLogRecord,
   LivenessState,
@@ -38,6 +39,7 @@ import {
   simulateMissedCheckIn,
   useStillHereData,
 } from "@/lib/stillhere-data";
+import { useBackendReadiness } from "@/lib/stillhere-readiness";
 
 function getAccountName(user: FirebaseUser | null) {
   if (user?.displayName?.trim()) {
@@ -52,7 +54,7 @@ function getAccountName(user: FirebaseUser | null) {
 }
 
 function getAccountEmail(user: FirebaseUser | null) {
-  return user?.email ?? "Demo account";
+  return user?.email ?? "Local preview";
 }
 
 function getAccountInitial(user: FirebaseUser | null) {
@@ -64,7 +66,7 @@ function getProviderLabel(user: FirebaseUser | null) {
   const providerId = user?.providerData?.[0]?.providerId;
 
   if (!providerId) {
-    return "Demo mode";
+    return "Local preview";
   }
 
   if (providerId === "google.com") {
@@ -78,74 +80,6 @@ function getProviderLabel(user: FirebaseUser | null) {
   return providerId.replace(".com", "");
 }
 
-function getPlanReadiness(data: StillHereData) {
-  const checks = [
-    {
-      label: "Verified emergency contact",
-      ready: data.contacts.some(
-        (contact) =>
-          contact.roles.includes("emergency_contact") &&
-          contact.verified &&
-          Boolean(contact.phone || contact.email || contact.whatsapp),
-      ),
-    },
-    {
-      label: "Protected property or assets",
-      ready: data.assets.some(
-        (asset) =>
-          asset.title.trim() &&
-          (asset.documentsLocation.trim() ||
-            asset.accessDetails.trim() ||
-            asset.notes.trim()),
-      ),
-    },
-    {
-      label: "Digital account recovery notes",
-      ready: data.digitalAccounts.every(
-        (account) =>
-          !account.serviceName.trim() ||
-          account.loginUrl.trim() ||
-          account.recoveryInstructions.trim(),
-      ),
-    },
-    {
-      label: "Bills and subscriptions",
-      ready: data.bills.some(
-        (bill) => bill.serviceName.trim() && bill.notes.trim(),
-      ),
-    },
-    {
-      label: "Assigned personal wishes",
-      ready:
-        data.wishes.length > 0 &&
-        data.wishes.every(
-          (wish) => wish.title.trim() && wish.recipientContactId.trim(),
-        ),
-    },
-    {
-      label: "Future routines reviewed",
-      ready:
-        data.routines.length > 0 &&
-        data.routines.every(
-          (routine) =>
-            routine.title.trim() &&
-            (routine.recipientContactId.trim() || routine.recipient.trim()) &&
-            routine.actionMessage.trim(),
-        ),
-    },
-    {
-      label: "Recipient unlock phrase",
-      ready: data.settings.secretPassphrase.trim().length > 0,
-    },
-  ];
-
-  const readyCount = checks.filter((check) => check.ready).length;
-
-  return {
-    completion: Math.round((readyCount / checks.length) * 100),
-    missing: checks.filter((check) => !check.ready),
-  };
-}
 
 function formatDateTime(value: string | null) {
   if (!value) {
@@ -174,9 +108,11 @@ function livenessTone(state?: LivenessState["state"]) {
   return "neutral";
 }
 
+
 export default function ProfilePage() {
   const { user, logout } = useAuth();
-  const { data } = useStillHereData();
+  const { data, syncStatus } = useStillHereData();
+  const readiness = useBackendReadiness({ syncStatus });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [liveness, setLiveness] = useState<LivenessState | null>(null);
@@ -187,7 +123,6 @@ export default function ProfilePage() {
   const accountEmail = getAccountEmail(user);
   const accountInitial = getAccountInitial(user);
   const providerLabel = getProviderLabel(user);
-  const readiness = getPlanReadiness(data);
   const emergencyContact = data.contacts.find((contact) =>
     contact.roles.includes("emergency_contact"),
   );
@@ -304,7 +239,7 @@ export default function ProfilePage() {
               Account
             </span>
             <span className="mt-1 block text-sm font-bold text-emerald-800">
-              {user?.emailVerified ? "Verified" : user ? "Signed in" : "Demo"}
+              {user?.emailVerified ? "Verified" : user ? "Signed in" : "Local"}
             </span>
           </span>
         </div>
@@ -329,34 +264,14 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="mt-4 flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <p className="font-serif text-4xl font-semibold leading-none text-[var(--ink)]">
-                {readiness.completion}%
-              </p>
-              <p className="mt-1 text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
-                plan readiness
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-bold ${
-                readiness.missing.length
-                  ? "bg-amber-50 text-amber-700"
-                  : "bg-emerald-50 text-emerald-700"
-              }`}
-            >
-              {readiness.missing.length
-                ? `${readiness.missing.length} need attention`
-                : "Ready"}
-            </span>
-          </div>
-          <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-[#efe6f4]">
-            <div
-              aria-label={`${readiness.completion}% legacy plan ready`}
-              className="h-full rounded-full bg-[var(--accent)]"
-              style={{ width: `${readiness.completion}%` }}
-            />
-          </div>
+          <ReadinessPanel
+            className="mt-4"
+            showRefresh={false}
+            state={readiness}
+            surface="bare"
+            title="Backend readiness"
+            variant="compact"
+          />
         </Link>
 
         <AppCard>
@@ -535,10 +450,10 @@ export default function ProfilePage() {
         <div
           aria-labelledby="signout-title"
           aria-modal="true"
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/28 px-5 pb-6 backdrop-blur-sm"
+          className="app-modal-overlay"
           role="dialog"
         >
-          <div className="w-full max-w-[390px] rounded-[var(--radius-xl)] border border-red-100 bg-white p-5 shadow-[0_22px_60px_rgba(80,40,40,0.22)]">
+          <div className="app-confirm-dialog">
             <div className="flex items-start gap-3">
               <IconBadge icon={AlertTriangle} tone="danger" />
               <div className="min-w-0">
@@ -551,7 +466,7 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="app-confirm-actions">
               <AppButton
                 className="w-full"
                 disabled={isSigningOut}

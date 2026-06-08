@@ -24,6 +24,112 @@ test.describe("app shell", () => {
     await expect(page.getByRole("heading", { name: "StillHere" })).toBeVisible();
   });
 
+  test("Google sign-in does not include a demo auth bypass", async () => {
+    const loginSource = await readFile(
+      path.join(process.cwd(), "src/app/login/page.tsx"),
+      "utf8",
+    );
+    const authSource = await readFile(
+      path.join(process.cwd(), "src/components/AuthContext.tsx"),
+      "utf8",
+    );
+    const successSource = await readFile(
+      path.join(process.cwd(), "src/app/onboarding/success/page.tsx"),
+      "utf8",
+    );
+    const dataSource = await readFile(
+      path.join(process.cwd(), "src/lib/stillhere-data.ts"),
+      "utf8",
+    );
+    const readinessSource = await readFile(
+      path.join(process.cwd(), "src/lib/stillhere-readiness.ts"),
+      "utf8",
+    );
+    const secretSource = await readFile(
+      path.join(process.cwd(), "src/app/(main)/profile/secret/page.tsx"),
+      "utf8",
+    );
+
+    expect(loginSource).toContain("signInWithPopup");
+    expect(loginSource).toContain("GoogleAuthProvider");
+    expect(loginSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(loginSource).not.toContain("isDemoAuthMode");
+    expect(authSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(successSource).not.toContain("DEMO_AUTH_USER_ID");
+    expect(successSource).not.toContain("demo_user");
+    expect(dataSource).toContain("BACKEND_AUTH_SESSION_MESSAGE");
+    expect(dataSource).toContain("Missing bearer token");
+    expect(dataSource).toContain("stillHereErrorMessage");
+    expect(readinessSource).toContain("stillHereErrorMessage");
+    expect(secretSource).toContain("const saved = await saveNow()");
+  });
+
+  test("onboarding live keeps reviews inside the conversation flow", async ({ page }) => {
+    await page.goto("/onboarding/live");
+
+    await expect(page.getByRole("heading", { name: "Live Conversation" })).toBeVisible();
+    await expect(page.getByText("Agent is listening")).toBeVisible();
+    await expect(page.getByText("Trusted friend")).toBeVisible();
+
+    await page.getByRole("button", { name: "Review what I said" }).click();
+    await expect(page).toHaveURL(/\/onboarding\/live$/);
+    const peopleDialog = page.getByRole("dialog", {
+      name: "Review the important people in your life",
+    });
+    await expect(peopleDialog).toBeVisible();
+    await peopleDialog.getByRole("button", { name: "Edit details" }).click();
+    await expect(peopleDialog.getByLabel("Primary label")).toHaveValue("Trusted friend");
+    await peopleDialog.getByRole("button", { name: "Keep these people" }).click();
+
+    await expect(page.getByText("Blue folder").first()).toBeVisible();
+    await page.getByRole("button", { name: "Review what I said" }).click();
+    const assetsDialog = page.getByRole("dialog", {
+      name: "Review your assets and clues",
+    });
+    await expect(assetsDialog).toBeVisible();
+    await expect(assetsDialog.getByText("Seattle home")).toBeVisible();
+    await assetsDialog.getByRole("button", { name: "Keep these clues" }).click();
+
+    await expect(page.getByText("Agent is speaking")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review my plan" })).toBeVisible();
+    await page.getByRole("button", { name: "Review my plan" }).click();
+    await expect(page).toHaveURL(/\/onboarding\/summary$/);
+  });
+
+  test("legacy onboarding subroutes redirect into the live conversation host", async ({ page }) => {
+    await page.goto("/onboarding/review");
+    await page.waitForURL(/\/onboarding\/live\?sheet=people$/);
+    await expect(
+      page.getByRole("dialog", { name: "Review the important people in your life" }),
+    ).toBeVisible();
+
+    await page.goto("/onboarding/property");
+    await page.waitForURL(/\/onboarding\/live\?sheet=assets$/);
+    await expect(page.getByRole("dialog", { name: "Review your assets and clues" })).toBeVisible();
+
+    await page.goto("/onboarding/legacy");
+    await page.waitForURL(/\/onboarding\/live\?step=legacy$/);
+    await expect(page.getByText("Blue folder").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review what I said" })).toBeVisible();
+  });
+
+  test("onboarding summary edits stay in-place and back returns to live wrap-up", async ({ page }) => {
+    await page.goto("/onboarding/summary");
+
+    await expect(page.getByRole("heading", { name: "My Legacy Plan" })).toBeVisible();
+    await page.getByRole("button", { name: "Edit important people" }).click();
+    const editor = page.getByRole("dialog", { name: "Edit Important people" });
+    await expect(editor).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding\/summary$/);
+    await expect(editor.getByLabel("Name or label")).toHaveValue("Trusted friend");
+    await editor.getByRole("button", { name: "Done" }).click();
+    await expect(editor).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.waitForURL(/\/onboarding\/live\?step=wrap-up$/);
+    await expect(page.getByRole("button", { name: "Review my plan" })).toBeVisible();
+  });
+
   test.describe("owner route navigation", () => {
     const ownerRoutes = [
       { path: "/home", label: "Check-in" },
@@ -111,37 +217,32 @@ test.describe("app shell", () => {
   });
 
   test("journal opens as a list and composes entries from the floating action", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem("firebase_id_token", "test-token");
+      window.sessionStorage.setItem("firebase_uid", "owner_a");
+    });
+    await page.route("**/api/journal/entries", async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify({ userId: "owner_a", entries: [] }),
+        });
+      }
+    });
+
     await page.goto("/journal");
 
     await expect(page.getByRole("heading", { name: "Journal" })).toBeVisible();
     await expect(page.getByText("A gentle record of your days")).toBeVisible();
-    await expect(page.getByText("The morning felt quiet and kind.")).toBeVisible();
+    await expect(page.getByText("No journal entries yet")).toBeVisible();
+    await expect(page.getByText(/Nothing is sent to AI/i)).toBeVisible();
+    await expect(page.getByText(/Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByText(/遗嘱/)).toHaveCount(0);
 
     await page.getByRole("link", { name: "Create journal entry" }).click();
     await expect(page).toHaveURL(/\/journal\/new$/);
     await expect(page.getByRole("heading", { name: "Record your entry" })).toBeVisible();
-
-    await page.getByRole("button", { name: "Stop recording" }).click();
-    await expect(page.getByRole("heading", { name: "Review your draft" })).toBeVisible();
-    await expect(page.getByText(/遗嘱/)).toHaveCount(0);
-
-    const routineEntity = page.locator(".journal-entity-routine");
-    await expect(routineEntity).toContainText("remember to call David on his birthday");
-
-    const entityStyles = await routineEntity.evaluate((element) => {
-      const styles = window.getComputedStyle(element);
-
-      return {
-        boxDecorationBreak:
-          styles.getPropertyValue("box-decoration-break") ||
-          styles.getPropertyValue("-webkit-box-decoration-break"),
-        display: styles.display,
-      };
-    });
-
-    expect(entityStyles.display).toBe("inline");
-    expect(entityStyles.boxDecorationBreak).toContain("clone");
+    await expect(page.getByText(/David|Seattle|house-in-seattle/i)).toHaveCount(0);
   });
 
   test("dashboard redirects to the profile account hub", async ({ page }) => {
@@ -161,7 +262,7 @@ test.describe("app shell", () => {
 
     await page.goto("/dashboard/routines");
     await page.waitForURL(/\/profile\/plan$/);
-    await expect(page.getByText(/Future routines/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Future routines" })).toBeVisible();
   });
 
   test("profile shows account identity and plan entry points", async ({ page }) => {
@@ -171,11 +272,13 @@ test.describe("app shell", () => {
     await expect(page.getByRole("heading", { name: /Account identity/i })).toHaveCount(0);
     await expect(page.getByText(/Legacy setup/i)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /StillHere owner/i })).toBeVisible();
-    await expect(page.getByText("Demo account")).toBeVisible();
+    await expect(page.getByText("Local preview").first()).toBeVisible();
+    await expect(page.getByText(/Demo account|Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /My Legacy Plan/i })).toHaveAttribute(
       "href",
       "/profile/plan",
     );
+    await expect(page.getByText(/Backend readiness/i)).toBeVisible();
     await expect(page.getByText(/Emergency contact/i)).toBeVisible();
     await expect(page.getByText(/Delivery remains locked/i)).toBeVisible();
     await expect(page.getByRole("link", { name: /API usage/i })).toHaveCount(0);
@@ -186,7 +289,22 @@ test.describe("app shell", () => {
     await page.goto("/profile");
 
     await page.getByRole("button", { name: /^Sign out$/ }).click();
-    await expect(page.getByRole("dialog", { name: /Sign out/i })).toBeVisible();
+    const overlay = page.locator(".app-modal-overlay");
+    const dialog = page.getByRole("dialog", { name: /Sign out/i });
+    const panel = overlay.locator(".app-confirm-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(overlay).toHaveCSS("position", "fixed");
+
+    const dialogLayout = await panel.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+
+      return {
+        centerY: rect.top + rect.height / 2,
+        viewportCenterY: window.innerHeight / 2,
+      };
+    });
+
+    expect(Math.abs(dialogLayout.centerY - dialogLayout.viewportCenterY)).toBeLessThanOrEqual(3);
 
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("dialog", { name: /Sign out/i })).toHaveCount(0);
@@ -199,6 +317,31 @@ test.describe("app shell", () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
+  test("account settings reset action requires confirmation", async ({ page }) => {
+    await page.goto("/profile/settings");
+
+    await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(page.getByLabel("Language")).toHaveValue("English (US)");
+    await expect(page.getByRole("group", { name: "Check-in frequency" })).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Emergency verification threshold" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Voice clone consent" })).toBeVisible();
+    await expect(page.getByText(/Active|Needs setup|Paused/).first()).toBeVisible();
+    await expect(page.getByText("36% used")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Reset account data" })).toBeVisible();
+    await page.getByRole("button", { name: "Reset account data" }).click();
+
+    const overlay = page.locator(".app-modal-overlay");
+    const dialog = page.getByRole("dialog", { name: /Reset account data/i });
+    await expect(dialog).toBeVisible();
+    await expect(overlay).toHaveCSS("position", "fixed");
+    await expect(dialog).toContainText("Your Google account is not deleted.");
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("profile plan is the permanent legacy plan hub", async ({ page }) => {
     await page.goto("/profile");
 
@@ -207,20 +350,114 @@ test.describe("app shell", () => {
     await expect(
       page.getByRole("heading", { name: "My Legacy Plan" }),
     ).toBeVisible();
+    await expect(page.getByText(/Backend readiness/i)).toBeVisible();
+    await expect(
+      page.getByText(/Readiness unavailable|Loading readiness/i).first(),
+    ).toBeVisible();
     await expect(page.getByText(/Setup progress/i)).toHaveCount(0);
     await expect(page.getByText(/Agent is listening/i)).toHaveCount(0);
-    await expect(page.getByText(/Future routines/i)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Future routines" })).toBeVisible();
+    await expect(page.getByText("Add your first trusted person")).toBeVisible();
+    await expect(page.getByText("No digital accounts yet")).toBeVisible();
+    await expect(page.getByText(/Emma|Daniel|demo_user/i)).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 
     await page.getByRole("button", { name: /Edit important people/i }).click();
-    const editor = page.getByRole("dialog", { name: /Edit Important people/i });
-    await expect(editor).toBeVisible();
-    await editor.getByLabel("Name").first().fill("Lily Chen");
-    await editor.getByRole("button", { name: "Done" }).click();
-    await expect(editor).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile\/plan\/people$/);
+    await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page).toHaveURL(/\/profile$/);
+    await page.getByRole("link", { name: "Back" }).click();
+    await expect(page).toHaveURL(/\/profile\/plan$/);
+  });
+
+  test("profile plan module routes render backend-backed editors", async ({ page }) => {
+    const modules = [
+      {
+        path: "/profile/plan/people",
+        heading: "People",
+        add: "Add person",
+        field: "No trusted people yet",
+      },
+      {
+        path: "/profile/plan/assets",
+        heading: "Assets",
+        add: "Add asset",
+        field: "No assets yet",
+      },
+      {
+        path: "/profile/plan/digital-accounts",
+        heading: "Digital Accounts",
+        add: "Add digital account",
+        field: "No digital accounts yet",
+      },
+      {
+        path: "/profile/plan/bills",
+        heading: "Bills",
+        add: "Add bill",
+        field: "No bills or subscriptions yet",
+      },
+      {
+        path: "/profile/plan/routines",
+        heading: "Routines",
+        add: "Add routine",
+        field: "No future routines yet",
+      },
+      {
+        path: "/profile/plan/wishes",
+        heading: "Wishes",
+        add: "Add wish",
+        field: "No personal wishes yet",
+      },
+    ];
+
+    for (const planModule of modules) {
+      await page.goto(planModule.path);
+      await expect(
+        page.getByRole("heading", { name: planModule.heading, exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: planModule.add }).first()).toBeVisible();
+      await expect(page.getByText(planModule.field)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Back" })).toBeVisible();
+    }
+
+    await page.goto("/profile/plan/assets");
+    await page.getByRole("button", { name: "Add asset" }).first().click();
+    await expect(
+      page.locator("select").first().locator("option", { hasText: "Crypto Wallet" }),
+    ).toHaveCount(0);
+
+    await page.goto("/profile/plan/digital-accounts");
+    await expect(page.getByText(/Crypto belongs in Digital Accounts/i)).toBeVisible();
+  });
+
+  test("people module does not expose owner-editable contact verification", async () => {
+    const peopleSource = await readFile(
+      path.join(process.cwd(), "src/app/(main)/profile/plan/people/page.tsx"),
+      "utf8",
+    );
+
+    expect(peopleSource).toContain('label="Name"');
+    expect(peopleSource).toContain('label="Relationship"');
+    expect(peopleSource).toContain('label="Roles"');
+    expect(peopleSource).toContain('label="Note"');
+    expect(peopleSource).not.toContain("Contact verified");
+    expect(peopleSource).not.toContain('label="Verified"');
+    expect(peopleSource).not.toContain("updateContact(contact.id, { verified })");
+    expect(peopleSource).not.toContain("ModuleToggle");
+  });
+
+  test("unlock phrase only saves from explicit update action", async ({ page }) => {
+    await page.goto("/profile/secret");
+
+    await expect(
+      page.getByRole("heading", { name: "Unlock phrase", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/Typing here does not save/i)).toBeVisible();
+    const input = page.locator('input[type="text"]');
+    await input.fill("open sesame");
+    await expect(page.getByText("Unsaved draft")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Update phrase" })).toBeEnabled();
   });
 
   test("profile summary compatibility route redirects to the plan hub", async ({ page }) => {
