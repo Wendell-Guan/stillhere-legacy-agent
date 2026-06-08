@@ -51,9 +51,6 @@ export default function OnboardingSuccessPage() {
             <ArrowRight size={24} strokeWidth={2.4} />
           </Link>
 
-          <Link className="allset-later" href="/home">
-            I&apos;ll add more later
-          </Link>
         </div>
       </section>
     </main>
