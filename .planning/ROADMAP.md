@@ -14,7 +14,7 @@ StillHere's roadmap is now being managed manually to match the team's actual col
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
 - [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
 - [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
-- [ ] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence.
+- [x] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence. (completed 2026-06-08)
 - [ ] **Phase 5: Implement real voice AI onboarding and replace onboarding mock flow** - Replace the current hard-coded onboarding conversation with an authenticated voice-guided AI setup flow that uses shared STT/TTS infrastructure, owner review gates, and backend-backed setup persistence.
 
 ## Phase Details
@@ -137,7 +137,7 @@ Plans:
 - Provider strategy is Google-first for STT and TTS. Phase 4 should design provider interfaces so later fallback providers can be added without changing Journal or onboarding page logic.
 - The Journal implementation should call the shared voice API/service for transcription and then pass the resulting transcript into the existing Gemini/ADK extraction path for semantic reformatting, hashtag/entity tagging, and reviewable setup suggestions.
 
-**Plans:** 0/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 
@@ -195,7 +195,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | 1. UI Foundation and Product Shell | 3/3 | Complete   | 2026-06-06 |
 | 2. Authenticated Account Isolation and Clean User Data | 3/3 | Complete   | 2026-06-07 |
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
-| 4. Implement real Journal system and replace mock Journal placeholders | 0/4 | Planned    |  |
+| 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
 
 ## Backlog

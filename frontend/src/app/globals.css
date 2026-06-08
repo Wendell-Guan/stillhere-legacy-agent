@@ -660,6 +660,100 @@ button {
   color: #9a7932;
 }
 
+.journal-empty-state {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 48px 8px 32px;
+  text-align: center;
+}
+
+.journal-empty-icon {
+  align-items: center;
+  background: rgba(238, 230, 255, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 12px 28px rgba(135, 81, 181, 0.12);
+  color: var(--accent);
+  display: flex;
+  height: 72px;
+  justify-content: center;
+  width: 72px;
+}
+
+.journal-empty-title {
+  color: var(--ink);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0;
+  max-width: 220px;
+}
+
+.journal-empty-body {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.52;
+  margin: 0;
+  max-width: 272px;
+}
+
+.journal-empty-action {
+  background: linear-gradient(180deg, #a98df8, #7c62ea);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 13px 26px rgba(123, 91, 224, 0.26);
+  color: #fff;
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 800;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 4px;
+  min-height: 50px;
+  padding: 0 28px;
+  text-decoration: none;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+  width: 100%;
+  max-width: 280px;
+  align-items: center;
+}
+
+.journal-empty-action:hover {
+  box-shadow: 0 16px 32px rgba(123, 91, 224, 0.34);
+  transform: translateY(-1px);
+}
+
+.journal-error-state {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(222, 210, 240, 0.6);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 18px;
+  text-align: center;
+}
+
+.journal-error-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.journal-error-message {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+  word-break: break-word;
+}
+
 /* === LOGIN PAGE LEGACY STYLES === */
 .login-page {
   align-items: flex-start;

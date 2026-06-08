@@ -85,6 +85,7 @@ The existing frontend is a Next.js reference with a login screen and mood check-
 | Keep real authenticated accounts blank by default | Old sample records must not pollute real owner data or upload from browser storage | Phase 2 blank backend/frontend state and cleanup tooling verified |
 | Keep MongoDB MCP out of the elderly-owner workflow | MCP is useful for reviewer/developer inspection, but owners need simple cards rather than database tooling | Phase 3 runbook and evidence scripts verified |
 | Require owner review before AI suggestions become setup records | Agent extraction can propose contacts, assets, and routines, but durable setup writes must wait for confirm/edit-confirm plus backend validation | Phase 3 proposal review endpoints and tests verified |
+| Build voice as a shared Google-first STT/TTS service abstraction | Journal, onboarding, and future agent interactions all need voice, so STT/TTS must not be page-specific plumbing | Phase 4 planning input |
 
 ## Evolution
 

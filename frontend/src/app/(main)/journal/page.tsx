@@ -70,31 +70,36 @@ export default function JournalPage() {
 
       <div className="journal-list">
         {loading ? (
-          <section className="journal-card journal-theme-lavender">
-            <p className="journal-date">Loading journal entries</p>
-          </section>
-        ) : error ? (
-          <section className="journal-card journal-theme-lavender">
-            <p className="journal-date">Journal unavailable</p>
-            <p className="journal-excerpt">{error}</p>
-          </section>
-        ) : entries.length === 0 ? (
-          <section className="journal-card journal-theme-lavender">
-            <div className="journal-card-copy">
-              <p className="journal-date">No journal entries yet</p>
-              <p className="journal-excerpt">
-                Record a note when you are ready. Nothing is sent to AI or saved
-                as a legacy instruction until you review it.
-              </p>
+          <div className="journal-empty-state">
+            <div className="journal-empty-icon">
+              <Leaf aria-hidden="true" size={30} strokeWidth={1.7} />
             </div>
+            <p className="journal-empty-body">Loading your journal…</p>
+          </div>
+        ) : error ? (
+          <div className="journal-error-state">
+            <p className="journal-error-label">Journal unavailable</p>
+            <p className="journal-error-message">{error}</p>
+          </div>
+        ) : entries.length === 0 ? (
+          <div className="journal-empty-state">
+            <div className="journal-empty-icon">
+              <Leaf aria-hidden="true" size={30} strokeWidth={1.7} />
+            </div>
+            <h2 className="journal-empty-title">Your journal begins here</h2>
+            <p className="journal-empty-body">
+              Speak freely. Nothing is saved as a legacy instruction until you
+              review and approve it.
+            </p>
             <Link
               aria-label="New journal entry"
-              className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full bg-[var(--accent)] px-4 text-sm font-bold text-white"
+              className="journal-empty-action"
               href="/journal/new"
             >
-              New journal entry
+              <Plus aria-hidden="true" size={18} />
+              Start your first entry
             </Link>
-          </section>
+          </div>
         ) : (
           entries.map((entry) => (
             <article className="journal-card journal-theme-lavender" key={entry.id}>
