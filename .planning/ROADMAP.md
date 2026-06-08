@@ -160,11 +160,16 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 
 ### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
 
-**Goal:** [Urgent work - to be planned]
+**Goal:** Align the frontend with the current backend field contract, use backend readiness as source of truth, split profile plan editing into module pages, wire settings/secret fields, and document/test the final interface mapping.
 **Requirements**: TBD
 **Depends on:** Phase 3
-**Plans:** 4/5 plans executed
+**Status:** Complete (completed 2026-06-08)
+**Plans:** 5/5 plans complete
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 03.1 to break down)
+- [x] 03.1-01: Contract baseline and frontend mapping metadata
+- [x] 03.1-02: Backend readiness integration
+- [x] 03.1-03: Dedicated profile plan module pages
+- [x] 03.1-04: Settings and unlock phrase field wiring
+- [x] 03.1-05: Final documentation, contract tests, and E2E verification
