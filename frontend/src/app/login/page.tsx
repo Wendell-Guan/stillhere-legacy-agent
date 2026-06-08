@@ -6,6 +6,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import {
+  DEMO_AUTH_USER_ID,
+  hasCompletedOnboardingForUid,
+  isDemoAuthMode,
+} from "@/components/AuthContext";
 
 function GoogleIcon() {
   return (
@@ -43,6 +48,13 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setAuthError(null);
 
+    if (isDemoAuthMode) {
+      router.replace(
+        hasCompletedOnboardingForUid(DEMO_AUTH_USER_ID) ? "/home" : "/onboarding/live",
+      );
+      return;
+    }
+
     if (!isFirebaseConfigured || !auth) {
       setAuthError("Google sign-in is not configured in this environment.");
       return;
@@ -51,7 +63,10 @@ export default function LoginPage() {
     try {
       setIsSigningIn(true);
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const credential = await signInWithPopup(auth, provider);
+      router.replace(
+        hasCompletedOnboardingForUid(credential.user.uid) ? "/home" : "/onboarding/live",
+      );
     } catch (error) {
       console.error("Google sign in failed:", error);
       setAuthError("Google sign-in failed. Please try again or use email.");

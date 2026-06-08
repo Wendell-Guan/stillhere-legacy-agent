@@ -28,8 +28,9 @@ const publicPaths = new Set([
   "/verify-death",
 ]);
 
+export const DEMO_AUTH_USER_ID = "demo_user";
 const onboardedKey = (uid: string) => `stillhere_onboarded_${uid}`;
-const isDemoAuth = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
+export const isDemoAuthMode = process.env.NEXT_PUBLIC_AUTH_DEMO_MODE === "true";
 
 export const markOnboarded = (uid: string) => {
   try {
@@ -47,26 +48,30 @@ export const clearOnboarded = (uid: string) => {
   }
 };
 
-// Decide whether a signed-in user should land on /home or be sent through onboarding.
-// Source of truth is the explicit completion flag set when the user reaches the
-// onboarding success screen. No flag => they have not finished onboarding yet.
-const hasCompletedOnboarding = (user: User): boolean => {
+export const hasCompletedOnboardingForUid = (uid: string): boolean => {
   try {
-    return Boolean(localStorage.getItem(onboardedKey(user.uid)));
+    return Boolean(localStorage.getItem(onboardedKey(uid)));
   } catch {
     return false;
   }
 };
 
+// Decide whether a signed-in user should land on /home or be sent through onboarding.
+// Source of truth is the explicit completion flag set when the user reaches the
+// onboarding success screen. No flag => they have not finished onboarding yet.
+const hasCompletedOnboarding = (user: User): boolean => {
+  return hasCompletedOnboardingForUid(user.uid);
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(isFirebaseConfigured && !isDemoAuth);
+  const [loading, setLoading] = useState(isFirebaseConfigured && !isDemoAuthMode);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (isDemoAuth) {
+    if (isDemoAuthMode) {
       sessionStorage.removeItem("firebase_id_token");
       sessionStorage.removeItem("firebase_uid");
       return;
@@ -106,7 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    if (isDemoAuth) return;
+    if (isDemoAuthMode) return;
     if (!isFirebaseConfigured) return;
     if (loading) return;
 
@@ -123,7 +128,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     setLoading(true);
     try {
-      if (isDemoAuth) {
+      if (isDemoAuthMode) {
         setUser(null);
         setToken(null);
         sessionStorage.removeItem("firebase_id_token");

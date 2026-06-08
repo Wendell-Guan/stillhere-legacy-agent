@@ -3,7 +3,12 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Leaf } from "lucide-react";
-import { markOnboarded, useAuth } from "@/components/AuthContext";
+import {
+  DEMO_AUTH_USER_ID,
+  isDemoAuthMode,
+  markOnboarded,
+  useAuth,
+} from "@/components/AuthContext";
 
 export default function OnboardingSuccessPage() {
   const { user } = useAuth();
@@ -11,6 +16,8 @@ export default function OnboardingSuccessPage() {
   useEffect(() => {
     if (user) {
       markOnboarded(user.uid);
+    } else if (isDemoAuthMode) {
+      markOnboarded(DEMO_AUTH_USER_ID);
     }
   }, [user]);
 

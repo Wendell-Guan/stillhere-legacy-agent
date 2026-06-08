@@ -24,6 +24,19 @@ test.describe("app shell", () => {
     await expect(page.getByRole("heading", { name: "StillHere" })).toBeVisible();
   });
 
+  test("demo Google sign-in enters onboarding or home", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: /Continue with Google/i }).click();
+    await expect(page).toHaveURL(/\/onboarding\/live$/);
+
+    await page.goto("/login");
+    await page.evaluate(() => {
+      localStorage.setItem("stillhere_onboarded_demo_user", "1");
+    });
+    await page.getByRole("button", { name: /Continue with Google/i }).click();
+    await expect(page).toHaveURL(/\/home$/);
+  });
+
   test("onboarding live keeps reviews inside the conversation flow", async ({ page }) => {
     await page.goto("/onboarding/live");
 
