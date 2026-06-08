@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 02 complete and verified
-last_updated: "2026-06-08T03:23:35.732Z"
+last_updated: "2026-06-08T03:32:07.850Z"
 last_activity: 2026-06-08
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 14
-  completed_plans: 12
+  completed_plans: 13
   percent: 60
 ---
 
@@ -30,7 +30,7 @@ Plan: 2 of 5
 Status: Ready to execute
 Last activity: 2026-06-08
 
-Progress: [█████████░] 86%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -66,6 +66,7 @@ Progress: [█████████░] 86%
 | Phase 03.1 P01 | 10 min | 3 tasks | 3 files |
 | Phase 03.1 P02 | 6 min | 3 tasks | 4 files |
 | Phase 03.1 P04 | 4 min | 3 tasks | 2 files |
+| Phase 03.1 P03 | 8 min | 4 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -83,6 +84,7 @@ Recent decisions affecting current work:
 - Phase 2 prioritizes real account isolation: verified Firebase tokens, no unauthenticated `demo_user` writes, demo-data dedupe, and blank initial data for real users.
 - Phase 3 prioritizes MongoDB MCP / Agent Builder evidence for agent memory and audit behavior.
 - Phase 4 will replace the current mock Journal flow with real authenticated, owner-scoped journal behavior.
+- Phase 4 voice implementation must be a shared STT/TTS service abstraction for Journal, onboarding, and future voice-first flows, with Google as the first provider.
 
 ### Roadmap Evolution
 
@@ -91,6 +93,7 @@ Recent decisions affecting current work:
 - Phase 03.1 inserted after Phase 3: Frontend/backend interface synchronization and readiness contract alignment (URGENT)
 - Phase 4 added: Implement real Journal system and replace mock Journal placeholders
 - Phase 4 edited: added Phase 03.1 Journal routine persistence carry-forward
+- Phase 4 edited: added Google-first shared STT/TTS service abstraction requirement
 
 ### Pending Todos
 
@@ -100,7 +103,7 @@ Recent decisions affecting current work:
 ### Blockers/Concerns
 
 - Later phase boundaries beyond Phase 4 remain intentionally unset and will be added manually when ready.
-- Voice provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term.
+- Phone-call provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term. STT/TTS provider strategy is Google-first.
 - Encryption implementation detail remains open for future backend/security planning.
 
 ### Quick Tasks Completed

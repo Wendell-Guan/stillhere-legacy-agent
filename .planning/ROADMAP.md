@@ -110,7 +110,7 @@ Plans:
 
 ### Phase 4: Implement real Journal system and replace mock Journal placeholders
 
-**Goal:** As a real StillHere owner, I want Journal entries and drafts to come from the real authenticated journal workflow instead of static mock content, so that notes, extracted intents, Journal-confirmed routines, and saved drafts are owner-scoped, persisted, and ready for later legacy setup flows.
+**Goal:** As a real StillHere owner, I want Journal entries and drafts to come from a shared Google-first voice pipeline and authenticated Journal workflow instead of static mock content, so that speech, transcripts, extracted intents, Journal-confirmed routines, and saved drafts are owner-scoped, persisted, and reusable for onboarding and future voice-first flows.
 **Mode:** mvp
 **UI hint:** yes
 **Depends on:** Phase 3
@@ -122,11 +122,19 @@ Plans:
   3. New real users start with an empty Journal state, while existing users see only their own saved Journal records.
   4. Any AI-assisted extraction or draft-review behavior records auditable, non-secret metadata through the existing agent memory/audit path where appropriate.
   5. The deferred Phase 03.1 Journal routine path is connected: confirming the routine entity in `/journal/new` creates a complete backend-backed `Routine` in the `routines` snapshot field via the current snapshot save contract, and that routine is manageable from the Routines module page.
+  6. STT is implemented through a shared backend voice service abstraction, not a Journal-only helper, with Google as the first provider and deterministic/mock behavior available for local tests.
+  7. The voice abstraction includes a TTS-facing interface boundary even if Phase 4 only wires STT, so onboarding, Journal, and future voice interactions can use the same provider contract.
 
 **Interface carry-forward from Phase 03.1:**
 
 - Source decision: Phase 03.1 D-17/D-18 deferred Journal routine persistence because Journal is still a mock surface.
 - Required Phase 4 connection: map the Journal confirmation UI to the existing `Routine` field contract (`title`, `recipient`, `recipientContactId`, `frequency`, `dateRule`, `channel`, `actionMessage`, `useVoiceClone`, `status`) and persist it through `GET /api/me/bootstrap` / `PUT /api/onboarding/snapshot` owner-scoped snapshot behavior unless Phase 4 deliberately introduces a narrower Journal/Routine API.
+
+**Voice service decision:**
+
+- STT/TTS must be product-level infrastructure because Journal, onboarding, and future agent interactions will all use voice as a primary input/output path.
+- Provider strategy is Google-first for STT and TTS. Phase 4 should design provider interfaces so later fallback providers can be added without changing Journal or onboarding page logic.
+- The Journal implementation should call the shared voice API/service for transcription and then pass the resulting transcript into the existing Gemini/ADK extraction path for semantic reformatting, hashtag/entity tagging, and reviewable setup suggestions.
 
 **Plans:** 0 plans
 
@@ -155,7 +163,7 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 **Goal:** [Urgent work - to be planned]
 **Requirements**: TBD
 **Depends on:** Phase 3
-**Plans:** 3/5 plans executed
+**Plans:** 4/5 plans executed
 
 Plans:
 
