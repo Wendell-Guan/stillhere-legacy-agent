@@ -1,0 +1,89 @@
+{
+  "phase": "03.1",
+  "phase_name": "Frontend/backend interface synchronization and readiness contract alignment",
+  "timestamp": "2026-06-07T19:06:04-04:00",
+  "areas_completed": [
+    "Backend readiness display and refresh behavior"
+  ],
+  "areas_remaining": [
+    "Frontend field and UI coverage",
+    "Settings and user preferences wiring",
+    "Journal routine persistence",
+    "Source-of-truth contract tests and documentation"
+  ],
+  "decisions": {
+    "Backend readiness display and refresh behavior": [
+      {
+        "question": "Where should frontend show backend readiness versus local setup progress?",
+        "answer": "Profile and Legacy Plan both use backend readiness. Onboarding can keep local setup progress, but must not label it readiness.",
+        "options_presented": [
+          "Profile + Legacy Plan use backend readiness",
+          "Only Profile uses backend readiness",
+          "Create a dedicated reusable readiness component"
+        ]
+      },
+      {
+        "question": "When should backend readiness refresh?",
+        "answer": "Refresh on Profile/Legacy Plan page load and after successful snapshot save. Do not refresh on every field change.",
+        "options_presented": [
+          "Page load + save success refresh",
+          "Only page load",
+          "Every field change"
+        ]
+      },
+      {
+        "question": "How should frontend behave if backend readiness request fails?",
+        "answer": "Show Readiness unavailable. If a previous successful result exists, keep it visible and mark it stale. Do not fall back to local readiness logic.",
+        "options_presented": [
+          "Show unavailable and keep stale last result",
+          "Fall back to local setup progress",
+          "Hide readiness block"
+        ]
+      },
+      {
+        "question": "How much readiness report detail should be shown?",
+        "answer": "Use layered display: top-level completionScore, 1-3 highest-priority nextActions, expandable missingItems and risks.",
+        "options_presented": [
+          "Layered display",
+          "Show all report detail",
+          "Only score and CTA"
+        ]
+      }
+    ],
+    "Frontend field and UI coverage": [
+      {
+        "question": "How should Phase 03.1 handle the large backend snapshot field set in frontend UI?",
+        "answer": "Use a long-term module-page structure: /profile/plan stays as the summary/readiness hub, while specific entities are managed on dedicated module pages. Avoid flattening all fields into one LegacySummary modal.",
+        "options_presented": [
+          "Current fields complete in details UI with type-aware Asset copy",
+          "Upgrade backend schema for true typed assets",
+          "Split module management pages",
+          "Only write the discussion conclusion"
+        ]
+      },
+      {
+        "question": "Which module pages should Phase 03.1 create or align?",
+        "answer": "Create or align full current-entity module pages for people, assets, digital accounts, bills, routines, and wishes. Each page should provide an edit entry for all current backend-supported fields for that entity.",
+        "options_presented": [
+          "Full existing entity pages",
+          "Prioritize assets/accounts/bills/routines",
+          "Only module route skeletons",
+          "Also expand backend typed asset schema"
+        ]
+      }
+    ]
+  },
+  "deferred_ideas": [],
+  "canonical_refs": [
+    ".planning/ROADMAP.md",
+    ".planning/PROJECT.md",
+    ".planning/REQUIREMENTS.md",
+    "Documents/BACKEND_API.md",
+    "backend/app/api/routes.py",
+    "backend/app/models/stillhere.py",
+    "backend/app/services/readiness.py",
+    "frontend/src/lib/stillhere-data.ts",
+    "frontend/src/app/(main)/profile/page.tsx",
+    "frontend/src/components/LegacySummary.tsx"
+  ]
+}
