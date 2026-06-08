@@ -74,6 +74,9 @@ class Settings(BaseModel):
     journal_ai_max_output_tokens: int = Field(
         default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "8192"))
     )
+    admin_uids: list[str] = Field(
+        default_factory=lambda: _csv_env("ADMIN_UIDS", "")
+    )
     cors_origins: list[str] = Field(
       default_factory=lambda: _csv_env(
           "CORS_ORIGINS",

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.admin import router as admin_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.database import close_mongo_client, ensure_indexes
@@ -37,6 +38,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(router)
+    app.include_router(admin_router)
     return app
 
 

@@ -25,8 +25,12 @@ LivenessStateValue = Literal[
     "AT_RISK",
     "UNRESPONSIVE",
     "VERIFYING",
-    "LEGACY_MODE_READY",
+    "CONFIRMED_UNAVAILABLE",
+    "LEGACY_EXECUTION_READY",
+    "EXECUTING",
+    "ESCALATED",
     "PAUSED",
+    "ARCHIVED",
 ]
 LivenessRiskLevel = Literal["none", "low", "medium", "high"]
 EvidenceSource = Literal[

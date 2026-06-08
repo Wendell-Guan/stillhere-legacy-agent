@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Leaf, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
@@ -102,8 +103,11 @@ export default function JournalPage() {
   return (
     <AppScreen aria-label="Journal entries">
       <AppHeader
-        icon={Leaf}
-        iconLabel="Journal themes"
+        action={
+          <button aria-label="StillHere" className="app-header-action" type="button">
+            <Image alt="StillHere" height={28} src="/assets/stillhere-logo-ai.png" width={28} />
+          </button>
+        }
         subtitle="A gentle record of your days"
         title="Journal"
       />
@@ -114,7 +118,7 @@ export default function JournalPage() {
         {loading ? (
           <div className="journal-empty-state">
             <div className="journal-empty-icon">
-              <Leaf aria-hidden="true" size={30} strokeWidth={1.7} />
+              <Image alt="" aria-hidden="true" height={36} src="/assets/stillhere-logo-ai.png" width={36} />
             </div>
             <p className="journal-empty-body">Loading your journal…</p>
           </div>
@@ -126,7 +130,7 @@ export default function JournalPage() {
         ) : entries.length === 0 ? (
           <div className="journal-empty-state">
             <div className="journal-empty-icon">
-              <Leaf aria-hidden="true" size={30} strokeWidth={1.7} />
+              <Image alt="" aria-hidden="true" height={36} src="/assets/stillhere-logo-ai.png" width={36} />
             </div>
             <h2 className="journal-empty-title">Your journal begins here</h2>
             <p className="journal-empty-body">

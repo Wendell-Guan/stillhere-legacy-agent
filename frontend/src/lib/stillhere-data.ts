@@ -433,7 +433,7 @@ export function stillHereErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Backend is unavailable";
 }
 
-async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
+export async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T> {
   const { authToken, ...requestInit } = init ?? {};
   const headers = new Headers(requestInit.headers);
 
