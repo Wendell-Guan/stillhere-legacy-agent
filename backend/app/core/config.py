@@ -38,6 +38,35 @@ class Settings(BaseModel):
     stillhere_vector_search_index: str = Field(
         default_factory=lambda: os.getenv("STILLHERE_VECTOR_SEARCH_INDEX", "stillhere_memory_vector_v1")
     )
+    google_cloud_project: str = Field(default_factory=lambda: os.getenv("GOOGLE_CLOUD_PROJECT", ""))
+    stillhere_speech_location: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_LOCATION", "global")
+    )
+    stillhere_speech_recognizer: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_RECOGNIZER", "")
+    )
+    stillhere_speech_model: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_SPEECH_MODEL", "latest_long")
+    )
+    stillhere_speech_language_codes: list[str] = Field(
+        default_factory=lambda: _csv_env("STILLHERE_SPEECH_LANGUAGE_CODES", "en-US")
+    )
+    stillhere_audio_bucket: str = Field(default_factory=lambda: os.getenv("STILLHERE_AUDIO_BUCKET", ""))
+    stillhere_audio_temp_ttl_days: int = Field(
+        default_factory=lambda: int(os.getenv("STILLHERE_AUDIO_TEMP_TTL_DAYS", "7"))
+    )
+    stillhere_voice_consent_version: str = Field(
+        default_factory=lambda: os.getenv("STILLHERE_VOICE_CONSENT_VERSION", "voice-consent.v1")
+    )
+    journal_max_recording_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_MAX_RECORDING_SECONDS", "600"))
+    )
+    journal_max_upload_bytes: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+    )
+    journal_stt_timeout_seconds: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_STT_TIMEOUT_SECONDS", "120"))
+    )
     cors_origins: list[str] = Field(
       default_factory=lambda: _csv_env("CORS_ORIGINS", "http://localhost:3000")
     )

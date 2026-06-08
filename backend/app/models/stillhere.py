@@ -38,6 +38,16 @@ ProposalStatus = Literal[
     "validation_failed",
 ]
 ProposalReviewAction = Literal["confirm", "edit_confirm", "ignore"]
+JournalEntryStatus = Literal["processing", "review_ready", "saved", "archived", "deleted", "failed"]
+JournalAnnotationType = Literal["asset", "contact", "routine", "hashtag", "entity"]
+JournalAnnotationStatus = Literal[
+    "pending_review",
+    "confirmed",
+    "edit_confirmed",
+    "ignored",
+    "linked",
+]
+VoiceArtifactPurpose = Literal["voice_clone_candidate"]
 
 
 class APIModel(BaseModel):
@@ -218,6 +228,146 @@ class AgentProposalRecord(AgentProposalDraft):
     redactionPolicyVersion: str = "redaction.v1"
     createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    sourceRecordId: str | None = None
+    sourceAnnotationId: str | None = None
+    sourceExcerpt: str | None = None
+
+
+class JournalParagraph(APIModel):
+    id: str
+    text: str
+
+
+class JournalTextRange(APIModel):
+    paragraphId: str
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+
+
+class JournalAnnotation(APIModel):
+    id: str
+    type: JournalAnnotationType
+    label: str
+    range: JournalTextRange
+    status: JournalAnnotationStatus = "pending_review"
+    proposalId: str | None = None
+    setupRecordId: str | None = None
+    targetRoute: str | None = None
+
+
+class JournalSourceMetadata(APIModel):
+    inputType: Literal["voice"] = "voice"
+    sttProvider: str
+    sttModel: str
+    processingModel: str
+    promptVersion: str
+    redactionPolicyVersion: str
+    rawTranscriptStored: bool = False
+    audioArtifactId: str | None = None
+
+
+class JournalPendingAudio(APIModel):
+    tempArtifactId: str
+    objectPath: str
+    generation: str | None = None
+    mimeType: str
+    durationMs: int
+    sizeBytes: int
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    expiresAt: datetime
+
+
+class JournalEntryRecord(APIModel):
+    id: str
+    userId: str
+    status: JournalEntryStatus = "processing"
+    title: str = ""
+    paragraphs: list[JournalParagraph] = Field(default_factory=list)
+    annotations: list[JournalAnnotation] = Field(default_factory=list)
+    source: JournalSourceMetadata | None = None
+    proposalIds: list[str] = Field(default_factory=list)
+    pendingAudio: JournalPendingAudio | None = None
+    failureCode: str | None = None
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    savedAt: datetime | None = None
+
+
+class JournalEntryResponse(APIModel):
+    id: str
+    status: JournalEntryStatus
+    title: str = ""
+    paragraphs: list[JournalParagraph] = Field(default_factory=list)
+    annotations: list[JournalAnnotation] = Field(default_factory=list)
+    source: JournalSourceMetadata | None = None
+    proposalIds: list[str] = Field(default_factory=list)
+    failureCode: str | None = None
+    createdAt: datetime
+    updatedAt: datetime
+    savedAt: datetime | None = None
+
+
+class JournalEntryListItem(APIModel):
+    id: str
+    status: JournalEntryStatus
+    title: str = ""
+    excerpt: str = ""
+    annotationCount: int = 0
+    proposalCount: int = 0
+    createdAt: datetime
+    updatedAt: datetime
+    savedAt: datetime | None = None
+
+
+class JournalEntryListResponse(APIModel):
+    userId: str
+    entries: list[JournalEntryListItem] = Field(default_factory=list)
+
+
+class JournalProcessResponse(APIModel):
+    ok: bool
+    userId: str
+    entry: JournalEntryResponse
+
+
+class JournalSaveRequest(APIModel):
+    retainAudioForVoiceCloneCandidate: bool = False
+    voiceCloneConsentVersion: str | None = None
+
+
+class JournalSaveResponse(APIModel):
+    ok: bool
+    userId: str
+    entry: JournalEntryResponse
+
+
+class JournalCancelResponse(APIModel):
+    ok: bool
+    userId: str
+    journalEntryId: str
+    status: JournalEntryStatus
+
+
+class JournalDeleteResponse(APIModel):
+    ok: bool
+    userId: str
+    journalEntryId: str
+    deleted: bool
+
+
+class VoiceArtifactRecord(APIModel):
+    id: str
+    userId: str
+    journalEntryId: str
+    purpose: VoiceArtifactPurpose = "voice_clone_candidate"
+    objectPath: str
+    generation: str | None = None
+    mimeType: str
+    durationMs: int
+    sizeBytes: int
+    consentVersion: str
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    deletedAt: datetime | None = None
 
 
 class TranscriptExtraction(APIModel):

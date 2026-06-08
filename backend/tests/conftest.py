@@ -74,12 +74,17 @@ class FakeCollection:
             if _matches(document, query):
                 if "$set" in update:
                     document.update(update["$set"])
+                if "$unset" in update:
+                    for key in update["$unset"]:
+                        document.pop(key, None)
                 return object()
 
         if upsert:
             document = dict(query)
             document.update(update.get("$setOnInsert", {}))
             document.update(update.get("$set", {}))
+            for key in update.get("$unset", {}):
+                document.pop(key, None)
             self.documents.append(document)
         return object()
 
@@ -105,6 +110,10 @@ def _matches(document: dict, query: dict) -> bool:
             if actual in expected["$nin"]:
                 return False
             continue
+        if isinstance(expected, dict) and "$in" in expected:
+            if actual not in expected["$in"]:
+                return False
+            continue
         if actual != expected:
             return False
     return True
@@ -125,12 +134,16 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
 
     from app.api import routes
     from app.core import database
-    from app.services import actors, audit, snapshot_store
+    from app.services import actors, audit, journal_processing, journal_store, snapshot_store
+    from app.services.voice import storage as voice_storage
 
     monkeypatch.setattr(database, "get_database", lambda: db)
     monkeypatch.setattr(actors, "get_database", lambda: db)
     monkeypatch.setattr(audit, "get_database", lambda: db)
+    monkeypatch.setattr(journal_store, "get_database", lambda: db)
+    monkeypatch.setattr(journal_processing, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(snapshot_store, "get_database", lambda: db)
+    monkeypatch.setattr(voice_storage, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(routes, "get_database", lambda: db)
 
     async def fake_ping_database() -> dict:

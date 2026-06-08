@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -9,6 +9,13 @@ from app.models.stillhere import (
     AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
+    JournalCancelResponse,
+    JournalDeleteResponse,
+    JournalEntryListResponse,
+    JournalEntryResponse,
+    JournalProcessResponse,
+    JournalSaveRequest,
+    JournalSaveResponse,
     PendingProposalListResponse,
     ProposalReviewRequest,
     ProposalReviewResponse,
@@ -19,6 +26,7 @@ from app.models.stillhere import (
 from app.services import agent_proposals
 from app.services.actors import ActorContext, require_owner_actor
 from app.services.audit import record_audit_event, request_id_from_headers
+from app.services import journal_processing, journal_store
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, reset_owner_data, save_snapshot
 
@@ -131,6 +139,121 @@ async def create_check_in(
     )
 
     return record
+
+
+@router.get("/api/journal/entries", response_model=JournalEntryListResponse)
+async def get_journal_entries(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalEntryListResponse:
+    return await journal_store.list_journal_entries(actor.owner_user_id)
+
+
+@router.post("/api/journal/entries/process", response_model=JournalProcessResponse)
+async def process_journal_entry(
+    request: Request,
+    durationMs: int = Form(...),
+    mimeType: str = Form(...),
+    audio: UploadFile = File(...),
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalProcessResponse:
+    return await journal_processing.process_journal_recording(
+        actor=actor,
+        upload_file=audio,
+        duration_ms=durationMs,
+        mime_type=mimeType,
+        request_id=request_id_from_headers(request.headers),
+    )
+
+
+@router.get("/api/journal/entries/{entry_id}", response_model=JournalEntryResponse)
+async def get_journal_entry(
+    entry_id: str,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalEntryResponse:
+    return await journal_store.get_journal_entry(actor.owner_user_id, entry_id)
+
+
+@router.post("/api/journal/entries/{entry_id}/save", response_model=JournalSaveResponse)
+async def save_journal_entry(
+    entry_id: str,
+    payload: JournalSaveRequest,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalSaveResponse:
+    record = await journal_store.save_journal_entry(actor.owner_user_id, entry_id, payload)
+    await record_audit_event(
+        actor=actor,
+        action="journal.save",
+        route="/api/journal/entries/{entry_id}/save",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "proposalCount": len(record.proposalIds),
+            "unresolvedCount": 0,
+            "status": record.status,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalSaveResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        entry=journal_store.public_entry(record),
+    )
+
+
+@router.post("/api/journal/entries/{entry_id}/cancel", response_model=JournalCancelResponse)
+async def cancel_journal_entry(
+    entry_id: str,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalCancelResponse:
+    record = await journal_store.cancel_journal_entry(actor.owner_user_id, entry_id)
+    await record_audit_event(
+        actor=actor,
+        action="journal.cancel",
+        route="/api/journal/entries/{entry_id}/cancel",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "status": record.status,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalCancelResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        journalEntryId=entry_id,
+        status=record.status,
+    )
+
+
+@router.delete("/api/journal/entries/{entry_id}", response_model=JournalDeleteResponse)
+async def delete_journal_entry(
+    entry_id: str,
+    request: Request,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> JournalDeleteResponse:
+    deleted = await journal_store.delete_journal_entry(actor.owner_user_id, entry_id)
+    await record_audit_event(
+        actor=actor,
+        action="journal.delete",
+        route="/api/journal/entries/{entry_id}",
+        result="success",
+        request_id=request_id_from_headers(request.headers),
+        payload={
+            "journalEntryId": entry_id,
+            "deleted": deleted,
+            "rawTranscriptStored": False,
+        },
+    )
+    return JournalDeleteResponse(
+        ok=True,
+        userId=actor.owner_user_id,
+        journalEntryId=entry_id,
+        deleted=deleted,
+    )
 
 
 @router.post("/api/agent/readiness-report", response_model=ReadinessReport)
