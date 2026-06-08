@@ -148,6 +148,26 @@ type ApiRequestOptions = RequestInit & {
   authToken?: string;
 };
 
+const BACKEND_AUTH_DETAILS = new Set([
+  "Missing bearer token",
+  "Firebase authentication is not configured",
+  "Invalid credentials",
+]);
+
+export const BACKEND_AUTH_SESSION_MESSAGE =
+  "Sign in with Google again to refresh your backend session.";
+
+class StillHereApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly detail: string,
+  ) {
+    super(message);
+    this.name = "StillHereApiError";
+  }
+}
+
 export type AccountDataResetResponse = {
   ok: boolean;
   userId: string;
@@ -203,7 +223,19 @@ function mergeData(raw: unknown): StillHereData {
   };
 }
 
-function errorMessage(error: unknown) {
+export function isBackendAuthSessionError(error: unknown) {
+  return (
+    error instanceof StillHereApiError &&
+    error.status === 401 &&
+    BACKEND_AUTH_DETAILS.has(error.detail)
+  );
+}
+
+export function stillHereErrorMessage(error: unknown) {
+  if (isBackendAuthSessionError(error)) {
+    return BACKEND_AUTH_SESSION_MESSAGE;
+  }
+
   return error instanceof Error ? error.message : "Backend is unavailable";
 }
 
@@ -243,11 +275,12 @@ async function apiRequest<T>(path: string, init?: ApiRequestOptions): Promise<T>
       detail = "";
     }
 
-    throw new Error(
+    const message =
       detail
         ? `${response.status} ${detail}`
-        : `${response.status} ${response.statusText}`,
-    );
+        : `${response.status} ${response.statusText}`;
+
+    throw new StillHereApiError(message, response.status, detail);
   }
 
   return (await response.json()) as T;
@@ -328,7 +361,7 @@ function queueSnapshotSave(
     snapshotSaveTimer = null;
     void saveStillHereSnapshot(snapshot)
       .then(() => callbacks.onSuccess?.())
-      .catch((error: unknown) => callbacks.onError?.(errorMessage(error)));
+      .catch((error: unknown) => callbacks.onError?.(stillHereErrorMessage(error)));
   }, SNAPSHOT_SYNC_DELAY_MS);
 }
 
@@ -430,7 +463,7 @@ export function useStillHereData() {
       } catch (error) {
         if (!cancelled) {
           setSyncStatus("local-only");
-          setLastSyncError(errorMessage(error));
+          setLastSyncError(stillHereErrorMessage(error));
         }
       }
     }
@@ -486,7 +519,7 @@ export function useStillHereData() {
       setSyncStatus("synced");
     } catch (error) {
       setSyncStatus("local-only");
-      setLastSyncError(errorMessage(error));
+      setLastSyncError(stillHereErrorMessage(error));
     }
   };
 
@@ -500,9 +533,11 @@ export function useStillHereData() {
       persistLocalSnapshot(snapshot);
       setDataState(snapshot);
       setSyncStatus("synced");
+      return true;
     } catch (error) {
       setSyncStatus("local-only");
-      setLastSyncError(errorMessage(error));
+      setLastSyncError(stillHereErrorMessage(error));
+      return false;
     }
   };
 

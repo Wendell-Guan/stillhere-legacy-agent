@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReadinessReport, StillHereSyncStatus } from "./stillhere-data";
-import { fetchReadinessReport } from "./stillhere-data";
+import { fetchReadinessReport, stillHereErrorMessage } from "./stillhere-data";
 
 export type BackendReadinessStatus = "loading" | "ready" | "unavailable";
 
@@ -21,7 +21,10 @@ type UseBackendReadinessOptions = {
 };
 
 function toErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Backend readiness is unavailable";
+  const message = stillHereErrorMessage(error);
+  return message === "Backend is unavailable"
+    ? "Backend readiness is unavailable"
+    : message;
 }
 
 export function useBackendReadiness({

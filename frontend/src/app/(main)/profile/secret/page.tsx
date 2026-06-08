@@ -22,8 +22,10 @@ export default function SecretPage() {
   const updatePhrase = async () => {
     setSaveMessage(null);
     updateSettings({ secretPassphrase: draft });
-    await saveNow();
-    setSaveMessage("Unlock phrase update sent.");
+    const saved = await saveNow();
+    if (saved) {
+      setSaveMessage("Unlock phrase update sent.");
+    }
   };
 
   return (

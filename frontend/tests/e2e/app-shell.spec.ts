@@ -37,6 +37,18 @@ test.describe("app shell", () => {
       path.join(process.cwd(), "src/app/onboarding/success/page.tsx"),
       "utf8",
     );
+    const dataSource = await readFile(
+      path.join(process.cwd(), "src/lib/stillhere-data.ts"),
+      "utf8",
+    );
+    const readinessSource = await readFile(
+      path.join(process.cwd(), "src/lib/stillhere-readiness.ts"),
+      "utf8",
+    );
+    const secretSource = await readFile(
+      path.join(process.cwd(), "src/app/(main)/profile/secret/page.tsx"),
+      "utf8",
+    );
 
     expect(loginSource).toContain("signInWithPopup");
     expect(loginSource).toContain("GoogleAuthProvider");
@@ -45,6 +57,11 @@ test.describe("app shell", () => {
     expect(authSource).not.toContain("DEMO_AUTH_USER_ID");
     expect(successSource).not.toContain("DEMO_AUTH_USER_ID");
     expect(successSource).not.toContain("demo_user");
+    expect(dataSource).toContain("BACKEND_AUTH_SESSION_MESSAGE");
+    expect(dataSource).toContain("Missing bearer token");
+    expect(dataSource).toContain("stillHereErrorMessage");
+    expect(readinessSource).toContain("stillHereErrorMessage");
+    expect(secretSource).toContain("const saved = await saveNow()");
   });
 
   test("onboarding live keeps reviews inside the conversation flow", async ({ page }) => {
