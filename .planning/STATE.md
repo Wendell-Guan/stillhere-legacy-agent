@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: planning
-stopped_at: Phase 04 context gathered
-last_updated: "2026-06-08T04:34:56.642Z"
-last_activity: "2026-06-08 - Completed quick task 260608-ui2: Onboarding mobile visual fixes"
+stopped_at: Phase 05 added after scope approval
+last_updated: "2026-06-08T05:24:26.000Z"
+last_activity: "2026-06-08 - Added Phase 5 for real voice AI onboarding"
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 4
   total_plans: 14
   completed_plans: 14
-  percent: 80
+  percent: 67
 ---
 
 # Project State
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 04
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-06-08 - Completed quick task 260608-ui2: Onboarding mobile visual fixes
+Last activity: 2026-06-08 - Added Phase 5 for real voice AI onboarding
 
 Progress: [██████████] 100%
 
@@ -87,6 +87,7 @@ Recent decisions affecting current work:
 - Phase 3 prioritizes MongoDB MCP / Agent Builder evidence for agent memory and audit behavior.
 - Phase 4 will replace the current mock Journal flow with real authenticated, owner-scoped journal behavior.
 - Phase 4 voice implementation must be a shared STT/TTS service abstraction for Journal, onboarding, and future voice-first flows, with Google as the first provider.
+- Phase 5 will replace the current mock onboarding flow with real voice-guided AI onboarding that consumes Phase 4 shared voice infrastructure and Phase 3 proposal review gates.
 
 ### Roadmap Evolution
 
@@ -96,14 +97,16 @@ Recent decisions affecting current work:
 - Phase 4 added: Implement real Journal system and replace mock Journal placeholders
 - Phase 4 edited: added Phase 03.1 Journal routine persistence carry-forward
 - Phase 4 edited: added Google-first shared STT/TTS service abstraction requirement
+- Phase 5 added: Implement real voice AI onboarding and replace onboarding mock flow
 
 ### Pending Todos
 
 - Run `$gsd-plan-phase 4` when ready to plan the real Journal system work.
+- After Phase 4 is planned, run `$gsd-discuss-phase 5` while executing Phase 4; plan Phase 5 only after Phase 4 completes.
 
 ### Blockers/Concerns
 
-- Later phase boundaries beyond Phase 4 remain intentionally unset and will be added manually when ready.
+- Later phase boundaries beyond Phase 5 remain intentionally unset and will be added manually when ready.
 - Phone-call provider choice remains open: Vapi/Retell are faster for demo, Twilio is better long-term. STT/TTS provider strategy is Google-first.
 - Encryption implementation detail remains open for future backend/security planning.
 
@@ -130,5 +133,5 @@ Items acknowledged and carried forward from previous milestone close:
 ## Session Continuity
 
 Last session: 2026-06-08T04:34:56.628Z
-Stopped at: Phase 04 context gathered
-Resume file: .planning/phases/04-implement-real-journal-system-and-replace-mock-journal-place/04-CONTEXT.md
+Stopped at: Phase 04 UI-SPEC approved
+Resume file: .planning/phases/04-implement-real-journal-system-and-replace-mock-journal-place/04-UI-SPEC.md
