@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient"]
+ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient", "death_verifier"]
 AssetType = Literal["Real Estate", "Bank Account", "Crypto Wallet", "Vehicle", "Other"]
 SensitivityLevel = Literal["Low", "Medium", "High"]
 AssetStatus = Literal["Draft", "Needs review", "Verified", "Secured"]
