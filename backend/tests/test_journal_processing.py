@@ -177,6 +177,7 @@ def _valid_ai_result() -> JournalProcessingResult:
         ],
     )
 
+
 @pytest.mark.asyncio
 async def test_stt_path_sync_logged(caplog):
     provider = StubGoogleSpeechToTextProvider()
@@ -197,7 +198,6 @@ async def test_stt_path_batch_fallback_logged(caplog):
 
     assert result.text == "batch transcript"
     assert any("path=batch_fallback" in record.message for record in caplog.records)
-
 
 
 @pytest.mark.asyncio
@@ -229,6 +229,80 @@ async def test_process_journal_recording_persists_polished_draft_not_raw_transcr
     assert RAW_CANARY not in serialized_db
     assert RAW_CANARY not in serialized_audit
     assert "pendingAudio" in fake_db["journal_entries"].documents[0]
+
+
+@pytest.mark.asyncio
+async def test_process_journal_recording_precomputes_gcs_uri_from_upload_artifact(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    storage = FakeAudioStorage()
+    stt_provider = FakeSpeechToTextProvider(text=RAW_CANARY)
+
+    response = await process_journal_recording(
+        actor=_actor(),
+        upload_file=_upload(),
+        duration_ms=1200,
+        mime_type="audio/webm",
+        request_id="req_precompute_uri",
+        stt_provider=stt_provider,
+        draft_processor=PolishedDraftProcessor(),
+        audio_storage=storage,
+    )
+
+    assert response.ok is True
+    assert len(storage.uploads) == 1
+    assert len(stt_provider.calls) == 1
+    assert stt_provider.calls[0].gcs_uri == f"gs://test-bucket/{storage.uploads[0].objectPath}"
+    assert storage.uploads[0].tempArtifactId in storage.uploads[0].objectPath
+
+
+@pytest.mark.asyncio
+async def test_process_journal_recording_starts_stt_before_upload_completes(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store
+
+    class BlockingAudioStorage(FakeAudioStorage):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stt_started = asyncio.Event()
+            self.stt_started_before_upload_completed = False
+
+        async def upload_temp_audio(self, **kwargs):
+            await asyncio.wait_for(self.stt_started.wait(), timeout=1)
+            return await super().upload_temp_audio(**kwargs)
+
+    class OrderingSpeechToTextProvider(FakeSpeechToTextProvider):
+        def __init__(self, *, storage: BlockingAudioStorage) -> None:
+            super().__init__(text=RAW_CANARY)
+            self.storage = storage
+
+        async def transcribe_gcs_audio(self, request: TranscriptionRequest) -> TranscriptionResult:
+            self.storage.stt_started_before_upload_completed = len(self.storage.uploads) == 0
+            self.storage.stt_started.set()
+            return await super().transcribe_gcs_audio(request)
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    storage = BlockingAudioStorage()
+    stt_provider = OrderingSpeechToTextProvider(storage=storage)
+
+    response = await process_journal_recording(
+        actor=_actor(),
+        upload_file=_upload(),
+        duration_ms=1200,
+        mime_type="audio/webm",
+        request_id="req_concurrent_upload",
+        stt_provider=stt_provider,
+        draft_processor=PolishedDraftProcessor(),
+        audio_storage=storage,
+    )
+
+    assert response.ok is True
+    assert storage.stt_started_before_upload_completed is True
+    assert stt_provider.calls[0].gcs_uri == f"gs://test-bucket/{storage.uploads[0].objectPath}"
 
 
 @pytest.mark.asyncio
@@ -274,7 +348,8 @@ async def test_processing_failure_deletes_temp_audio_and_marks_failed(fake_db, m
     assert len(storage.deletes) == 1
     deleted_path, deleted_generation = storage.deletes[0]
     assert deleted_path.startswith("owners/owner_a/journal/tmp/journal_")
-    assert deleted_path.endswith("/audio_1.webm")
+    assert deleted_path == storage.uploads[0].objectPath
+    assert storage.uploads[0].tempArtifactId.startswith("audio_")
     assert deleted_generation == "100"
     document = fake_db["journal_entries"].documents[0]
     assert document["status"] == "failed"

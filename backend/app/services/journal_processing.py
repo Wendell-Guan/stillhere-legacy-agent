@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
@@ -40,7 +41,7 @@ from app.services.journal_store import (
     public_entry,
 )
 from app.services.voice.google_stt import GoogleSpeechToTextProvider
-from app.services.voice.storage import build_audio_storage
+from app.services.voice.storage import build_audio_storage, temp_object_path
 from app.services.voice.types import SpeechToTextProvider, TranscriptionRequest
 
 
@@ -139,39 +140,62 @@ async def process_journal_recording(
     pending_audio = None
     try:
         storage = audio_storage or build_audio_storage()
-        _t0 = time.perf_counter()
-        pending_audio = await storage.upload_temp_audio(
-            user_id=user_id,
-            processing_id=processing_id,
-            content=content,
-            mime_type=normalized_mime,
-            duration_ms=duration_ms,
-        )
-        logger.info(
-            "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
-            "gcs_upload",
-            processing_id,
-            (time.perf_counter() - _t0) * 1000,
-        )
-        await attach_pending_audio(user_id, entry.id, pending_audio)
         provider = stt_provider or build_stt_provider()
-        _t1 = time.perf_counter()
-        transcript = await provider.transcribe_gcs_audio(
-            TranscriptionRequest(
-                gcs_uri=_gcs_uri_for_pending_audio(storage, pending_audio.objectPath),
-                mime_type=normalized_mime,
-                language_codes=settings.stillhere_speech_language_codes,
-                model=getattr(provider, "model", settings.stillhere_speech_model),
-                timeout_seconds=settings.journal_stt_timeout_seconds,
+        artifact_id = f"audio_{uuid4().hex}"
+        object_path = temp_object_path(user_id, processing_id, artifact_id)
+        gcs_uri = _gcs_uri_for_pending_audio(storage, object_path)
+
+        async def _upload_pending_audio():
+            nonlocal pending_audio
+            _t0 = time.perf_counter()
+            pending_audio = await storage.upload_temp_audio(
+                user_id=user_id,
+                processing_id=processing_id,
                 content=content,
+                mime_type=normalized_mime,
+                duration_ms=duration_ms,
+                artifact_id=artifact_id,
             )
+            logger.info(
+                "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
+                "gcs_upload",
+                processing_id,
+                (time.perf_counter() - _t0) * 1000,
+            )
+            return pending_audio
+
+        async def _transcribe_audio():
+            _t1 = time.perf_counter()
+            result = await provider.transcribe_gcs_audio(
+                TranscriptionRequest(
+                    gcs_uri=gcs_uri,
+                    mime_type=normalized_mime,
+                    language_codes=settings.stillhere_speech_language_codes,
+                    model=getattr(provider, "model", settings.stillhere_speech_model),
+                    timeout_seconds=settings.journal_stt_timeout_seconds,
+                    content=content,
+                )
+            )
+            logger.info(
+                "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
+                "stt",
+                processing_id,
+                (time.perf_counter() - _t1) * 1000,
+            )
+            return result
+
+        upload_result, transcript_result = await asyncio.gather(
+            _upload_pending_audio(),
+            _transcribe_audio(),
+            return_exceptions=True,
         )
-        logger.info(
-            "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
-            "stt",
-            processing_id,
-            (time.perf_counter() - _t1) * 1000,
-        )
+        if isinstance(upload_result, Exception):
+            raise upload_result
+        pending_audio = upload_result
+        if isinstance(transcript_result, Exception):
+            raise transcript_result
+        transcript = transcript_result
+        await attach_pending_audio(user_id, entry.id, pending_audio)
         transient_transcript = transcript.text.strip()
         if not transient_transcript:
             raise RuntimeError("empty_transcript")
