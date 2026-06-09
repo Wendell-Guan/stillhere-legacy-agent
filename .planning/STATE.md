@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 05
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-06-09
+Last activity: 2026-06-09 - Completed quick task 260608-t58: Optimize Journal post-stop processing wait (Plan A)
 
 Progress: [██████████] 100%
 
@@ -124,6 +124,7 @@ Recent decisions affecting current work:
 | 260608-ui2 | Onboarding mobile visual fixes | 2026-06-08 | f67d9a5 | [260608-ui2-onboarding-mobile-visual-fixes](./quick/260608-ui2-onboarding-mobile-visual-fixes/) |
 | 260608-gemini | Use Gemini 3 Flash for Journal AI | 2026-06-08 | 3d9b563 | [260608-gemini-3-flash-journal-model](./quick/260608-gemini-3-flash-journal-model/) |
 | 260608-sqt | Fix onboarding backend merge, live wrap-up timing, bottom input layout, and summary editor save flow | 2026-06-09 | 79b22ba | [260608-sqt-fix-onboarding-backend-merge-live-wrap-u](./quick/260608-sqt-fix-onboarding-backend-merge-live-wrap-u/) |
+| 260608-t58 | Optimize Journal post-stop processing wait (Plan A): sync STT, inline proposals, reduce Gemini retry cost, add stage timing logs | 2026-06-09 | 65ce2d1 | [260608-t58-optimize-journal-post-stop-processing-wa](./quick/260608-t58-optimize-journal-post-stop-processing-wa/) |
 
 ## Deferred Items
 
