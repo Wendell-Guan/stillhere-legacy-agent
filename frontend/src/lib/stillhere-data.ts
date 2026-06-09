@@ -102,7 +102,7 @@ export type Routine = {
 
 export type ProfileSettings = {
   agentPersonaMode: "first" | "third";
-  language: "English (US)" | "中文" | "Español";
+  language: "English (US)" | "Chinese" | "Español";
   dailyReminderEnabled: boolean;
   checkInFrequencyDays: number;
   emergencyVerifyAfterDays: number;
@@ -439,6 +439,9 @@ function mergeData(raw: unknown): StillHereData {
     settings: {
       ...blank.settings,
       ...(candidate.settings ?? {}),
+      ...((candidate.settings as { language?: string })?.language === "中文"
+        ? { language: "Chinese" as const }
+        : {}),
     },
   };
 }
