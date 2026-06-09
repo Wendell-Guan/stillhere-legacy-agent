@@ -264,7 +264,7 @@ async def _send_budget_email(
       <p style="color:#1a1a2e;font-size:16px;line-height:1.7">{body.replace(chr(10), '<br>')}</p>
       <div style="background:#fff8e8;border:1px solid #c9a96e;border-radius:12px;padding:20px;margin:24px 0;text-align:center">
         <p style="color:#8b6914;font-size:14px;margin:0 0 12px">Keep {owner_name}'s legacy safe</p>
-        <a href="https://heretoday.cards/renew" style="background:#c9a96e;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:15px">
+        <a href="{os.getenv('APP_URL', 'http://localhost:3000')}/renew?for={owner_name}" style="background:#c9a96e;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:15px">
           Renew Service
         </a>
       </div>
