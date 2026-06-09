@@ -256,6 +256,15 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 
 Backlog items are tracked separately and may be promoted with `$gsd-review-backlog`.
 
+### Phase 999.1: UI polish — tab flicker fix, Profile page refactor, and full UI audit (BACKLOG)
+
+**Goal:** [Captured for future planning]
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
 
 **Goal:** Align the frontend with the current backend field contract, use backend readiness as source of truth, split profile plan editing into module pages, wire settings/secret fields, and document/test the final interface mapping.
