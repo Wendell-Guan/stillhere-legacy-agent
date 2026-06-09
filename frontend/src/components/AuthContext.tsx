@@ -91,6 +91,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // Keep token updated in sessionStorage for easier non-hook sync
           sessionStorage.setItem("firebase_id_token", idToken);
           sessionStorage.setItem("firebase_uid", currentUser.uid);
+          // Agent 5: record login event (fire-and-forget)
+          fetch("/api/activity/ping", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ eventType: "login", page: window.location.pathname }),
+          }).catch(() => {});
         } catch (error) {
           console.error("Error getting user ID token:", error);
           setToken(null);

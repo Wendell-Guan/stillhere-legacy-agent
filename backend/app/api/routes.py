@@ -366,3 +366,25 @@ async def review_agent_proposal(
         request=payload,
         request_id=request_id_from_headers(request.headers),
     )
+
+
+# ── Agent 5: Activity beacon ──────────────────────────────────────────────────
+
+class ActivityPingRequest(APIModel):
+    eventType: str = "app_activity"   # "login" | "page_view" | "app_activity"
+    page: str = ""
+
+@router.post("/api/activity/ping")
+async def activity_ping(
+    payload: ActivityPingRequest,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> dict:
+    """Lightweight beacon called by the frontend on login and page navigation."""
+    throttle = payload.eventType == "app_activity"
+    recorded = await record_activity(
+        actor.owner_user_id,
+        payload.eventType,
+        {"page": payload.page} if payload.page else {},
+        throttle=throttle,
+    )
+    return {"ok": True, "recorded": recorded}
