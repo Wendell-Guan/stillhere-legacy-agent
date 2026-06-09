@@ -57,6 +57,9 @@ const routineProposal = {
     },
   },
   confidence: 0.86,
+  resolution: "new",
+  matchedRecordId: null,
+  candidateIds: [],
   status: "pending",
   sourceRecordId: "journal_1",
   sourceAnnotationId: "ann_routine",
@@ -88,10 +91,13 @@ test.beforeEach(async ({ page }) => {
         this.state = "recording";
       }
 
-      stop() {
-        this.state = "inactive";
+      requestData() {
         const data = new Blob(["fake-audio"], { type: "audio/webm" });
         this.ondataavailable?.({ data } as BlobEvent);
+      }
+
+      stop() {
+        this.state = "inactive";
         this.onstop?.();
       }
     }
@@ -125,9 +131,10 @@ async function fulfillJson(route: Route, body: unknown) {
   });
 }
 
-test("records completed audio with bearer multipart upload and save gate", async ({ page }) => {
+test("records completed audio with bearer multipart upload and staged save decisions", async ({ page }) => {
   let sawMultipart = false;
   let sawSave = false;
+  let savedPayloadText = "";
 
   await page.route("**/api/journal/entries/process", async (route) => {
     if (await fulfillOptions(route)) {
@@ -138,34 +145,25 @@ test("records completed audio with bearer multipart upload and save gate", async
     expect(request.headers()["content-type"]).toContain("multipart/form-data");
     expect(request.postData() ?? "").not.toContain("userId");
     sawMultipart = true;
-    await fulfillJson(route, { ok: true, userId: "owner_a", entry: journalEntry });
-  });
-  await page.route("**/api/agent/proposals", async (route) => {
-    if (await fulfillOptions(route)) {
-      return;
-    }
-    await fulfillJson(route, { userId: "owner_a", proposals: [routineProposal] });
+    await fulfillJson(route, {
+        ok: true,
+        userId: "owner_a",
+        entry: journalEntry,
+        proposals: [routineProposal],
+    });
   });
   await page.route("**/api/agent/proposals/proposal_routine/review", async (route) => {
     if (await fulfillOptions(route)) {
       return;
     }
-    await fulfillJson(route, {
-        ok: true,
-        userId: "owner_a",
-        proposalId: "proposal_routine",
-        status: "confirmed",
-        warnings: [],
-        setupCollection: "routines",
-        setupRecordId: "routine_proposal_routine",
-        proposal: { ...routineProposal, status: "confirmed" },
-    });
+    throw new Error("journal flow should stage decisions instead of reviewing immediately");
   });
   await page.route("**/api/journal/entries/journal_1/save", async (route) => {
     if (await fulfillOptions(route)) {
       return;
     }
     sawSave = true;
+    savedPayloadText = route.request().postData() ?? "{}";
     await fulfillJson(route, {
         ok: true,
         userId: "owner_a",
@@ -187,9 +185,8 @@ test("records completed audio with bearer multipart upload and save gate", async
 
   await expect(page.getByRole("heading", { name: "Review your draft" })).toBeVisible();
   expect(sawMultipart).toBe(true);
-  await expect(page.getByRole("button", { name: "Save journal entry" })).toBeDisabled();
+  await expect(page.getByTestId("journal-save-button")).toBeEnabled();
 
-  await page.getByRole("button", { name: "call Taylor on her birthday" }).click();
   const dialog = page.getByRole("dialog", { name: "Review suggestion" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Title")).toHaveValue("Annual birthday call");
@@ -202,11 +199,18 @@ test("records completed audio with bearer multipart upload and save gate", async
   await expect(dialog.getByLabel("Action message")).toHaveValue(
     "Tell Taylor I am proud of them.",
   );
-  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await dialog.getByRole("button", { name: "Add routine" }).click();
 
-  await expect(page.getByRole("button", { name: "Save journal entry" })).toBeEnabled();
-  await page.getByRole("button", { name: "Save journal entry" }).click();
+  await expect(page.getByTestId("journal-save-button")).toBeEnabled();
+  await page.getByTestId("journal-save-button").click();
   expect(sawSave).toBe(true);
+  const savedPayload = JSON.parse(savedPayloadText) as { decisions?: unknown };
+  expect(savedPayload.decisions).toEqual([
+    expect.objectContaining({
+      action: "add",
+      proposalId: "proposal_routine",
+    }),
+  ]);
 });
 
 test("lists backend entries, shows empty state, and confirms delete", async ({ page }) => {
@@ -245,6 +249,12 @@ test("lists backend entries, shows empty state, and confirms delete", async ({ p
         journalEntryId: "journal_saved",
         deleted: true,
     });
+  });
+  await page.route("**/api/check-ins/recent?limit=14", async (route) => {
+    if (await fulfillOptions(route)) {
+      return;
+    }
+    await fulfillJson(route, { records: [] });
   });
 
   await page.goto("/journal");

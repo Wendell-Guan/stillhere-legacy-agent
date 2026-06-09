@@ -13,14 +13,13 @@ import {
 import {
   cancelJournalEntry,
   processJournalRecording,
-  reviewAgentProposal,
   saveJournalEntry,
   stillHereErrorMessage,
   type AgentProposal,
   type JournalAnnotation,
+  type JournalDecision,
   type JournalEntry,
   type JournalParagraph,
-  type ProposalReviewRequest,
   type Routine,
 } from "@/lib/stillhere-data";
 import {
@@ -43,7 +42,7 @@ const entityStyle: CSSProperties = {
   WebkitBoxDecorationBreak: "clone",
   boxDecorationBreak: "clone",
 };
-const resolvedStatuses = new Set(["confirmed", "edit_confirmed", "ignored"]);
+type StagedDecisionMap = Record<string, JournalDecision>;
 
 export default function NewJournalEntryPage() {
   const router = useRouter();
@@ -56,7 +55,9 @@ export default function NewJournalEntryPage() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [entry, setEntry] = useState<JournalEntry | null>(null);
   const [proposals, setProposals] = useState<AgentProposal[]>([]);
-  const [activeProposal, setActiveProposal] = useState<AgentProposal | null>(null);
+  const [activeProposalId, setActiveProposalId] = useState<string | null>(null);
+  const [isReviewSheetOpen, setIsReviewSheetOpen] = useState(false);
+  const [stagedDecisions, setStagedDecisions] = useState<StagedDecisionMap>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function stopActiveStream() {
@@ -84,13 +85,22 @@ export default function NewJournalEntryPage() {
     };
   }, []);
 
-  const unresolvedCount = useMemo(
-    () =>
-      proposals.filter((proposal) => !resolvedStatuses.has(proposal.status))
-        .length,
+  const reviewProposals = useMemo(
+    () => proposals.filter((proposal) => proposalNeedsReview(proposal)),
     [proposals],
   );
-  const canSave = flowState === "review_ready" && unresolvedCount === 0;
+  const activeProposal = useMemo(
+    () =>
+      activeProposalId
+        ? proposals.find((proposal) => proposal.id === activeProposalId) ?? null
+        : null,
+    [activeProposalId, proposals],
+  );
+  const stagedDecisionList = useMemo(
+    () => Object.values(stagedDecisions),
+    [stagedDecisions],
+  );
+  const canSave = flowState === "review_ready";
 
   const startRecording = async () => {
     setErrorMessage(null);
@@ -148,6 +158,14 @@ export default function NewJournalEntryPage() {
       formData.append("durationMs", String(durationMs));
       formData.append("mimeType", mimeType);
       const response = await processJournalRecording(formData);
+      const proposalsNeedingReview = response.proposals.filter((proposal) =>
+        proposalNeedsReview(proposal),
+      );
+      setStagedDecisions({});
+      setActiveProposalId(
+        proposalsNeedingReview.length === 1 ? proposalsNeedingReview[0]?.id ?? null : null,
+      );
+      setIsReviewSheetOpen(proposalsNeedingReview.length > 0);
       setEntry(response.entry);
       setProposals(response.proposals);
       setFlowState("review_ready");
@@ -170,35 +188,38 @@ export default function NewJournalEntryPage() {
     }
     setEntry(null);
     setProposals([]);
-    setActiveProposal(null);
+    setActiveProposalId(null);
+    setIsReviewSheetOpen(false);
+    setStagedDecisions({});
     setErrorMessage(null);
     setFlowState("idle");
     setElapsedMs(0);
   };
 
-  const handleReview = async (
-    proposal: AgentProposal,
-    payload: ProposalReviewRequest,
-  ) => {
-    const response = await reviewAgentProposal(proposal.id, payload);
-    const updatedProposal = response.proposal ?? {
-      ...proposal,
-      status: response.status,
-    };
+  const stageDecision = (proposal: AgentProposal, decision: JournalDecision) => {
+    const nextStatus: AgentProposal["status"] =
+      decision.action === "ignore" ? "ignored" : "edit_confirmed";
+
+    setStagedDecisions((current) => ({
+      ...current,
+      [proposal.id]: decision,
+    }));
     setProposals((current) =>
-      current.map((item) => (item.id === proposal.id ? updatedProposal : item)),
+      current.map((item) =>
+        item.id === proposal.id ? { ...item, status: nextStatus } : item,
+      ),
     );
-    if (response.proposal?.sourceAnnotationId) {
+    if (proposal.sourceAnnotationId) {
       setEntry((current) =>
         current
           ? {
               ...current,
               annotations: current.annotations.map((annotation) =>
-                annotation.id === response.proposal?.sourceAnnotationId
+                annotation.id === proposal.sourceAnnotationId
                   ? {
                       ...annotation,
-                      status: annotationStatusFromProposal(response.status),
-                      setupRecordId: response.setupRecordId ?? null,
+                      status: annotationStatusFromProposal(nextStatus),
+                      setupRecordId: decision.targetRecordId ?? annotation.setupRecordId ?? null,
                     }
                   : annotation,
               ),
@@ -206,7 +227,44 @@ export default function NewJournalEntryPage() {
           : current,
       );
     }
-    setActiveProposal(null);
+
+    if (reviewProposals.length > 1) {
+      setActiveProposalId(null);
+    } else {
+      setActiveProposalId(null);
+      setIsReviewSheetOpen(false);
+    }
+  };
+
+  const keepProposalAsNote = (proposal: AgentProposal) => {
+    setStagedDecisions((current) => {
+      const next = { ...current };
+      delete next[proposal.id];
+      return next;
+    });
+    setProposals((current) =>
+      current.map((item) =>
+        item.id === proposal.id ? { ...item, status: "shown" } : item,
+      ),
+    );
+    if (proposal.sourceAnnotationId) {
+      setEntry((current) =>
+        current
+          ? {
+              ...current,
+              annotations: current.annotations.map((annotation) =>
+                annotation.id === proposal.sourceAnnotationId
+                  ? { ...annotation, status: "pending_review", setupRecordId: null }
+                  : annotation,
+              ),
+            }
+          : current,
+      );
+    }
+    setActiveProposalId(null);
+    if (reviewProposals.length <= 1) {
+      setIsReviewSheetOpen(false);
+    }
   };
 
   const handleSave = async () => {
@@ -216,6 +274,7 @@ export default function NewJournalEntryPage() {
     setFlowState("saving");
     try {
       const response = await saveJournalEntry(entry.id, {
+        decisions: stagedDecisionList,
         retainAudioForVoiceCloneCandidate: false,
       });
       setEntry(response.entry);
@@ -242,20 +301,34 @@ export default function NewJournalEntryPage() {
       {flowState === "review_ready" || flowState === "saving" || flowState === "saved" ? (
         <ReviewPanel
           canSave={canSave}
+          activeProposal={activeProposal}
           entry={entry}
           errorMessage={errorMessage}
           flowState={flowState}
+          isReviewSheetOpen={isReviewSheetOpen}
+          onDismissReview={() => {
+            setIsReviewSheetOpen(false);
+            setActiveProposalId(null);
+          }}
+          onKeepProposal={keepProposalAsNote}
           onOpenProposal={(proposalId) => {
             const proposal = proposals.find((item) => item.id === proposalId);
             if (proposal) {
-              setActiveProposal(proposal);
+              setActiveProposalId(proposal.id);
+              setIsReviewSheetOpen(true);
             }
           }}
           onRetake={() => {
             void cleanupAndReset();
           }}
           onSave={handleSave}
-          unresolvedCount={unresolvedCount}
+          onShowReviewList={() => {
+            setActiveProposalId(null);
+            setIsReviewSheetOpen(true);
+          }}
+          onStageDecision={stageDecision}
+          reviewProposals={reviewProposals}
+          stagedDecisions={stagedDecisions}
         />
       ) : (
         <RecordingPanel
@@ -267,15 +340,6 @@ export default function NewJournalEntryPage() {
         />
       )}
 
-      {activeProposal ? (
-        <ProposalDialog
-          onClose={() => setActiveProposal(null)}
-          onReview={(payload) => {
-            void handleReview(activeProposal, payload);
-          }}
-          proposal={activeProposal}
-        />
-      ) : null}
     </AppScreen>
   );
 }
@@ -345,25 +409,39 @@ function RecordingPanel({
 
 function ReviewPanel({
   canSave,
+  activeProposal,
   entry,
   errorMessage,
   flowState,
+  isReviewSheetOpen,
+  onDismissReview,
+  onKeepProposal,
   onOpenProposal,
   onRetake,
   onSave,
-  unresolvedCount,
+  onShowReviewList,
+  onStageDecision,
+  reviewProposals,
+  stagedDecisions,
 }: {
   canSave: boolean;
+  activeProposal: AgentProposal | null;
   entry: JournalEntry | null;
   errorMessage: string | null;
   flowState: FlowState;
+  isReviewSheetOpen: boolean;
+  onDismissReview: () => void;
+  onKeepProposal: (proposal: AgentProposal) => void;
   onOpenProposal: (proposalId: string) => void;
   onRetake: () => void;
   onSave: () => void;
-  unresolvedCount: number;
+  onShowReviewList: () => void;
+  onStageDecision: (proposal: AgentProposal, decision: JournalDecision) => void;
+  reviewProposals: AgentProposal[];
+  stagedDecisions: StagedDecisionMap;
 }) {
   return (
-    <div className="flex flex-1 flex-col pb-6">
+    <div className="journal-review-host flex flex-1 flex-col pb-6">
       <AppCard className="flex flex-1 flex-col rounded-[var(--radius-xl)] p-6">
         <h1 className="mb-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-purple-600">
           <Check size={16} />
@@ -382,11 +460,18 @@ function ReviewPanel({
           ))}
         </div>
 
-        {unresolvedCount > 0 ? (
-          <p className="mt-4 text-sm font-semibold text-amber-700">
-            Resolve {unresolvedCount} generated suggestion
-            {unresolvedCount === 1 ? "" : "s"} before saving.
-          </p>
+        {reviewProposals.length > 0 ? (
+          <button
+            className="journal-review-summary"
+            onClick={onShowReviewList}
+            type="button"
+          >
+            <span>
+              {reviewProposals.length} optional suggestion
+              {reviewProposals.length === 1 ? "" : "s"} ready to review
+            </span>
+            <span>Review</span>
+          </button>
         ) : null}
         {errorMessage ? (
           <p className="mt-4 text-sm font-semibold text-red-600">{errorMessage}</p>
@@ -398,6 +483,7 @@ function ReviewPanel({
           </AppButton>
           <AppButton
             className="flex-[2]"
+            data-testid="journal-save-button"
             disabled={!canSave || flowState === "saving" || flowState === "saved"}
             onClick={onSave}
           >
@@ -409,6 +495,102 @@ function ReviewPanel({
           </AppButton>
         </div>
       </AppCard>
+      {isReviewSheetOpen ? (
+        <JournalReviewSheet
+          activeProposal={activeProposal}
+          onDismiss={onDismissReview}
+          onKeepProposal={onKeepProposal}
+          onOpenProposal={onOpenProposal}
+          onShowList={onShowReviewList}
+          onStageDecision={onStageDecision}
+          reviewProposals={reviewProposals}
+          stagedDecisions={stagedDecisions}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function JournalReviewSheet({
+  activeProposal,
+  onDismiss,
+  onKeepProposal,
+  onOpenProposal,
+  onShowList,
+  onStageDecision,
+  reviewProposals,
+  stagedDecisions,
+}: {
+  activeProposal: AgentProposal | null;
+  onDismiss: () => void;
+  onKeepProposal: (proposal: AgentProposal) => void;
+  onOpenProposal: (proposalId: string) => void;
+  onShowList: () => void;
+  onStageDecision: (proposal: AgentProposal, decision: JournalDecision) => void;
+  reviewProposals: AgentProposal[];
+  stagedDecisions: StagedDecisionMap;
+}) {
+  const title = activeProposal ? "Review suggestion" : "Review suggestions";
+
+  return (
+    <div className="journal-review-backdrop" onClick={onDismiss} role="presentation">
+      <section
+        aria-labelledby="journal-review-sheet-title"
+        className="journal-review-sheet"
+        data-testid="journal-review-panel"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+      >
+        <div className="journal-review-sheet-header">
+          <div className="min-w-0">
+            <h2 id="journal-review-sheet-title">{title}</h2>
+            <p>
+              Save stays available. These choices are staged until you save the
+              entry.
+            </p>
+          </div>
+          <button
+            aria-label="Dismiss review panel"
+            className="journal-review-icon-button"
+            onClick={onDismiss}
+            type="button"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {activeProposal ? (
+          <ProposalDetailPanel
+            key={activeProposal.id}
+            decision={stagedDecisions[activeProposal.id]}
+            onBack={reviewProposals.length > 1 ? onShowList : undefined}
+            onKeep={() => onKeepProposal(activeProposal)}
+            onStageDecision={(decision) => onStageDecision(activeProposal, decision)}
+            proposal={activeProposal}
+          />
+        ) : (
+          <div className="journal-review-list">
+            {reviewProposals.map((proposal) => (
+              <button
+                className="journal-review-row"
+                key={proposal.id}
+                onClick={() => onOpenProposal(proposal.id)}
+                type="button"
+              >
+                <span>
+                  <span className="journal-review-row-title">{proposal.title}</span>
+                  <span className="journal-review-row-copy">
+                    {proposalResolutionLabel(proposal)}
+                  </span>
+                </span>
+                <span className="journal-review-row-status">
+                  {decisionLabel(stagedDecisions[proposal.id])}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -464,13 +646,17 @@ function AnnotatedParagraph({
   return parts.length ? parts : paragraph.text;
 }
 
-function ProposalDialog({
-  onClose,
-  onReview,
+function ProposalDetailPanel({
+  decision,
+  onBack,
+  onKeep,
+  onStageDecision,
   proposal,
 }: {
-  onClose: () => void;
-  onReview: (payload: ProposalReviewRequest) => void;
+  decision?: JournalDecision;
+  onBack?: () => void;
+  onKeep: () => void;
+  onStageDecision: (decision: JournalDecision) => void;
   proposal: AgentProposal;
 }) {
   const [routine, setRoutine] = useState<Routine>(
@@ -488,6 +674,11 @@ function ProposalDialog({
     },
   );
   const [label, setLabel] = useState(proposal.title);
+  const defaultCandidateChoice =
+    proposal.resolution === "ambiguous"
+      ? "new"
+      : proposal.matchedRecordId ?? "new";
+  const [candidateChoice, setCandidateChoice] = useState(defaultCandidateChoice);
 
   const editedPayload: AgentProposal["reviewPayload"] =
     proposal.proposalType === "routine"
@@ -523,58 +714,98 @@ function ProposalDialog({
               verified: proposal.reviewPayload.contact?.verified ?? false,
             },
           };
+  const targetRecordId =
+    proposal.resolution === "match"
+      ? proposal.matchedRecordId ?? ""
+      : candidateChoice === "new"
+        ? ""
+        : candidateChoice;
+  const primaryAction =
+    proposal.resolution === "new" || !targetRecordId ? "add" : "update";
+  const primaryLabel =
+    primaryAction === "add"
+      ? `Add ${proposalNoun(proposal)}`
+      : `Update ${candidateDisplayName(targetRecordId, proposal)}`;
 
   return (
-    <div className="app-modal-overlay" role="presentation">
-      <div
-        aria-modal="true"
-        className="app-confirm-dialog max-h-[86dvh] overflow-y-auto"
-        role="dialog"
-        aria-labelledby="journal-proposal-title"
-      >
-        <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 id="journal-proposal-title" className="text-xl font-bold text-[var(--ink)]">
-            Review suggestion
-          </h2>
-          <button
-            aria-label="Close suggestion"
-            className="rounded-full p-2 text-gray-400 transition hover:bg-gray-100"
-            onClick={onClose}
-            type="button"
-          >
-            <X size={20} />
-          </button>
-        </div>
+    <div className="journal-review-detail">
+      {onBack ? (
+        <button className="journal-review-back" onClick={onBack} type="button">
+          Back to suggestions
+        </button>
+      ) : null}
 
-        {proposal.proposalType === "routine" ? (
-          <RoutineFields routine={routine} setRoutine={setRoutine} />
-        ) : (
-          <label className="mb-5 block text-sm font-semibold text-[var(--ink)]">
-            Label
+      <div className="journal-review-status-line">
+        <span>{proposalResolutionLabel(proposal)}</span>
+        {decision ? <strong>{decisionLabel(decision)}</strong> : null}
+      </div>
+
+      {proposal.proposalType === "routine" ? (
+        <RoutineFields routine={routine} setRoutine={setRoutine} />
+      ) : (
+        <label className="mb-5 block text-sm font-semibold text-[var(--ink)]">
+          Label
+          <input
+            className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2"
+            onChange={(event) => setLabel(event.target.value)}
+            value={label}
+          />
+        </label>
+      )}
+
+      {proposal.resolution === "ambiguous" ? (
+        <fieldset className="journal-candidate-picker" data-testid="journal-candidate-picker">
+          <legend>Save this as</legend>
+          <label>
             <input
-              className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2"
-              onChange={(event) => setLabel(event.target.value)}
-              value={label}
+              checked={candidateChoice === "new"}
+              name={`candidate-${proposal.id}`}
+              onChange={() => setCandidateChoice("new")}
+              type="radio"
             />
+            <span>Create a new {proposalNoun(proposal)}</span>
           </label>
-        )}
+          {(proposal.candidateIds ?? []).map((candidateId) => (
+            <label key={candidateId}>
+              <input
+                checked={candidateChoice === candidateId}
+                name={`candidate-${proposal.id}`}
+                onChange={() => setCandidateChoice(candidateId)}
+                type="radio"
+              />
+              <span>Update {candidateDisplayName(candidateId, proposal)}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
 
-        <div className="grid grid-cols-1 gap-3">
-          <AppButton onClick={() => onReview({ action: "confirm" })}>
-            Confirm
-          </AppButton>
-          <AppButton
-            onClick={() =>
-              onReview({ action: "edit_confirm", editedPayload })
-            }
-            variant="secondary"
-          >
-            Save edits
-          </AppButton>
-          <AppButton onClick={() => onReview({ action: "ignore" })} variant="ghost">
-            Ignore
-          </AppButton>
-        </div>
+      <div className="grid grid-cols-1 gap-3">
+        <AppButton
+          onClick={() =>
+            onStageDecision({
+              action: primaryAction,
+              editedPayload,
+              proposalId: proposal.id,
+              targetRecordId: primaryAction === "update" ? targetRecordId : null,
+            })
+          }
+        >
+          {primaryLabel}
+        </AppButton>
+        <AppButton
+          onClick={() =>
+            onStageDecision({
+              action: "ignore",
+              proposalId: proposal.id,
+            })
+          }
+          variant="secondary"
+        >
+          Ignore suggestion
+        </AppButton>
+        <AppButton onClick={onKeep} variant="ghost">
+          Keep as journal note
+        </AppButton>
       </div>
     </div>
   );
@@ -692,6 +923,53 @@ function SelectField({
       </select>
     </label>
   );
+}
+
+function proposalNeedsReview(proposal: AgentProposal) {
+  return proposal.resolution === "new" || proposal.resolution === "ambiguous";
+}
+
+function proposalNoun(proposal: AgentProposal) {
+  if (proposal.proposalType === "routine") {
+    return "routine";
+  }
+  if (proposal.proposalType === "asset") {
+    return "asset";
+  }
+  return "person";
+}
+
+function proposalResolutionLabel(proposal: AgentProposal) {
+  if (proposal.resolution === "match") {
+    const target = proposal.matchedRecordId
+      ? candidateDisplayName(proposal.matchedRecordId, proposal)
+      : "existing record";
+    return `Matched ${target}`;
+  }
+  if (proposal.resolution === "ambiguous") {
+    return "Ambiguous match";
+  }
+  return "New suggestion";
+}
+
+function candidateDisplayName(candidateId: string, proposal: AgentProposal) {
+  if (candidateId === proposal.matchedRecordId && proposal.title) {
+    return proposal.title;
+  }
+  return candidateId.replace(/_/g, " ");
+}
+
+function decisionLabel(decision?: JournalDecision) {
+  if (!decision) {
+    return "Not staged";
+  }
+  if (decision.action === "add") {
+    return "Add staged";
+  }
+  if (decision.action === "update") {
+    return "Update staged";
+  }
+  return "Ignored";
 }
 
 function preferredMimeType() {

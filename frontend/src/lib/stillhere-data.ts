@@ -310,7 +310,15 @@ export type JournalProcessResponse = {
   proposals: AgentProposal[];
 };
 
+export type JournalDecision = {
+  proposalId: string;
+  action: "add" | "update" | "ignore";
+  editedPayload?: AgentProposal["reviewPayload"] | null;
+  targetRecordId?: string | null;
+};
+
 export type JournalSaveRequest = {
+  decisions?: JournalDecision[];
   retainAudioForVoiceCloneCandidate?: boolean;
   voiceCloneConsentVersion?: string | null;
 };
@@ -319,6 +327,7 @@ export type JournalSaveResponse = {
   ok: boolean;
   userId: string;
   entry: JournalEntry;
+  warnings?: string[];
 };
 
 export type JournalDeleteResponse = {
