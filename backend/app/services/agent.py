@@ -172,6 +172,7 @@ CAPTURE_TOOL: dict[str, Any] = {
                                         "family_member",
                                         "emergency_contact",
                                         "legacy_recipient",
+                                        "death_verifier",
                                     ],
                                 },
                                 "phone": {"type": "string"},

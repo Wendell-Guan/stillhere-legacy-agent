@@ -14,17 +14,17 @@ const ALL_STATES: LivenessState[] = [
 ];
 
 const STATE_LABELS: Record<LivenessState, string> = {
-  ACTIVE: "用户正常在线",
-  CHECKIN_MISSED: "错过一次 check-in",
-  AT_RISK: "连续多次错过，温和提醒",
-  UNRESPONSIVE: "长期无响应，联系 trusted contacts",
-  VERIFYING: "等待联系人/执行人/人类审核确认",
-  CONFIRMED_UNAVAILABLE: "确认用户无法回应（失联/重病/去世）",
-  LEGACY_EXECUTION_READY: "满足部分 legacy task 的执行条件",
-  EXECUTING: "正在执行预授权任务",
-  ESCALATED: "系统不确定，升级给人类",
-  PAUSED: "风险过高，暂停执行",
-  ARCHIVED: "任务完成，进入归档",
+  ACTIVE: "User is active and checking in",
+  CHECKIN_MISSED: "Missed a scheduled check-in",
+  AT_RISK: "Multiple missed check-ins — gentle reminder sent",
+  UNRESPONSIVE: "Long-term no response — trusted contacts alerted",
+  VERIFYING: "Awaiting confirmation from contacts / executor / human review",
+  CONFIRMED_UNAVAILABLE: "Confirmed unreachable (missing / seriously ill / deceased)",
+  LEGACY_EXECUTION_READY: "Conditions met for legacy task execution",
+  EXECUTING: "Executing pre-authorized legacy tasks",
+  ESCALATED: "System uncertain — escalated to human review",
+  PAUSED: "Risk too high — execution paused",
+  ARCHIVED: "All tasks complete — account archived",
 };
 
 const STATE_COLOR: Record<LivenessState, string> = {
@@ -139,13 +139,13 @@ function UserRow({
   };
 
   const reset = async () => {
-    if (!confirm(`重置 ${user.email || user.userId} 的所有数据？不可撤销。`)) return;
+    if (!confirm(`Reset all data for ${user.email || user.userId}? This cannot be undone.`)) return;
     setResetting(true);
     try { await onReset(user.userId); } finally { setResetting(false); }
   };
 
   const lastCI = user.lastCheckInAt
-    ? new Date(user.lastCheckInAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    ? new Date(user.lastCheckInAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : "—";
 
   return (
@@ -163,7 +163,7 @@ function UserRow({
         <StateBadge state={currentState} />
         <div style={{ fontSize: 11, color: "#8a7fa8", textAlign: "right" }}>
           <div>{user.checkInCount} check-ins</div>
-          <div>最近: {lastCI}</div>
+          <div>Last: {lastCI}</div>
         </div>
         <span style={{ color: "#a39ab8", fontSize: 14 }}>{expanded ? "▲" : "▼"}</span>
       </div>
@@ -171,25 +171,25 @@ function UserRow({
       {/* Expanded detail */}
       {expanded && (
         <div style={{ borderTop: "1px solid rgba(166,139,247,0.1)", padding: "16px 18px" }}>
-          {loadingDetail && <div style={{ color: "#a39ab8", fontSize: 13 }}>加载中…</div>}
+          {loadingDetail && <div style={{ color: "#a39ab8", fontSize: 13 }}>Loading…</div>}
 
           {detail && (
             <>
               {/* Profile data pills */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
-                <DataPill label="联系人" value={detail.contactCount} />
-                <DataPill label="资产" value={detail.assetCount} />
-                <DataPill label="账单" value={detail.billCount} />
-                <DataPill label="数字账号" value={detail.digitalAccountCount} />
-                <DataPill label="心愿" value={detail.wishCount} />
-                <DataPill label="例程" value={detail.routineCount} />
-                <DataPill label="日记" value={detail.journalCount} />
+                <DataPill label="contacts" value={detail.contactCount} />
+                <DataPill label="assets" value={detail.assetCount} />
+                <DataPill label="bills" value={detail.billCount} />
+                <DataPill label="accounts" value={detail.digitalAccountCount} />
+                <DataPill label="wishes" value={detail.wishCount} />
+                <DataPill label="routines" value={detail.routineCount} />
+                <DataPill label="journal" value={detail.journalCount} />
               </div>
 
               {/* Profile settings */}
               {Object.keys(detail.profileSettings).length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>Profile 设置</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>Profile Settings</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {Object.entries(detail.profileSettings).map(([k, v]) => (
                       <span key={k} style={{ fontSize: 11, background: "rgba(0,0,0,0.04)", borderRadius: 6, padding: "2px 8px", color: "#5a5070" }}>
@@ -203,7 +203,7 @@ function UserRow({
               {/* Recent check-ins */}
               {detail.recentCheckIns.length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>最近 Check-ins</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>Recent Check-ins</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     {detail.recentCheckIns.map(ci => (
                       <div key={ci.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
@@ -211,7 +211,7 @@ function UserRow({
                         <span style={{ fontWeight: 600, color: "#5a5070", minWidth: 60 }}>{ci.mood}</span>
                         <span style={{ color: "#8a7fa8", flex: 1 }}>{ci.note || "—"}</span>
                         <span style={{ color: "#b0a8c0", whiteSpace: "nowrap" }}>
-                          {new Date(ci.checkedInAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric" })}
+                          {new Date(ci.checkedInAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                         </span>
                       </div>
                     ))}
@@ -222,7 +222,7 @@ function UserRow({
               {/* Recent audit logs */}
               {detail.recentAuditLogs.length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>审计日志（最近5条）</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>Audit Logs (last 5)</div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     {detail.recentAuditLogs.map((a, i) => (
                       <div key={i} style={{ fontSize: 11, color: "#6a6080", background: "rgba(0,0,0,0.03)", borderRadius: 6, padding: "4px 8px" }}>
@@ -235,10 +235,10 @@ function UserRow({
                 </div>
               )}
 
-              {/* Google 第三方信号 */}
+              {/* Google Activity Signals */}
               <div style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                  Google 活跃信号
+                  Google Activity Signals
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {(["calendar","fit","gmail","drive","photos"] as const).map(src => {
@@ -248,10 +248,10 @@ function UserRow({
                       <div key={src} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, background: "rgba(0,0,0,0.03)", borderRadius: 6, padding: "5px 8px" }}>
                         <span style={{ width: 7, height: 7, borderRadius: "50%", background: signal ? "#6aa139" : "#c8c0d8", flexShrink: 0, display: "inline-block" }} />
                         <span style={{ fontWeight: 700, color: "#6a6080", minWidth: 100 }}>{labels[src]}</span>
-                        <span style={{ color: "#a39ab8", flex: 1 }}>{signal ? signal.summary : "未同步"}</span>
+                        <span style={{ color: "#a39ab8", flex: 1 }}>{signal ? signal.summary : "Not synced"}</span>
                         {signal?.syncedAt && (
                           <span style={{ color: "#c0b8d0", fontSize: 10, flexShrink: 0 }}>
-                            {new Date(signal.syncedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                            {new Date(signal.syncedAt).toLocaleString("en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}
                           </span>
                         )}
                       </div>
@@ -265,7 +265,7 @@ function UserRow({
           {/* State override */}
           <div style={{ borderTop: "1px solid rgba(166,139,247,0.08)", paddingTop: 14, marginTop: 4 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: "#a39ab8", marginBottom: 8, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              强制设置状态
+              Override State
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
               <select
@@ -278,7 +278,7 @@ function UserRow({
                 ))}
               </select>
               <input
-                placeholder="原因（可选）"
+                placeholder="Reason (optional)"
                 value={reason}
                 onChange={e => setReason(e.target.value)}
                 style={{ border: "1px solid rgba(166,139,247,0.3)", borderRadius: 8, padding: "6px 10px", fontSize: 12, flex: 1, minWidth: 140, background: "white", color: "#3d3060" }}
@@ -288,7 +288,7 @@ function UserRow({
                 onClick={apply}
                 style={{ background: "#a68bf7", color: "white", border: "none", borderRadius: 8, padding: "7px 18px", fontWeight: 700, fontSize: 12, cursor: applying ? "not-allowed" : "pointer", opacity: applying ? 0.6 : 1 }}
               >
-                {applying ? "应用中…" : "设置状态"}
+                {applying ? "Applying…" : "Set State"}
               </button>
             </div>
             <button
@@ -296,7 +296,7 @@ function UserRow({
               onClick={reset}
               style={{ background: "transparent", color: "#d94f4f", border: "1px solid #d94f4f44", borderRadius: 8, padding: "5px 14px", fontWeight: 700, fontSize: 11, cursor: resetting ? "not-allowed" : "pointer", opacity: resetting ? 0.6 : 1 }}
             >
-              {resetting ? "重置中…" : "⚠ 重置该用户所有数据"}
+              {resetting ? "Resetting…" : "⚠ Reset all user data"}
             </button>
           </div>
         </div>
@@ -342,10 +342,10 @@ export default function AdminPage() {
       <div style={{ background: "rgba(255,255,255,0.85)", backdropFilter: "blur(12px)", borderBottom: "1px solid rgba(166,139,247,0.15)", padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 10 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: "#3d3060" }}>StillHere Admin</h1>
-          <p style={{ margin: 0, fontSize: 12, color: "#a39ab8" }}>用户管理 · 状态控制 · 数据库</p>
+          <p style={{ margin: 0, fontSize: 12, color: "#a39ab8" }}>User management · State control · Database</p>
         </div>
         <button onClick={load} style={{ background: "rgba(166,139,247,0.12)", border: "1px solid rgba(166,139,247,0.25)", borderRadius: 10, padding: "7px 16px", fontSize: 12, fontWeight: 700, color: "#7c5cbf", cursor: "pointer" }}>
-          刷新
+          Refresh
         </button>
       </div>
 
@@ -359,17 +359,17 @@ export default function AdminPage() {
         {/* Stats */}
         {stats && (
           <div style={{ display: "flex", gap: 12, marginBottom: 28, flexWrap: "wrap" }}>
-            <StatCard label="注册用户" value={stats.totalUsers} />
+            <StatCard label="Registered Users" value={stats.totalUsers} />
             <StatCard label="Check-ins" value={stats.totalCheckIns} />
-            <StatCard label="日记条目" value={stats.totalJournalEntries} />
-            <StatCard label="审计日志" value={stats.totalAuditLogs} />
+            <StatCard label="Journal Entries" value={stats.totalJournalEntries} />
+            <StatCard label="Audit Logs" value={stats.totalAuditLogs} />
           </div>
         )}
 
         {/* State legend */}
         <details style={{ marginBottom: 24 }}>
           <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#7c5cbf", userSelect: "none" }}>
-            状态说明（{ALL_STATES.length} 种）
+            State Reference ({ALL_STATES.length} states)
           </summary>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
             {ALL_STATES.map(s => (
@@ -384,11 +384,11 @@ export default function AdminPage() {
 
         {/* Users */}
         <h2 style={{ fontSize: 15, fontWeight: 700, color: "#3d3060", marginBottom: 12 }}>
-          用户列表 {!loading && `(${users.length})`}
+          Users {!loading && `(${users.length})`}
         </h2>
-        {loading && <div style={{ textAlign: "center", padding: 40, color: "#a39ab8" }}>加载中…</div>}
+        {loading && <div style={{ textAlign: "center", padding: 40, color: "#a39ab8" }}>Loading…</div>}
         {!loading && users.length === 0 && !error && (
-          <div style={{ color: "#a39ab8", fontSize: 14 }}>暂无用户</div>
+          <div style={{ color: "#a39ab8", fontSize: 14 }}>No users found.</div>
         )}
         {users.map(u => (
           <UserRow key={u.userId} user={u} onStateChange={handleStateChange} onReset={handleReset} />

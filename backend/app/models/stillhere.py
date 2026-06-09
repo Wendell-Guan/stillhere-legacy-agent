@@ -4,7 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient"]
+ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient", "death_verifier"]
 AssetType = Literal["Real Estate", "Bank Account", "Crypto Wallet", "Vehicle", "Other"]
 SensitivityLevel = Literal["Low", "Medium", "High"]
 AssetStatus = Literal["Draft", "Needs review", "Verified", "Secured"]
@@ -156,6 +156,23 @@ class PersonalIdentity(APIModel):
     funeralPreferences: str = ""
 
 
+class UnlockSession(APIModel):
+    sessionId: str
+    userId: str
+    contactId: str
+    contactName: str
+    callerSelfReported: str = ""
+    agentAVerdict: Literal["pending", "pass", "fail"] = "pending"
+    agentAConfidence: float = 0.0
+    agentBVerdict: Literal["pending", "pass", "fail"] = "pending"
+    agentBFlags: list[str] = Field(default_factory=list)
+    unlockedWishIds: list[str] = Field(default_factory=list)
+    status: Literal["pending", "in_progress", "unlocked", "denied"] = "pending"
+    attempts: int = 0
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updatedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class ProfileSettings(APIModel):
     agentPersonaMode: PersonaMode = "first"
     language: Language = "English (US)"
@@ -165,6 +182,7 @@ class ProfileSettings(APIModel):
     secretPassphrase: str = ""
     billingApiQuotaStatus: QuotaStatus = "Active"
     voiceCloneConsent: bool = False
+    ownerPhone: str = ""   # user's own phone for L3 reminder call
 
 
 class StillHereSnapshot(APIModel):

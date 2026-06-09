@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Phone, Plus, Trash2, X } from "lucide-react";
 import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
   fetchJournalEntries,
   fetchRecentCheckIns,
   stillHereErrorMessage,
+  useStillHereData,
   type CheckInMood,
   type CheckInRecord,
   type JournalEntryListItem,
@@ -47,6 +48,8 @@ function CheckInStreak({ records }: { records: CheckInRecord[] }) {
   );
 }
 
+type LeaveCallForm = { contactId: string; message: string; when: string };
+
 export default function JournalPage() {
   const [entries, setEntries] = useState<JournalEntryListItem[]>([]);
   const [checkIns, setCheckIns] = useState<CheckInRecord[]>([]);
@@ -54,6 +57,10 @@ export default function JournalPage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<JournalEntryListItem | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showLeaveCall, setShowLeaveCall] = useState(false);
+  const [leaveCallForm, setLeaveCallForm] = useState<LeaveCallForm>({ contactId: "", message: "", when: "Immediate after verification" });
+  const [leaveCallSaved, setLeaveCallSaved] = useState(false);
+  const { addRoutine, data } = useStillHereData();
 
   useEffect(() => {
     let cancelled = false;
@@ -113,6 +120,24 @@ export default function JournalPage() {
       />
 
       <CheckInStreak records={checkIns} />
+
+      {/* Quick action: leave a call for someone */}
+      <div className="px-4 pt-2 pb-1">
+        <button
+          className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-purple-50 px-4 py-3 text-left transition hover:bg-purple-100"
+          onClick={() => { setLeaveCallSaved(false); setShowLeaveCall(true); }}
+          type="button"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white">
+            <Phone size={16} />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-purple-900">Leave a call for someone</p>
+            <p className="text-xs text-purple-600">After you're gone, StillHere will call them for you</p>
+          </div>
+          <Plus className="ml-auto text-purple-400" size={18} />
+        </button>
+      </div>
 
       <div className="journal-list">
         {loading ? (
@@ -208,6 +233,98 @@ export default function JournalPage() {
       ) : null}
 
       <AppFab href="/journal/new" icon={Plus} label="Create journal entry" />
+
+      {/* Leave a call modal */}
+      {showLeaveCall ? (
+        <div className="app-modal-overlay" role="presentation">
+          <div aria-modal="true" className="app-confirm-dialog max-h-[86dvh] overflow-y-auto" role="dialog" aria-labelledby="leave-call-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="leave-call-title" className="text-xl font-bold text-[var(--ink)]">
+                Leave a call for someone
+              </h2>
+              <button aria-label="Close" className="rounded-full p-2 text-gray-400 hover:bg-gray-100" onClick={() => setShowLeaveCall(false)} type="button">
+                <X size={20} />
+              </button>
+            </div>
+
+            {leaveCallSaved ? (
+              <div className="py-4 text-center">
+                <div className="mb-3 text-4xl">✅</div>
+                <p className="font-bold text-[var(--ink)]">Saved!</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">StillHere will make this call when the time comes.</p>
+                <AppButton className="mt-5 w-full" onClick={() => setShowLeaveCall(false)}>Done</AppButton>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-[var(--muted)]">
+                  Choose who should receive a voice call from StillHere after you're gone, and write what you'd like to say.
+                </p>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  Who to call
+                  <select
+                    className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
+                    value={leaveCallForm.contactId}
+                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, contactId: e.target.value }))}
+                  >
+                    <option value="">— select a contact —</option>
+                    {data.contacts.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name || "Unnamed"}{c.relationship ? ` (${c.relationship})` : ""}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  When to deliver
+                  <select
+                    className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
+                    value={leaveCallForm.when}
+                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, when: e.target.value }))}
+                  >
+                    <option value="Immediate after verification">Right away</option>
+                    <option value="1 day after verification">1 day after</option>
+                    <option value="7 days after verification">1 week after</option>
+                    <option value="30 days after verification">1 month after</option>
+                  </select>
+                </label>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  What to say
+                  <textarea
+                    className="mt-2 min-h-[100px] w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
+                    placeholder="Write your message here…"
+                    value={leaveCallForm.message}
+                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, message: e.target.value }))}
+                  />
+                </label>
+
+                <AppButton
+                  className="w-full"
+                  disabled={!leaveCallForm.contactId || !leaveCallForm.message.trim()}
+                  onClick={() => {
+                    const contact = data.contacts.find((c) => c.id === leaveCallForm.contactId);
+                    addRoutine({
+                      title: `Call ${contact?.name || "someone"} after I'm gone`,
+                      recipient: contact?.name || "",
+                      recipientContactId: leaveCallForm.contactId,
+                      frequency: "One-time",
+                      dateRule: leaveCallForm.when,
+                      channel: "Voice Call",
+                      actionMessage: leaveCallForm.message,
+                      useVoiceClone: false,
+                      status: "Draft",
+                    });
+                    setLeaveCallForm({ contactId: "", message: "", when: "Immediate after verification" });
+                    setLeaveCallSaved(true);
+                  }}
+                >
+                  Save this call
+                </AppButton>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </AppScreen>
   );
 }

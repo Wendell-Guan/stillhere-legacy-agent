@@ -129,6 +129,26 @@ async def set_liveness_state(
         "createdAt": now,
     })
 
+    # Trigger Human Escalation Agent when state transitions to VERIFYING
+    if payload.state == "VERIFYING" and previous_state != "VERIFYING":
+        try:
+            from app.services.escalation_agent import trigger_escalation_calls
+            import asyncio
+            asyncio.create_task(trigger_escalation_calls(user_id))
+        except Exception:
+            pass
+
+    # Trigger Agent 3 + Agent 4 when state transitions to CONFIRMED_UNAVAILABLE
+    if payload.state == "CONFIRMED_UNAVAILABLE" and previous_state != "CONFIRMED_UNAVAILABLE":
+        try:
+            from app.api.unlock import create_unlock_sessions_for_user
+            from app.services.email_agent import send_legacy_emails_for_user
+            import asyncio
+            asyncio.create_task(create_unlock_sessions_for_user(user_id))
+            asyncio.create_task(send_legacy_emails_for_user(user_id))
+        except Exception:
+            pass  # Non-blocking: don't fail the admin action if delivery fails
+
     return SetLivenessStateResponse(
         ok=True,
         userId=user_id,
@@ -234,6 +254,49 @@ async def admin_reset_user_data(
     await db["liveness_state"].delete_many({"userId": user_id})
     await db["checkins"].delete_many({"userId": user_id})
     return {"ok": True, "userId": user_id, "counts": counts}
+
+
+@router.post("/detect-now")
+async def trigger_detection_now(
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Agent 2 detection cycle (useful for demos)."""
+    from app.services.status_detection import run_detection_cycle
+    results = await run_detection_cycle()
+    return {"ok": True, "transitions": results, "count": len(results)}
+
+
+@router.post("/users/{user_id}/detect-now")
+async def trigger_detection_for_user(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Agent 2 for a single user (useful for demos)."""
+    from app.services.status_detection import evaluate_user
+    result = await evaluate_user(user_id)
+    return {"ok": True, "result": result or "no_change"}
+
+
+@router.post("/users/{user_id}/escalate-now")
+async def trigger_escalation_for_user(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Human Escalation Agent (Agent 6) for a user."""
+    from app.services.escalation_agent import trigger_escalation_calls
+    results = await trigger_escalation_calls(user_id)
+    return {"ok": True, "calls": results, "count": len(results)}
+
+
+@router.delete("/users/{user_id}/reminder-logs")
+async def reset_reminder_logs(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Clear reminder cooldown logs so reminders can fire again immediately (for testing)."""
+    db = get_database()
+    result = await db["reminder_logs"].delete_many({"userId": user_id})
+    return {"ok": True, "deleted": result.deleted_count}
 
 
 async def _gather(*coros):

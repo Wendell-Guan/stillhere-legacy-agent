@@ -13,6 +13,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  ShieldCheck,
   User,
 } from "lucide-react";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
@@ -37,6 +38,9 @@ export default function OnboardingFinalReviewPage() {
   );
   const familyMembers = data.contacts.filter((contact) =>
     contact.roles.includes("family_member"),
+  );
+  const deathVerifier = data.contacts.find((contact) =>
+    contact.roles.includes("death_verifier"),
   );
   const completedSignals = [
     data.contacts.some((contact) => contact.name.trim()),
@@ -83,6 +87,42 @@ export default function OnboardingFinalReviewPage() {
         </div>
 
         <div className="summary-grid">
+
+          {/* Death verifier — who confirms your status */}
+          <article className="summary-card" style={{ borderColor: deathVerifier ? "#d1fae5" : "#fde68a", background: deathVerifier ? "#f0fdf4" : "#fffbeb" }}>
+            <div className="summary-card-head">
+              <h2 className="flex items-center gap-2">
+                <ShieldCheck size={16} className={deathVerifier ? "text-green-600" : "text-amber-500"} />
+                Status verifier
+              </h2>
+              <Link href="/profile/plan/people" aria-label="Set status verifier">
+                <Pencil className="summary-edit" size={18} strokeWidth={2} />
+              </Link>
+            </div>
+            {deathVerifier ? (
+              <div className="summary-contact">
+                <span className="summary-avatar lg" aria-hidden="true">
+                  <ShieldCheck size={22} strokeWidth={2} className="text-green-600" />
+                </span>
+                <div>
+                  <p className="summary-contact-role">Will confirm your status</p>
+                  <p className="summary-contact-name">{contactLabel(deathVerifier)}</p>
+                  <p className="summary-contact-phone">{deathVerifier.phone || deathVerifier.email || "Contact detail missing"}</p>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <EmptyItem label="No status verifier set" />
+                <p className="mt-2 text-xs text-amber-700">
+                  Add someone from People who will confirm your status if StillHere can't reach you.
+                </p>
+                <Link href="/profile/plan/people" className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-bold text-white">
+                  <Plus size={13} /> Add verifier
+                </Link>
+              </div>
+            )}
+          </article>
+
           <article className="summary-card">
             <div className="summary-card-head">
               <h2>1. Important people</h2>

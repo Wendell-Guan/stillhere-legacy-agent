@@ -23,7 +23,11 @@ export type StillHereSyncStatus =
 export type ContactRole =
   | "family_member"
   | "emergency_contact"
-  | "legacy_recipient";
+  | "legacy_recipient"
+  | "death_verifier";
+
+export type DeliveryMethod = "phone" | "email";
+export type ExecutorRole = "executor" | "lawyer" | "";
 
 export type Contact = {
   id: string;
@@ -34,6 +38,8 @@ export type Contact = {
   email: string;
   whatsapp: string;
   roles: ContactRole[];
+  deliveryMethods?: DeliveryMethod[];
+  executorRole?: ExecutorRole;
   verified: boolean;
 };
 
@@ -103,6 +109,7 @@ export type ProfileSettings = {
   secretPassphrase: string;
   billingApiQuotaStatus: "Active" | "Needs setup" | "Paused";
   voiceCloneConsent: boolean;
+  ownerPhone: string;
 };
 
 export type StillHereData = {
@@ -383,6 +390,7 @@ export function createBlankProfileSettings(): ProfileSettings {
     secretPassphrase: "",
     billingApiQuotaStatus: "Active",
     voiceCloneConsent: false,
+    ownerPhone: "",
   };
 }
 
@@ -893,6 +901,8 @@ export function useStillHereData() {
             email: "",
             whatsapp: "",
             roles: ["family_member"],
+            deliveryMethods: ["phone"],
+            executorRole: "",
             verified: false,
           },
         ],
