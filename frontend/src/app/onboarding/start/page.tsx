@@ -3,9 +3,16 @@
 import { useRouter } from "next/navigation";
 import { Camera, Mic } from "lucide-react";
 import { StillHereLogo } from "@/components/StillHereLogo";
+import { clearOnboardingLiveState } from "@/lib/stillhere-data";
 
 export default function OnboardingStartPage() {
   const router = useRouter();
+
+  const startLiveConversation = () => {
+    // Begin a fresh thread, discarding any resumable conversation.
+    clearOnboardingLiveState();
+    router.push("/onboarding/live");
+  };
 
   return (
     <main className="intake-page">
@@ -37,7 +44,7 @@ export default function OnboardingStartPage() {
 
             <button
               className="intake-card voice"
-              onClick={() => router.push("/onboarding/live")}
+              onClick={startLiveConversation}
               type="button"
             >
               <span className="intake-card-icon" aria-hidden="true">

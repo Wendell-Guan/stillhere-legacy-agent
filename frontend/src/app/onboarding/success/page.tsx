@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Leaf } from "lucide-react";
 import { markOnboarded, useAuth } from "@/components/AuthContext";
+import { clearOnboardingLiveState } from "@/lib/stillhere-data";
 
 export default function OnboardingSuccessPage() {
   const { user } = useAuth();
@@ -13,6 +14,11 @@ export default function OnboardingSuccessPage() {
       markOnboarded(user.uid);
     }
   }, [user]);
+
+  // Onboarding is complete — discard the resumable conversation thread.
+  useEffect(() => {
+    clearOnboardingLiveState();
+  }, []);
 
   return (
     <main className="allset-page">

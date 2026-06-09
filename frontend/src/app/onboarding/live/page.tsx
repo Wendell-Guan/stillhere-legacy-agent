@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   agentOnboardingTurn,
+  ONBOARDING_LIVE_STATE_KEY,
   type AgentTurnMessage,
   type StillHereData,
 } from "@/lib/stillhere-data";
@@ -35,6 +36,35 @@ type ConversationMessage = {
 
 type PeopleRow = { label: string; relationship: string; note: string };
 type AssetRow = { label: string; type: string; detail: string };
+
+type PersistedLiveState = {
+  messages: ConversationMessage[];
+  agentHistory: AgentTurnMessage[];
+  step: OnboardingStep;
+  readyToReview: boolean;
+  snapshot: StillHereData | null;
+};
+
+// Restore a previously persisted conversation so Back from the review page
+// resumes the QA in place. Returns null on first visit or unreadable storage.
+function loadLiveState(): PersistedLiveState | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(ONBOARDING_LIVE_STATE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as PersistedLiveState;
+    if (!Array.isArray(parsed.messages) || parsed.messages.length === 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 const GREETING =
   "Hi, I'm your Legacy Agent. I'm here to listen and help you preserve what matters most. Who should your family reach if something happens?";
@@ -83,18 +113,25 @@ function assetRowsFromSnapshot(s: StillHereData | null): AssetRow[] {
 
 export default function OnboardingLivePage() {
   const router = useRouter();
-  const [messages, setMessages] = useState<ConversationMessage[]>([
-    { id: "welcome", role: "agent", text: GREETING, time: now(), icon: "flower" },
-  ]);
-  const [agentHistory, setAgentHistory] = useState<AgentTurnMessage[]>([
-    { role: "agent", text: GREETING },
-  ]);
+  // Restored once from sessionStorage so Back from review resumes the thread.
+  const [restored] = useState(loadLiveState);
+  const [messages, setMessages] = useState<ConversationMessage[]>(
+    () =>
+      restored?.messages ?? [
+        { id: "welcome", role: "agent", text: GREETING, time: now(), icon: "flower" },
+      ],
+  );
+  const [agentHistory, setAgentHistory] = useState<AgentTurnMessage[]>(
+    () => restored?.agentHistory ?? [{ role: "agent", text: GREETING }],
+  );
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [step, setStep] = useState<OnboardingStep>("people");
+  const [step, setStep] = useState<OnboardingStep>(() => restored?.step ?? "people");
   const [activeSheet, setActiveSheet] = useState<ReviewSheet | null>(null);
-  const [snapshot, setSnapshot] = useState<StillHereData | null>(null);
-  const [readyToReview, setReadyToReview] = useState(false);
+  const [snapshot, setSnapshot] = useState<StillHereData | null>(
+    () => restored?.snapshot ?? null,
+  );
+  const [readyToReview, setReadyToReview] = useState(() => restored?.readyToReview ?? false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -130,6 +167,25 @@ export default function OnboardingLivePage() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
+
+  // Persist the conversation so navigating to review and back resumes the QA.
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    try {
+      const state: PersistedLiveState = {
+        messages,
+        agentHistory,
+        step,
+        readyToReview,
+        snapshot,
+      };
+      window.sessionStorage.setItem(ONBOARDING_LIVE_STATE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage write failures (private mode, quota, etc.).
+    }
+  }, [messages, agentHistory, step, readyToReview, snapshot]);
 
 
 

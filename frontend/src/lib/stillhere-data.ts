@@ -697,6 +697,23 @@ export async function fetchRecentAuditLogs() {
 
 export type AgentTurnMessage = { role: "user" | "agent"; text: string };
 
+// The live onboarding conversation thread is persisted here (sessionStorage) so
+// navigating to the review/summary page and back resumes the QA in place. It is
+// cleared when a fresh conversation begins (start page) or onboarding completes
+// (success page). The captured data itself lives on the backend, not here.
+export const ONBOARDING_LIVE_STATE_KEY = "stillhere.onboarding.live.v1";
+
+export function clearOnboardingLiveState() {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.sessionStorage.removeItem(ONBOARDING_LIVE_STATE_KEY);
+  } catch {
+    // Ignore storage access errors (private mode, quota, etc.).
+  }
+}
+
 export type AgentTurnResponse = {
   reply: string;
   added: Record<string, number>;
