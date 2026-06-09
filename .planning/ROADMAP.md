@@ -258,9 +258,9 @@ Backlog items are tracked separately and may be promoted with `$gsd-review-backl
 
 ### Phase 999.1: UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit (BACKLOG)
 
-**Goal:** [Captured for future planning]
-**Requirements:** TBD
-**Plans:** 0 plans
+**Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in Google activity + check-in history panels), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
+**Requirements:** none (backlog item; must_haves derived from the 4 captured items)
+**Plans:** 5 plans in 4 waves
 
 Captured items:
 1. Fix flicker during refresh/switching tabs
@@ -269,7 +269,23 @@ Captured items:
 4. Run a full UI audit for the entire project
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+**Wave 1**
+
+- [ ] 999.1-01-PLAN.md — Language normalization: admin page, LANGUAGES constant, language union type + mergeData migration shim
+- [ ] 999.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Google Activity panel + check-in timeline, normalize Profile Google strings
+
+**Wave 2** *(blocked on 999.1-02 — shares profile/page.tsx)*
+
+- [ ] 999.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate) + Profile consumes shared context
+
+**Wave 3** *(blocked on 999.1-01/02/03 — audits final state)*
+
+- [ ] 999.1-04-PLAN.md — 6-pillar UI audit across all routes → scored UI-REVIEW.md + prioritized by-route fix list
+
+**Wave 4** *(blocked on 999.1-04)*
+
+- [ ] 999.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
 
 ### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
 
