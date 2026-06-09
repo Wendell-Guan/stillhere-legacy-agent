@@ -12,7 +12,6 @@ import {
 } from "@/components/AppUI";
 import {
   cancelJournalEntry,
-  fetchAgentProposals,
   processJournalRecording,
   reviewAgentProposal,
   saveJournalEntry,
@@ -150,12 +149,7 @@ export default function NewJournalEntryPage() {
       formData.append("mimeType", mimeType);
       const response = await processJournalRecording(formData);
       setEntry(response.entry);
-      const proposalResponse = await fetchAgentProposals();
-      setProposals(
-        proposalResponse.proposals.filter(
-          (proposal) => proposal.sourceRecordId === response.entry.id,
-        ),
-      );
+      setProposals(response.proposals);
       setFlowState("review_ready");
     } catch (error) {
       setFlowState("failed");
