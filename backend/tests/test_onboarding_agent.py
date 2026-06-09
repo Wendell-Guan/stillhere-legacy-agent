@@ -1,5 +1,79 @@
+import httpx
+import pytest
+
 from app.models.stillhere import Contact, StillHereSnapshot
 from app.services.agent import OnboardingTurnResult, _merge_into_snapshot
+
+
+class _FakeGeminiResponse:
+    def __init__(
+        self,
+        status_code: int,
+        payload: dict | None = None,
+        text: str = "provider unavailable",
+    ) -> None:
+        self.status_code = status_code
+        self._payload = payload or {}
+        self.text = text
+        self.request = httpx.Request("POST", "https://example.test/generateContent")
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise httpx.HTTPStatusError(
+                "provider error",
+                request=self.request,
+                response=self,
+            )
+
+    def json(self) -> dict:
+        return self._payload
+
+
+class _FakeAsyncClient:
+    responses: list[_FakeGeminiResponse] = []
+    post_count = 0
+
+    def __init__(self, *args, **kwargs) -> None:
+        pass
+
+    async def __aenter__(self) -> "_FakeAsyncClient":
+        return self
+
+    async def __aexit__(self, *args) -> None:
+        return None
+
+    async def post(self, *args, **kwargs) -> _FakeGeminiResponse:
+        type(self).post_count += 1
+        return type(self).responses.pop(0)
+
+
+def _successful_capture_response(reply: str) -> _FakeGeminiResponse:
+    return _FakeGeminiResponse(
+        200,
+        {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {
+                                "functionCall": {
+                                    "name": "capture",
+                                    "args": {
+                                        "say": reply,
+                                        "contacts": [],
+                                        "assets": [],
+                                        "digitalAccounts": [],
+                                        "bills": [],
+                                        "wishes": [],
+                                    },
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+    )
 
 
 def test_contact_followup_phone_merges_into_existing_contact():
@@ -144,6 +218,64 @@ def test_capture_sanitizes_model_enum_drift_during_topic_transition():
     assert [asset.type for asset in snapshot.assets] == ["Other", "Other"]
     assert snapshot.digitalAccounts[0].sensitivityLevel == "High"
     assert snapshot.bills[0].status == "Review later"
+
+
+@pytest.mark.asyncio
+async def test_onboarding_turn_retries_retryable_provider_error_then_succeeds(monkeypatch):
+    from app.services import agent as agent_module
+
+    monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
+    _FakeAsyncClient.post_count = 0
+    _FakeAsyncClient.responses = [
+        _FakeGeminiResponse(503),
+        _successful_capture_response("Recovered after a retry."),
+    ]
+
+    result = await agent_module.run_onboarding_turn(
+        [{"role": "user", "text": "My son James"}],
+        StillHereSnapshot(),
+    )
+
+    assert _FakeAsyncClient.post_count == 2
+    assert result.reply == "Recovered after a retry."
+    assert result.added == {}
+    assert result.changed == {}
+
+
+@pytest.mark.asyncio
+async def test_onboarding_turn_falls_back_after_retryable_provider_failure(monkeypatch):
+    from app.services import agent as agent_module
+
+    monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
+    _FakeAsyncClient.post_count = 0
+    _FakeAsyncClient.responses = [
+        _FakeGeminiResponse(502),
+        _FakeGeminiResponse(503),
+    ]
+    snapshot = StillHereSnapshot(
+        contacts=[
+            Contact(
+                id="contact_james",
+                name="James",
+                relationship="son",
+                roles=["family_member"],
+            )
+        ]
+    )
+
+    result = await agent_module.run_onboarding_turn(
+        [{"role": "user", "text": "No, they are all my family"}],
+        snapshot,
+    )
+
+    assert _FakeAsyncClient.post_count == 2
+    assert "important people saved" in result.reply
+    assert "important documents" in result.reply
+    assert result.added == {}
+    assert result.changed == {}
+    assert result.ready_to_review is False
 
 
 def test_onboarding_turn_persists_changed_snapshot(client, fake_db, firebase_tokens, monkeypatch):

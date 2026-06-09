@@ -9,6 +9,7 @@ hackathon's Gemini 3 requirement.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 import re
 from typing import Any, cast
@@ -27,12 +28,16 @@ from app.models.stillhere import (
 )
 
 
+logger = logging.getLogger(__name__)
+
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     f"{GEMINI_MODEL}:generateContent"
 )
+_GEMINI_REQUEST_ATTEMPTS = 2
+_RETRYABLE_PROVIDER_STATUSES = {429, 500, 502, 503, 504}
 _CONTACT_ROLES: set[str] = {
     "family_member",
     "emergency_contact",
@@ -81,6 +86,13 @@ _SENSITIVITY_ALIASES: dict[str, str] = {
     "secret": "High",
     "sensitive": "High",
 }
+_DONE_PATTERNS = (
+    r"\b(i m done|i am done|done|finished|that s all|that is all|nothing else|no more)\b",
+)
+_CONTACT_EXIT_PATTERNS = (
+    r"\b(no|nope|none)\b.*\b(more|else|other|contacts?|people|person|family)\b",
+    r"\b(they|them|everyone|all)\b.*\bfamily\b",
+)
 
 SYSTEM_PROMPT = """\
 You are "StillHere", a warm, unhurried legacy companion for an older adult.
@@ -293,6 +305,52 @@ def _bool_value(value: object) -> bool:
     return False
 
 
+def _matches_any(text: str, patterns: tuple[str, ...]) -> bool:
+    return any(re.search(pattern, text) for pattern in patterns)
+
+
+def _latest_user_text(history: list[dict[str, str]]) -> str:
+    for turn in reversed(history):
+        if turn.get("role") == "user":
+            return _clean(turn.get("text"))
+    return ""
+
+
+def _fallback_onboarding_turn(
+    history: list[dict[str, str]],
+    snapshot: StillHereSnapshot,
+) -> OnboardingTurnResult:
+    latest = _normalized_text(_latest_user_text(history))
+    user_is_done = _matches_any(latest, _DONE_PATTERNS)
+    user_left_contacts = _matches_any(latest, _CONTACT_EXIT_PATTERNS)
+
+    if user_is_done:
+        reply = "Got it. If there's nothing else you'd like to add, you can say \"I'm done.\""
+    elif user_left_contacts or (snapshot.contacts and not snapshot.assets):
+        reply = (
+            "Got it, we have your important people saved. Where do you keep important "
+            "documents, like a will or insurance papers?"
+        )
+    elif snapshot.assets and not snapshot.digitalAccounts:
+        reply = (
+            "I may have missed that detail. Are there any digital accounts or access "
+            "clues your family should know exist?"
+        )
+    else:
+        reply = "I may have missed that detail. Could you say it again in one short sentence?"
+
+    return OnboardingTurnResult(
+        reply=reply,
+        added={},
+        changed={},
+        ready_to_review=user_is_done,
+    )
+
+
+def _is_retryable_provider_error(exc: httpx.HTTPStatusError) -> bool:
+    return exc.response.status_code in _RETRYABLE_PROVIDER_STATUSES
+
+
 def _contact_roles(item: dict[str, Any]) -> list[ContactRole]:
     role = _coerce_choice(item.get("role"), _CONTACT_ROLES, "family_member")
     return [cast(ContactRole, role)]
@@ -459,6 +517,31 @@ def _build_contents(history: list[dict[str, str]]) -> list[dict[str, Any]]:
     return contents
 
 
+async def _generate_gemini_content(body: dict[str, Any]) -> dict[str, Any]:
+    last_retryable_error: httpx.HTTPStatusError | None = None
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        for attempt in range(_GEMINI_REQUEST_ATTEMPTS):
+            response = await client.post(
+                GEMINI_URL,
+                params={"key": GEMINI_API_KEY},
+                json=body,
+            )
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                if _is_retryable_provider_error(exc):
+                    last_retryable_error = exc
+                    if attempt < _GEMINI_REQUEST_ATTEMPTS - 1:
+                        continue
+                raise
+            return response.json()
+
+    if last_retryable_error is not None:
+        raise last_retryable_error
+    raise RuntimeError("Gemini request did not return a response")
+
+
 async def run_onboarding_turn(
     history: list[dict[str, str]],
     snapshot: StillHereSnapshot,
@@ -477,14 +560,16 @@ async def run_onboarding_turn(
         "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": ["capture"]}},
     }
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(
-            GEMINI_URL,
-            params={"key": GEMINI_API_KEY},
-            json=body,
-        )
-        response.raise_for_status()
-        data = response.json()
+    try:
+        data = await _generate_gemini_content(body)
+    except httpx.HTTPStatusError as exc:
+        if _is_retryable_provider_error(exc):
+            logger.warning("Gemini provider failed after retry: %s", exc.response.status_code)
+            return _fallback_onboarding_turn(history, snapshot)
+        raise
+    except httpx.RequestError as exc:
+        logger.warning("Gemini provider request failed: %s", type(exc).__name__)
+        return _fallback_onboarding_turn(history, snapshot)
 
     # Extract the capture function call
     args: dict[str, Any] = {}
