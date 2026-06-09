@@ -8,6 +8,7 @@ hackathon's Gemini 3 requirement.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 import logging
@@ -39,6 +40,10 @@ GEMINI_URL = (
     f"{GEMINI_MODEL}:generateContent"
 )
 _GEMINI_REQUEST_ATTEMPTS = 2
+_GEMINI_RETRY_BACKOFF_SECONDS = 0.6
+# Tighter read timeout than the default so a hung provider request fails fast
+# enough to retry once without leaving the user waiting too long.
+_GEMINI_TIMEOUT = httpx.Timeout(20.0, connect=5.0)
 _RETRYABLE_PROVIDER_STATUSES = {429, 500, 502, 503, 504}
 _CONTACT_ROLES: set[str] = {
     "family_member",
@@ -111,6 +116,9 @@ Hard rules:
   and do not re-capture items already saved.
 - When a later answer adds a phone number or detail for the same person, capture
   it as the same person. Do not create another contact.
+- If one message names several distinct items (for example "my car title and my
+  insurance papers"), record EACH item as its own separate array entry. Never
+  combine multiple documents or assets into a single entry or a single title.
 - Keep each spoken reply under 2 sentences.
 
 Ask topics in this priority, skipping empty ones:
@@ -173,6 +181,11 @@ CAPTURE_TOOL: dict[str, Any] = {
                     },
                     "assets": {
                         "type": "array",
+                        "description": (
+                            "One entry per distinct asset or document. If the user "
+                            "names several items in one message, add a separate "
+                            "entry for each instead of combining them."
+                        ),
                         "items": {
                             "type": "object",
                             "properties": {
@@ -186,7 +199,13 @@ CAPTURE_TOOL: dict[str, Any] = {
                                         "Other",
                                     ],
                                 },
-                                "title": {"type": "string"},
+                                "title": {
+                                    "type": "string",
+                                    "description": (
+                                        "Short name of a SINGLE asset or document, "
+                                        "e.g. 'Car title'. Never list multiple items here."
+                                    ),
+                                },
                                 "documentsLocation": {"type": "string"},
                                 "notes": {"type": "string"},
                             },
@@ -328,18 +347,18 @@ def _fallback_onboarding_turn(
 
     if user_is_done:
         reply = "Got it. If there's nothing else you'd like to add, you can say \"I'm done.\""
-    elif user_left_contacts or (snapshot.contacts and not snapshot.assets):
+    elif user_left_contacts:
         reply = (
             "Got it, we have your important people saved. Where do you keep important "
             "documents, like a will or insurance papers?"
         )
-    elif snapshot.assets and not snapshot.digitalAccounts:
-        reply = (
-            "I may have missed that detail. Are there any digital accounts or access "
-            "clues your family should know exist?"
-        )
     else:
-        reply = "I may have missed that detail. Could you say it again in one short sentence?"
+        # The provider is temporarily unavailable. Be honest about the hiccup
+        # rather than repeating a canned on-topic question that ignores the user.
+        reply = (
+            "Sorry, I'm having a little trouble connecting right now. Please wait a "
+            "moment and send that again."
+        )
 
     return OnboardingTurnResult(
         reply=reply,
@@ -545,27 +564,36 @@ def _build_contents(history: list[dict[str, str]]) -> list[dict[str, Any]]:
 
 
 async def _generate_gemini_content(body: dict[str, Any]) -> dict[str, Any]:
-    last_retryable_error: httpx.HTTPStatusError | None = None
+    """Call Gemini, retrying transient failures with backoff.
 
-    async with httpx.AsyncClient(timeout=30) as client:
+    Retries both retryable HTTP statuses (e.g. 503 overload) and transient
+    request failures (e.g. read timeouts). Non-retryable status errors are
+    raised immediately. The last transient error is re-raised so the caller can
+    decide between a conservative fallback and a surfaced error.
+    """
+    last_error: Exception | None = None
+
+    async with httpx.AsyncClient(timeout=_GEMINI_TIMEOUT) as client:
         for attempt in range(_GEMINI_REQUEST_ATTEMPTS):
-            response = await client.post(
-                GEMINI_URL,
-                params={"key": GEMINI_API_KEY},
-                json=body,
-            )
+            if attempt:
+                await asyncio.sleep(_GEMINI_RETRY_BACKOFF_SECONDS * attempt)
             try:
+                response = await client.post(
+                    GEMINI_URL,
+                    params={"key": GEMINI_API_KEY},
+                    json=body,
+                )
                 response.raise_for_status()
+                return response.json()
             except httpx.HTTPStatusError as exc:
-                if _is_retryable_provider_error(exc):
-                    last_retryable_error = exc
-                    if attempt < _GEMINI_REQUEST_ATTEMPTS - 1:
-                        continue
-                raise
-            return response.json()
+                if not _is_retryable_provider_error(exc):
+                    raise
+                last_error = exc
+            except httpx.RequestError as exc:
+                last_error = exc
 
-    if last_retryable_error is not None:
-        raise last_retryable_error
+    if last_error is not None:
+        raise last_error
     raise RuntimeError("Gemini request did not return a response")
 
 

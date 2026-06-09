@@ -44,7 +44,10 @@ class _FakeAsyncClient:
 
     async def post(self, *args, **kwargs) -> _FakeGeminiResponse:
         type(self).post_count += 1
-        return type(self).responses.pop(0)
+        item = type(self).responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
 
 
 def _successful_capture_response(reply: str) -> _FakeGeminiResponse:
@@ -254,6 +257,7 @@ async def test_onboarding_turn_retries_retryable_provider_error_then_succeeds(mo
     from app.services import agent as agent_module
 
     monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_module, "_GEMINI_RETRY_BACKOFF_SECONDS", 0)
     monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
     _FakeAsyncClient.post_count = 0
     _FakeAsyncClient.responses = [
@@ -273,10 +277,33 @@ async def test_onboarding_turn_retries_retryable_provider_error_then_succeeds(mo
 
 
 @pytest.mark.asyncio
+async def test_onboarding_turn_retries_read_timeout_then_succeeds(monkeypatch):
+    from app.services import agent as agent_module
+
+    monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_module, "_GEMINI_RETRY_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
+    _FakeAsyncClient.post_count = 0
+    _FakeAsyncClient.responses = [
+        httpx.ReadTimeout("timeout", request=httpx.Request("POST", "https://example.test")),
+        _successful_capture_response("Recovered after a timeout."),
+    ]
+
+    result = await agent_module.run_onboarding_turn(
+        [{"role": "user", "text": "My son James"}],
+        StillHereSnapshot(),
+    )
+
+    assert _FakeAsyncClient.post_count == 2
+    assert result.reply == "Recovered after a timeout."
+
+
+@pytest.mark.asyncio
 async def test_onboarding_turn_falls_back_after_retryable_provider_failure(monkeypatch):
     from app.services import agent as agent_module
 
     monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(agent_module, "_GEMINI_RETRY_BACKOFF_SECONDS", 0)
     monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
     _FakeAsyncClient.post_count = 0
     _FakeAsyncClient.responses = [
