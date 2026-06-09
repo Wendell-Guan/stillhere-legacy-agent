@@ -1,154 +1,205 @@
-# StillHere
+<div align="center">
 
-> A compassionate digital heartbeat and legacy delivery agent that ensures your voice, wishes, and care remain present, even when you are no longer here.
+<img src="docs/assets/banner.png" alt="StillHere" width="100%" />
 
----
+<br/>
 
-## 🌟 Elevator Pitch
+[![Live App](https://img.shields.io/badge/Live%20App-stillhere--ai.vercel.app-a68bf7?style=for-the-badge&logo=vercel&logoColor=white)](https://stillhere-ai.vercel.app)
+[![Backend API](https://img.shields.io/badge/Backend%20API-Cloud%20Run-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](https://stillhere-backend-576625740548.us-central1.run.app/health)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![Google Cloud](https://img.shields.io/badge/Google%20Cloud%20Rapid%20Agent-Hackathon%202026-EA4335?style=for-the-badge&logo=google&logoColor=white)](https://cloud.google.com)
 
-StillHere is a digital heartbeat and legacy agent that uses daily check-ins, emergency verification, and Gemini AI to securely deliver your final wishes, assets, and voice messages to loved ones.
+<br/>
 
----
+> *What if the people you love most could still hear from you — long after you're gone?*
+>
+> **StillHere** is a compassionate AI legacy agent that watches over you through gentle daily check-ins, and when the time comes, delivers your voice, wishes, and care to the people who matter most.
 
-## 🧭 Core Value Proposition
-
-- **Empathetic & Gentle Entrypoint:** Replaces morbid or cold legacy planners with a warm, daily self-reflection / mood tracking and voice-journaling experience.
-- **AI-Driven Structuring:** Uses Gemini to dynamically parse unstructured voice journals, extract user intentions, tag assets (e.g., `#real-estate`), and schedule future routines (e.g., `#birthday-wish` for a recipient).
-- **Fail-Safe Verification:** Avoids dangerous false-positives by requiring multi-step notification reminders followed by manual, dual-verification from emergency contacts before releasing any sensitive data.
-- **Actionable Execution:** Moves beyond static documents. StillHere is an active agent capable of performing automated, recurring future routines (such as synthetic voice calls or data transfers) governed by a robust state machine.
-
----
-
-## 🛠️ Key Features
-
-1. 🧡 **Daily Heartbeat (Mood Check-ins)**
-   - A soft, warm daily check-in (Calm, Hopeful, Tired, Grateful, etc.) that serves as the user's "heartbeat" to reset the backend inactivity countdown timer.
-2. 🎙️ **Speech-First Voice Journaling**
-   - A minimalist, immersive journaling experience centered around audio recordings. Gemini refines the transcripts, routes intents, and links entities in the background.
-3. 🔒 **Encrypted Legacy Vault**
-   - Structured onboarding forms for assets (Real Estate, Vehicles, Bank Cards, Cryptocurrencies) with local envelope encryption using Cloud KMS.
-   - Text fallback inputs for complex wishes and unstructured personal documentation.
-4. 🤝 **Safe Dual-Verification Escalation**
-   - Multi-phase state machine: Inactivity triggers warning notifications, then escalates to emergency contact verification links to prevent false releases.
-5. 📞 **Automated Future Routines (Legacy Delivery)**
-   - Pre-scheduled message triggers and annual phone calls (using Twilio or Vapi/Retell) delivering synthesized final voice messages and instructions to designated recipients.
+</div>
 
 ---
 
-## 💻 Technology Stack
+## ✨ What It Does
 
-StillHere is built on a modern, robust, and highly secure cloud architecture:
+<img src="docs/assets/app-mockup.png" alt="StillHere App" width="100%" />
 
-- **Frontend:** Next.js 16.2.7 (App Router), React 19.2.7, Tailwind CSS 4.3.0, Lucide React, Firebase JS SDK.
-- **Backend:** Python 3.12+, FastAPI 0.136.3, Pydantic 2.13.4, PyMongo (Async) 4.17.0.
-- **AI & Agent Orchestration:** Google ADK 2.2.0, google-genai 2.8.0 (Gemini 2.5/3.0 models).
-- **Data & Vector Search:** MongoDB Atlas & Atlas Vector Search.
-- **Infrastructure & Compute:** Google Cloud Run (Services & Jobs), Cloud Scheduler (cron triggers).
-- **Storage & Security:** Google Cloud Storage (blobs), Cloud KMS (key encryption keys), Secret Manager (secrets), Firebase Auth.
-- **Telephony & Notifications:** Twilio Voice / Vapi & Retell, Firebase Cloud Messaging (FCM).
+<br/>
+
+StillHere is not a will. It's not a cold legal document.
+
+It's a **daily heartbeat** — a 30-second check-in that says *"I'm still here."* And behind that gentle ritual, a full AI agent system quietly watches, learns, and prepares. When life changes, it acts.
+
+| | Feature | Description |
+|--|---------|-------------|
+| 🌿 | **Daily Check-ins** | A warm mood check-in resets your inactivity timer each day |
+| 🎙️ | **Voice Journal** | Speak your memories; Gemini extracts people, wishes, and intentions |
+| 📋 | **Legacy Vault** | Contacts, assets, documents, and last wishes — all in one place |
+| 🤖 | **7 AI Agents** | From status detection to escalation to delivery — fully automated |
+| 📞 | **Voice Calls** | Vapi-powered outbound calls to verify, escalate, and deliver |
+| 💌 | **Email Delivery** | Resend-powered branded legacy emails to your loved ones |
+| 🔐 | **Safe Execution** | Multi-step human verification before any legacy is released |
+
+---
+
+## 🏗️ Architecture
+
+<img src="docs/assets/architecture.png" alt="StillHere Architecture" width="100%" />
+
+<br/>
+
+Every component is purpose-built for reliability and compassion:
+
+- **Frontend PWA** — Mobile-first Next.js app, works on any device
+- **Firebase Auth** — Secure Google sign-in
+- **Cloud Run API** — Stateless, auto-scaling FastAPI backend
+- **Gemini + Google ADK** — 7 orchestrated agents with MCP tool access
+- **MongoDB Atlas + MCP Server** — All agent reads flow through the official MongoDB MCP Server; motor handles transactional writes
+- **Vapi** — Outbound phone calls for L3/L5 reminders and Open Sesame voice verification
+- **Resend** — Branded HTML email delivery for L2/L4/L6 lifecycle events
+
+---
+
+## 🤖 The 7 Agents
+
+```
+ACTIVE ──► CHECKIN_MISSED ──► AT_RISK ──► UNRESPONSIVE ──► VERIFYING ──► CONFIRMED_UNAVAILABLE ──► LEGACY_EXECUTION_READY
+             (Agent 2)         (L2 email)    (L3 call)       (Agent 6)       (Agent 3+4)
+```
+
+| Agent | Name | Role |
+|-------|------|------|
+| **1** | Onboarding Agent | Voice-first guided setup via live conversation |
+| **2** | Status Detection | ADK + MongoDB MCP evaluates liveness from check-ins & activity |
+| **3** | Open Sesame | Dual-agent Vapi voice verification before legacy unlock |
+| **4** | Email Delivery | Resend-powered personal legacy emails to contacts |
+| **5** | Activity Monitor | Tracks logins, page views, Google signals for liveness scoring |
+| **6** | Human Escalation | Calls death_verifier contacts via Vapi; handles conversation |
+| **7** | Budget Monitor | Gemini monitors API spend; alerts family if renewal needed |
+
+---
+
+## 🎬 Demo Flow
+
+<img src="docs/assets/demo-flow.png" alt="StillHere Demo Flow" width="100%" />
+
+---
+
+## 🚀 Live Deployment
+
+| Service | URL |
+|---------|-----|
+| 🌐 **Frontend** | [stillhere-ai.vercel.app](https://stillhere-ai.vercel.app) |
+| ⚙️ **Backend API** | [stillhere-backend-576625740548.us-central1.run.app](https://stillhere-backend-576625740548.us-central1.run.app/health) |
+
+---
+
+## 🛠️ Tech Stack
+
+<div align="center">
+
+![Next.js](https://img.shields.io/badge/Next.js_16-black?style=flat-square&logo=nextdotjs)
+![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Google ADK](https://img.shields.io/badge/Google_ADK_2.2-4285F4?style=flat-square&logo=google&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini_2.0_Flash-8E44AD?style=flat-square&logo=google&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB_Atlas-47A248?style=flat-square&logo=mongodb&logoColor=white)
+![Cloud Run](https://img.shields.io/badge/Cloud_Run-4285F4?style=flat-square&logo=googlecloud&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase_Auth-FFCA28?style=flat-square&logo=firebase&logoColor=black)
+![Vercel](https://img.shields.io/badge/Vercel-black?style=flat-square&logo=vercel)
+![Vapi](https://img.shields.io/badge/Vapi-Voice_AI-6C63FF?style=flat-square)
+![Resend](https://img.shields.io/badge/Resend-Email-000000?style=flat-square)
+
+</div>
 
 ---
 
 ## 📂 Project Structure
 
-```txt
+```
 StillHere/
-├── backend/            # FastAPI python application
+├── backend/                    # FastAPI Python application
 │   ├── app/
-│   │   ├── api/        # API route handlers (health, bootstrap, snapshot, etc.)
-│   │   ├── core/       # Configuration & database integration
-│   │   ├── models/     # Pydantic schemas/models
-│   │   ├── services/   # Business logic (readiness scoring, snapshot store)
-│   │   └── main.py     # FastAPI entry point
-│   ├── requirements.txt
-│   └── README.md
-├── frontend/           # Next.js web application
-│   ├── src/
-│   │   ├── app/        # App Router pages, layouts, and style globals
-│   │   ├── components/ # Reusable UI components
-│   │   └── lib/        # Utility functions, API/Auth clients
-│   ├── tests/          # Playwright End-to-End checks
-│   ├── package.json
-│   └── DEPLOYMENT.md
-├── Documents/          # Design specifications, sitemaps, and flows
-│   ├── UI_SPEC.md      # UI color variables and layout preferences
-│   ├── USER_FLOW.md    # Detailed multi-stage user onboarding and transition flows
-│   └── PROJECT_DESIGN_DRAFT.md
-├── AGENTS.md           # Developer context and system rules
-└── README.md           # Root README (this file)
+│   │   ├── api/                # Route handlers (check-ins, journal, escalation, etc.)
+│   │   ├── core/               # Config, database, scheduler
+│   │   ├── models/             # Pydantic schemas
+│   │   └── services/           # 7 AI agents + MCP + reminders
+│   │       ├── mongo_mcp.py    # Shared MongoDB MCP Server factory
+│   │       ├── status_detection.py   # Agent 2
+│   │       ├── escalation_agent.py   # Agent 6
+│   │       ├── budget_agent.py       # Agent 7
+│   │       ├── legacy_advisor_agent.py
+│   │       └── reminder_agent.py     # L2/L3/L4 lifecycle
+│   ├── Dockerfile              # Python 3.12 + Node.js 20 (for MCP Server)
+│   └── requirements.txt
+├── frontend/                   # Next.js 16 PWA
+│   └── src/app/
+│       ├── (main)/             # Check-in, Journal, Profile pages
+│       ├── onboarding/         # Voice-first setup flow
+│       ├── admin/              # Admin dashboard
+│       └── renew/              # Budget renewal page
+├── docs/assets/                # Design assets & screenshots
+├── LICENSE                     # MIT
+└── README.md
 ```
 
 ---
 
-## 🚀 Getting Started
+## ⚡ Quick Start
 
-### 📋 Prerequisites
-- **Node.js** v20+
-- **Python** v3.12+
-- **MongoDB Atlas** database URI
+**Prerequisites:** Node.js 20+, Python 3.12+, MongoDB Atlas URI
 
----
+```bash
+# Clone
+git clone https://github.com/Wendell-Guan/StillHere.git
+cd StillHere
 
-### 🖥️ Frontend Setup
+# Backend
+cd backend
+cp .env.example .env          # Fill in your keys
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 
-1. Navigate to the frontend folder:
-   ```bash
-   cd frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Run the development server:
-   ```bash
-   npm run dev
-   ```
-   The local app runs at [http://localhost:3000](http://localhost:3000).
+# Frontend (new terminal)
+cd frontend
+cp .env.example .env.local    # Firebase config already included
+npm install && npm run dev
+```
 
-4. Run lint and E2E verification tests:
-   ```bash
-   npm run lint
-   npm run build
-   npm run test:e2e
-   ```
+App → [http://localhost:3000](http://localhost:3000) · API → [http://localhost:8000](http://localhost:8000)
 
 ---
 
-### ⚙️ Backend Setup
+## 🔑 Key Environment Variables
 
-1. Navigate to the backend folder:
-   ```bash
-   cd backend
-   ```
-2. Create and configure your environment variables by copying `.env.example`:
-   ```bash
-   cp .env.example .env
-   ```
-   *Make sure to configure your `MONGODB_URI` and `MONGODB_DB`.*
+| Variable | Description |
+|----------|-------------|
+| `MONGODB_URI` | MongoDB Atlas connection string |
+| `GEMINI_API_KEY` | Google Gemini API key |
+| `FIREBASE_PROJECT_ID` | Firebase project for auth |
+| `VAPI_API_KEY` | Vapi voice call API |
+| `RESEND_API_KEY` | Resend email delivery |
 
-3. Create a virtual environment and install dependencies:
-   ```bash
-   python3 -m venv .venv
-   # Windows:
-   .venv\Scripts\activate
-   # macOS/Linux:
-   source .venv/bin/activate
-
-   python -m pip install -r requirements.txt
-   ```
-4. Start the FastAPI local API:
-   ```bash
-   uvicorn app.main:app --reload --port 8000
-   ```
-   The local API runs at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+> See `.env.example` and `frontend/.env.example` for the full list.
 
 ---
 
-## 📈 MVP Endpoints
+## 🏆 Hackathon
 
-The backend currently exposes the following endpoints:
-- `GET  /health` - Check backend database connectivity status.
-- `GET  /api/me/bootstrap` - Load current state snapshot for the authenticated user.
-- `PUT  /api/onboarding/snapshot` - Save the user's latest onboarding choices and configurations.
-- `POST /api/check-ins` - Record daily mood check-ins.
-- `POST /api/agent/readiness-report` - Generate a readiness checklist report evaluating completeness of assets, contacts, and configurations.
+Built for the **[Google Cloud Rapid Agent Hackathon 2026](https://cloud.google.com)** — demonstrating multi-agent orchestration with Google ADK, Gemini, MongoDB MCP Server, and Cloud Run.
+
+**Key compliance notes:**
+- ✅ Google ADK 2.2 with `LlmAgent` + `McpToolset`
+- ✅ MongoDB MCP Server (`mongodb-mcp-server` npm) integrated into all 4 Gemini agents
+- ✅ Deployed on Google Cloud Run
+- ✅ MIT License
+
+---
+
+<div align="center">
+
+<img src="docs/assets/logo.png" alt="StillHere" width="60" />
+
+*Made with care — because what matters most deserves to last.*
+
+</div>
