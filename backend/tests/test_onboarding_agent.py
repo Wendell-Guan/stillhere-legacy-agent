@@ -220,6 +220,35 @@ def test_capture_sanitizes_model_enum_drift_during_topic_transition():
     assert snapshot.bills[0].status == "Review later"
 
 
+def test_capture_skips_invalid_item_without_crashing_turn(monkeypatch):
+    """An item the coercion layer cannot rescue is dropped, not raised as a 500."""
+    from app.services import agent as agent_module
+
+    real_asset = agent_module.Asset
+
+    def flaky_asset(**kwargs):
+        if kwargs.get("title") == "boom":
+            # Simulate residual Gemini drift slipping past enum coercion.
+            real_asset(type="TOTALLY_INVALID")
+        return real_asset(**kwargs)
+
+    monkeypatch.setattr(agent_module, "Asset", flaky_asset)
+
+    snapshot = StillHereSnapshot()
+    result = _merge_into_snapshot(
+        snapshot,
+        {
+            "assets": [
+                {"type": "Other", "title": "boom"},
+                {"type": "Other", "title": "keep me"},
+            ]
+        },
+    )
+
+    assert result.added == {"assets": 1}
+    assert [asset.title for asset in snapshot.assets] == ["keep me"]
+
+
 @pytest.mark.asyncio
 async def test_onboarding_turn_retries_retryable_provider_error_then_succeeds(monkeypatch):
     from app.services import agent as agent_module

@@ -1,8 +1,8 @@
 ---
-status: investigating
+status: resolved
 trigger: POST /api/agent/onboarding-turn returns 500 after user says "No, they are all my family" while trying to leave contact collection.
 created: 2026-06-09
-updated: 2026-06-09
+updated: 2026-06-08
 ---
 
 # Debug Session: onboarding-turn-family-500
@@ -43,3 +43,16 @@ updated: 2026-06-09
 - fix: Coerce model enum drift to safe canonical values before constructing snapshot models, ignore generic/non-identifying contact captures, and parse string booleans safely.
 - verification: Focused onboarding agent tests and auth route tests passed.
 - files_changed: `backend/app/services/agent.py`, `backend/tests/test_onboarding_agent.py`
+
+## Follow-up hardening (2026-06-08)
+
+- The enum-coercion fix only sanitized the specific drift values reproduced above
+  (asset type, digital sensitivity, bill status). Any residual value Gemini emits
+  that still fails Pydantic validation would have crashed the whole turn as a 500.
+- Added `_safe_append`: every captured record is now built defensively, so a single
+  invalid item is logged and dropped instead of disconnecting the live conversation.
+  Valid sibling items in the same turn still merge.
+- String fields (titles, notes, service names, etc.) now route through `_clean`, so
+  non-string drift is coerced to a safe string rather than raising.
+- Regression test: `test_capture_skips_invalid_item_without_crashing_turn`.
+- `python -m pytest backend\tests\test_onboarding_agent.py` passed, 9 tests.

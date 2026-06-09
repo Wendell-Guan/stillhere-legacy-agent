@@ -8,6 +8,7 @@ hackathon's Gemini 3 requirement.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 import logging
 import os
@@ -16,6 +17,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 import httpx
+from pydantic import ValidationError
 
 from app.models.stillhere import (
     Asset,
@@ -421,6 +423,21 @@ def _merge_contact(contact: Contact, item: dict[str, Any]) -> bool:
     return changed
 
 
+def _safe_append(records: list[Any], build: Callable[[], Any], area: str) -> bool:
+    """Build and append a captured record, skipping it if the model rejects it.
+
+    Gemini can emit values outside the snapshot schema even after enum coercion.
+    A single invalid item must never crash the whole turn, so validation errors
+    are logged and the item is dropped instead of bubbling up to a 500.
+    """
+    try:
+        records.append(build())
+    except ValidationError as exc:
+        logger.warning("Skipped invalid %s capture: %s", area, exc.errors())
+        return False
+    return True
+
+
 def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> SnapshotMergeResult:
     """Merge captured items into the snapshot in place. Returns per-area counts."""
     added: dict[str, int] = {}
@@ -435,39 +452,44 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> S
         if not _has_new_contact_identity(item):
             continue
 
-        snapshot.contacts.append(
-            Contact(
+        if _safe_append(
+            snapshot.contacts,
+            lambda item=item: Contact(
                 id=_new_id("contact"),
                 name=_clean(item.get("name")),
                 relationship=_clean(item.get("relationship")),
                 phone=_clean(item.get("phone")),
                 note=_clean(item.get("note")),
                 roles=_contact_roles(item),
-            )
-        )
-        added["contacts"] = added.get("contacts", 0) + 1
+            ),
+            "contacts",
+        ):
+            added["contacts"] = added.get("contacts", 0) + 1
 
     for item in _dict_items(args, "assets"):
-        snapshot.assets.append(
-            Asset(
+        if _safe_append(
+            snapshot.assets,
+            lambda item=item: Asset(
                 id=_new_id("asset"),
                 type=cast(
                     Any,
                     _coerce_choice(item.get("type"), _ASSET_TYPES, "Other", _ASSET_TYPE_ALIASES),
                 ),
-                title=item.get("title", ""),
-                documentsLocation=item.get("documentsLocation", ""),
-                notes=item.get("notes", ""),
-            )
-        )
-        added["assets"] = added.get("assets", 0) + 1
+                title=_clean(item.get("title")),
+                documentsLocation=_clean(item.get("documentsLocation")),
+                notes=_clean(item.get("notes")),
+            ),
+            "assets",
+        ):
+            added["assets"] = added.get("assets", 0) + 1
 
     for item in _dict_items(args, "digitalAccounts"):
-        snapshot.digitalAccounts.append(
-            DigitalAccount(
+        if _safe_append(
+            snapshot.digitalAccounts,
+            lambda item=item: DigitalAccount(
                 id=_new_id("digital"),
-                serviceName=item.get("serviceName", ""),
-                recoveryInstructions=item.get("recoveryInstructions", ""),
+                serviceName=_clean(item.get("serviceName")),
+                recoveryInstructions=_clean(item.get("recoveryInstructions")),
                 sensitivityLevel=cast(
                     Any,
                     _coerce_choice(
@@ -477,33 +499,38 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> S
                         _SENSITIVITY_ALIASES,
                     ),
                 ),
-            )
-        )
-        added["digitalAccounts"] = added.get("digitalAccounts", 0) + 1
+            ),
+            "digitalAccounts",
+        ):
+            added["digitalAccounts"] = added.get("digitalAccounts", 0) + 1
 
     for item in _dict_items(args, "bills"):
-        snapshot.bills.append(
-            BillSubscription(
+        if _safe_append(
+            snapshot.bills,
+            lambda item=item: BillSubscription(
                 id=_new_id("bill"),
-                serviceName=item.get("serviceName", ""),
-                notes=item.get("notes", ""),
+                serviceName=_clean(item.get("serviceName")),
+                notes=_clean(item.get("notes")),
                 status=cast(
                     Any,
                     _coerce_choice(item.get("status"), _BILL_STATUSES, "Review later"),
                 ),
-            )
-        )
-        added["bills"] = added.get("bills", 0) + 1
+            ),
+            "bills",
+        ):
+            added["bills"] = added.get("bills", 0) + 1
 
     for item in _dict_items(args, "wishes"):
-        snapshot.wishes.append(
-            PersonalWish(
+        if _safe_append(
+            snapshot.wishes,
+            lambda item=item: PersonalWish(
                 id=_new_id("wish"),
-                title=item.get("title", ""),
-                message=item.get("message", ""),
-            )
-        )
-        added["wishes"] = added.get("wishes", 0) + 1
+                title=_clean(item.get("title")),
+                message=_clean(item.get("message")),
+            ),
+            "wishes",
+        ):
+            added["wishes"] = added.get("wishes", 0) + 1
 
     return SnapshotMergeResult(added=added, changed=changed)
 
