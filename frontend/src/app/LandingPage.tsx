@@ -127,7 +127,7 @@ function Logo({ size = 'md' }: { size?: 'sm' | 'md' }) {
   const imgHeight = size === 'sm' ? 'h-7' : 'h-8'
   return (
     <div className="flex items-center gap-2">
-      <img src="/assets/landing-logo.png" alt="StillHere" className={`${imgHeight} w-auto object-contain`} style={{ mixBlendMode: 'screen' }} />
+      <img src="/assets/landing-logo.png" alt="StillHere" className={`${imgHeight} w-auto object-contain`}  />
     </div>
   )
 }
