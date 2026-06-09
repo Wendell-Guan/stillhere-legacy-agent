@@ -214,7 +214,7 @@ Plans:
 
 **Riskiest area:** the save-flow rearchitecture — moving from immediate-apply proposals to staged-decisions-committed-at-Save, plus the new update-existing proposal kind. Plan should sequence this with failing-test scaffolds first.
 
-**Plans:** 2/5 plans executed
+**Plans:** 3/5 plans executed
 
 Plans:
 
@@ -228,7 +228,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 0 + Wave 1)*
 
-- [ ] 06-02-PLAN.md — Gemini-driven resolution: identifying-fields-only owner context + new/match/ambiguous tags through to the frontend type
+- [x] 06-02-PLAN.md — Gemini-driven resolution: identifying-fields-only owner context + new/match/ambiguous tags through to the frontend type
 
 **Wave 3** *(blocked on Wave 0 + Wave 2)*
 
@@ -250,7 +250,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
 | 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
-| 6. Journal validation UX redesign and processing latency | 2/5 | In Progress|  |
+| 6. Journal validation UX redesign and processing latency | 3/5 | In Progress|  |
 
 ## Backlog
 
