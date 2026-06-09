@@ -1,9 +1,8 @@
-"""Gemini 3 onboarding agent: drives the legacy-collection conversation and
+"""Gemini onboarding agent: drives the legacy-collection conversation and
 extracts structured items from each user turn via function calling.
 
 Uses the Generative Language API (AI Studio key) over REST so we avoid SDK
-version churn. The model is Gemini 3 (gemini-3.5-flash), satisfying the
-hackathon's Gemini 3 requirement.
+version churn.
 """
 
 from __future__ import annotations

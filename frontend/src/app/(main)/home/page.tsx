@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Bell, EyeClosed, Flower, Heart, Leaf, SunMedium } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppHeader, AppScreen } from "@/components/AppUI";
 import { createCheckIn, type CheckInMood } from "@/lib/stillhere-data";
+import { useAuth } from "@/components/AuthContext";
 
 type Mood = {
   id: CheckInMood;
@@ -20,11 +21,28 @@ const moods: Mood[] = [
   { id: "grateful", label: "Grateful", tone: "grateful", Icon: Flower },
 ];
 
+function getDynamicSubtitle(displayName: string | null): string {
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = displayName?.split(" ")[0] ?? "there";
+  const dateStr = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+  return `${greeting}, ${firstName} · ${dateStr}`;
+}
+
 export default function HomePage() {
+  const { user } = useAuth();
   const [selectedMood, setSelectedMood] = useState<CheckInMood>("calm");
   const [savedMood, setSavedMood] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const subtitle = useMemo(() => getDynamicSubtitle(user?.displayName ?? null), [user]);
 
   const selectedLabel =
     moods.find((mood) => mood.id === selectedMood)?.label ?? "Calm";
@@ -49,7 +67,7 @@ export default function HomePage() {
       <AppHeader
         icon={Bell}
         iconLabel="Notifications"
-        subtitle="Good evening, Wendell · Friday, June 5"
+        subtitle={subtitle}
         title="Check-in"
       />
 

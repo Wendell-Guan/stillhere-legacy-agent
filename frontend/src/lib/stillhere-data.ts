@@ -464,10 +464,28 @@ export async function apiRequest<T>(path: string, init?: ApiRequestOptions): Pro
     }
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  let response = await fetch(`${API_BASE_URL}${path}`, {
     ...requestInit,
     headers,
   });
+
+  // If 401, try to force-refresh the Firebase token once and retry
+  if (response.status === 401 && typeof window !== "undefined" && !authToken) {
+    try {
+      const { auth } = await import("@/lib/firebase");
+      const freshToken = await auth?.currentUser?.getIdToken(true);
+      if (freshToken) {
+        sessionStorage.setItem("firebase_id_token", freshToken);
+        headers.set("Authorization", `Bearer ${freshToken}`);
+        response = await fetch(`${API_BASE_URL}${path}`, {
+          ...requestInit,
+          headers,
+        });
+      }
+    } catch {
+      // refresh failed — fall through to error handling below
+    }
+  }
 
   if (!response.ok) {
     let detail = "";

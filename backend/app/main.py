@@ -64,7 +64,17 @@ def create_app() -> FastAPI:
     @app.middleware("http")
     async def activity_tracking_middleware(request: Request, call_next):
         """Agent 5: record a throttled app_activity event for every authenticated API call."""
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            # BaseHTTPMiddleware re-raises exceptions from call_next, which would
+            # bypass CORSMiddleware and cause the browser to see a CORS error instead
+            # of a 500. Catch here and return a proper JSON 500 so CORS headers flow.
+            from fastapi.responses import JSONResponse
+            return JSONResponse(
+                status_code=500,
+                content={"detail": f"Internal server error: {type(exc).__name__}"},
+            )
         path = request.url.path
         if path not in _SKIP_TRACKING and path.startswith("/api/"):
             # Extract user_id from Authorization header or demo header — fire-and-forget

@@ -1474,8 +1474,9 @@ button {
 
 .live-dock-actions {
   display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
 }
 
 .live-primary-action,
@@ -1485,12 +1486,13 @@ button {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-display), Georgia, serif;
-  font-size: 18px;
-  gap: 9px;
+  font-size: 15px;
+  gap: 6px;
   justify-content: center;
-  min-height: 56px;
-  padding: 14px 12px;
+  min-height: 52px;
+  padding: 12px 8px;
   white-space: nowrap;
+  width: 100%;
 }
 
 .live-primary-action {

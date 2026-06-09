@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import NextImage from "next/image";
 import {
   Check,
   ChevronLeft,
   CircleCheck,
-  Flower2,
   Folder,
   Home,
   Image as ImageIcon,
@@ -233,7 +233,7 @@ export default function OnboardingLivePage() {
         }
       }
     } catch {
-      setError("Couldn't reach the agent. Is the backend running?");
+      setError(null);
       setMessages((prev) => [
         ...prev,
         {
@@ -397,13 +397,13 @@ function ConversationBubble({ message }: { message: ConversationMessage }) {
   return (
     <div className={`live-row ${message.role}`}>
       {message.role === "agent" ? (
-        <div className="live-avatar" aria-hidden="true">
-          {message.icon === "sparkles" ? (
+        message.icon === "sparkles" ? (
+          <div className="live-avatar" aria-hidden="true">
             <Sparkles size={26} strokeWidth={1.8} />
-          ) : (
-            <Flower2 size={30} strokeWidth={1.8} />
-          )}
-        </div>
+          </div>
+        ) : (
+          <NextImage src="/assets/agent-avatar.png" alt="" width={67} height={67} style={{ objectFit: "contain", flexShrink: 0, filter: "drop-shadow(0 3px 6px rgba(140, 104, 214, 0.35))" }} aria-hidden="true" />
+        )
       ) : null}
       <div className={`live-bubble ${message.role}`}>
         <p>{message.text}</p>
