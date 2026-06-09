@@ -4,7 +4,7 @@ import httpx
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, HTTPException
 
-from app.services.activity_monitor import record_activity
+from app.services.activity_monitor import get_activity_summary, record_activity
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -453,3 +453,11 @@ async def activity_ping(
         throttle=throttle,
     )
     return {"ok": True, "recorded": recorded}
+
+
+@router.get("/api/activity/summary")
+async def activity_summary(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> dict:
+    """Return the engagement summary for the authenticated owner."""
+    return await get_activity_summary(actor.owner_user_id)
