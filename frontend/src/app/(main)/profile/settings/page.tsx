@@ -224,14 +224,19 @@ export default function SettingsPage() {
           <div className="flex items-start gap-4">
             <IconBadge icon={Phone} tone="warning" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-[15px] font-extrabold leading-5 text-[var(--ink)]">
+              <label
+                className="text-[15px] font-extrabold leading-5 text-[var(--ink)]"
+                htmlFor="owner-phone-input"
+              >
                 Your phone number
-              </h2>
+              </label>
               <p className="mt-1 text-[13.5px] leading-5 text-[#6f6880]">
                 StillHere will call you here if you miss check-ins (L3 reminder).
               </p>
               <input
+                autoComplete="tel"
                 className="mt-3 w-full rounded-xl border border-[var(--app-line)] bg-white px-3 py-2 text-[15px] text-[var(--ink)] placeholder:text-[#bbb] focus:outline-none focus:ring-2 focus:ring-purple-200"
+                id="owner-phone-input"
                 inputMode="tel"
                 placeholder="+1 (555) 000-0000"
                 type="tel"

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Bell, EyeClosed, Flower, Heart, Leaf, SunMedium } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { AppHeader, AppScreen } from "@/components/AppUI";
+import { AppButton, AppHeader, AppScreen } from "@/components/AppUI";
 import { createCheckIn, type CheckInMood } from "@/lib/stillhere-data";
 import { useAuth } from "@/components/AuthContext";
 
@@ -102,14 +102,14 @@ export default function HomePage() {
             ))}
           </div>
 
-          <button
-            className="save-checkin"
+          <AppButton
+            className="save-checkin min-h-11"
             disabled={isSaving}
             onClick={handleSaveCheckIn}
-            type="button"
+            variant="primary"
           >
             {isSaving ? "Saving..." : "Save check-in"}
-          </button>
+          </AppButton>
 
           <p className="mood-note">
             {saveError ??

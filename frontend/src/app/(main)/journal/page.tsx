@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronDown, Phone, Plus, Trash2, X } from "lucide-react";
-import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
+import { CheckCircle2, ChevronDown, Phone, Plus, Trash2, X } from "lucide-react";
+import { AppButton, AppCard, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
   fetchJournalEntries,
@@ -122,21 +122,24 @@ export default function JournalPage() {
       <CheckInStreak records={checkIns} />
 
       {/* Quick action: leave a call for someone */}
-      <div className="px-4 pt-2 pb-4">
-        <button
-          className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-white px-4 py-3 text-left shadow-sm transition hover:border-purple-200 hover:bg-purple-50/40"
-          onClick={() => { setLeaveCallSaved(false); setShowLeaveCall(true); }}
-          type="button"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600">
-            <Phone size={16} />
-          </span>
-          <div>
-            <p className="text-sm font-semibold text-[var(--ink)]">Leave a call for someone</p>
-            <p className="text-xs text-[var(--muted)]">After you're gone, StillHere will call them for you</p>
-          </div>
-          <Plus className="ml-auto shrink-0 text-purple-300" size={18} />
-        </button>
+      <div className="app-section-stack px-4 py-2">
+        <AppCard interactive>
+          <button
+            aria-expanded={showLeaveCall}
+            className="flex w-full items-center gap-3 text-left"
+            onClick={() => { setLeaveCallSaved(false); setShowLeaveCall(true); }}
+            type="button"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600">
+              <Phone aria-hidden="true" size={16} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-[var(--ink)]">Leave a call for someone</p>
+              <p className="text-xs text-[var(--muted)]">After you&apos;re gone, StillHere will call them for you</p>
+            </div>
+            <Plus aria-hidden="true" className="shrink-0 text-purple-300" size={18} />
+          </button>
+        </AppCard>
       </div>
 
       <div className="journal-list">
@@ -249,7 +252,9 @@ export default function JournalPage() {
 
             {leaveCallSaved ? (
               <div className="py-4 text-center">
-                <div className="mb-3 text-4xl">✅</div>
+                <div className="mb-3 flex justify-center">
+                  <CheckCircle2 aria-hidden="true" className="text-emerald-500" size={40} strokeWidth={1.8} />
+                </div>
                 <p className="font-bold text-[var(--ink)]">Saved!</p>
                 <p className="mt-1 text-sm text-[var(--muted)]">StillHere will make this call when the time comes.</p>
                 <AppButton className="mt-5 w-full" onClick={() => setShowLeaveCall(false)}>Done</AppButton>
@@ -257,14 +262,17 @@ export default function JournalPage() {
             ) : (
               <div className="space-y-4">
                 <p className="text-sm text-[var(--muted)]">
-                  Choose who should receive a voice call from StillHere after you're gone, and write what you'd like to say.
+                  Choose who should receive a voice call from StillHere after you&apos;re gone, and write what you&apos;d like to say.
                 </p>
 
-                <label className="block text-sm font-semibold text-[var(--ink)]">
-                  Who to call
+                <div>
+                  <label className="block text-sm font-semibold text-[var(--ink)]" htmlFor="leave-call-contact">
+                    Who to call
+                  </label>
                   <div className="relative mt-2">
                     <select
-                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-[var(--focus-ring)] focus:shadow-[var(--focus-ring)]"
+                      id="leave-call-contact"
                       value={leaveCallForm.contactId}
                       onChange={(e) => setLeaveCallForm((f) => ({ ...f, contactId: e.target.value }))}
                     >
@@ -275,13 +283,16 @@ export default function JournalPage() {
                     </select>
                     <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
                   </div>
-                </label>
+                </div>
 
-                <label className="block text-sm font-semibold text-[var(--ink)]">
-                  When to deliver
+                <div>
+                  <label className="block text-sm font-semibold text-[var(--ink)]" htmlFor="leave-call-when">
+                    When to deliver
+                  </label>
                   <div className="relative mt-2">
                     <select
-                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-[var(--focus-ring)] focus:shadow-[var(--focus-ring)]"
+                      id="leave-call-when"
                       value={leaveCallForm.when}
                       onChange={(e) => setLeaveCallForm((f) => ({ ...f, when: e.target.value }))}
                     >
@@ -292,17 +303,20 @@ export default function JournalPage() {
                     </select>
                     <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
                   </div>
-                </label>
+                </div>
 
-                <label className="block text-sm font-semibold text-[var(--ink)]">
-                  What to say
+                <div>
+                  <label className="block text-sm font-semibold text-[var(--ink)]" htmlFor="leave-call-message">
+                    What to say
+                  </label>
                   <textarea
-                    className="mt-2 min-h-[100px] w-full resize-none rounded-2xl border border-[var(--app-line)] bg-white px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                    className="mt-2 min-h-[100px] w-full resize-none rounded-2xl border border-[var(--app-line)] bg-white px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition focus:border-purple-300 focus:outline-none focus:ring-[var(--focus-ring)] focus:shadow-[var(--focus-ring)]"
+                    id="leave-call-message"
                     placeholder="Write your message here…"
                     value={leaveCallForm.message}
                     onChange={(e) => setLeaveCallForm((f) => ({ ...f, message: e.target.value }))}
                   />
-                </label>
+                </div>
 
                 <AppButton
                   className="w-full"

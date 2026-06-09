@@ -344,20 +344,14 @@ export default function ProfilePage() {
                 ) : null}
                 {/* Folded-in Connect Google Activity button */}
                 <div className="mt-3 border-t border-[#efe6f4] pt-3">
-                  <button
-                    className="flex w-full items-center justify-between rounded-xl bg-[#f8f2fb] px-3 py-2 text-left disabled:opacity-50"
+                  <AppButton
+                    className="min-h-11 w-full"
                     disabled={googleSyncing}
                     onClick={() => void handleConnectGoogle()}
-                    type="button"
+                    variant="secondary"
                   >
-                    <div>
-                      <p className="text-sm font-semibold text-[var(--ink)]">Connect Google Activity</p>
-                      <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
-                    </div>
-                    <span className="text-xs font-bold text-[var(--accent)]">
-                      {googleSyncing ? "Syncing…" : "Connect →"}
-                    </span>
-                  </button>
+                    {googleSyncing ? "Syncing…" : "Connect Google Activity →"}
+                  </AppButton>
                   {googleError && (
                     <p className="mt-1 text-xs font-semibold text-red-600">
                       {googleError}
