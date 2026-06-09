@@ -4,8 +4,8 @@ milestone: v1.0
 milestone_name: milestone
 status: ready_to_plan
 stopped_at: Phase 4 complete (4/4) — ready to discuss Phase 05
-last_updated: 2026-06-08T20:38:00.316Z
-last_activity: 2026-06-08 -- Phase 05 planning complete
+last_updated: 2026-06-09T00:41:47.815Z
+last_activity: 2026-06-09 -- Completed quick task 260608-sqt: Fix onboarding backend merge, live wrap-up timing, bottom input layout, and summary editor save flow
 progress:
   total_phases: 6
   completed_phases: 5
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 05
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-06-08
+Last activity: 2026-06-09
 
 Progress: [██████████] 100%
 
@@ -123,6 +123,7 @@ Recent decisions affecting current work:
 | 260608-0xu | Fix auth regression: remove mock Google sign-in bypass and require real Firebase Google auth | 2026-06-08 | 0f11ee0 | [260608-0xu-fix-auth-regression-remove-mock-google-s](./quick/260608-0xu-fix-auth-regression-remove-mock-google-s/) |
 | 260608-ui2 | Onboarding mobile visual fixes | 2026-06-08 | f67d9a5 | [260608-ui2-onboarding-mobile-visual-fixes](./quick/260608-ui2-onboarding-mobile-visual-fixes/) |
 | 260608-gemini | Use Gemini 3 Flash for Journal AI | 2026-06-08 | 3d9b563 | [260608-gemini-3-flash-journal-model](./quick/260608-gemini-3-flash-journal-model/) |
+| 260608-sqt | Fix onboarding backend merge, live wrap-up timing, bottom input layout, and summary editor save flow | 2026-06-09 | 79b22ba | [260608-sqt-fix-onboarding-backend-merge-live-wrap-u](./quick/260608-sqt-fix-onboarding-backend-merge-live-wrap-u/) |
 
 ## Deferred Items
 
