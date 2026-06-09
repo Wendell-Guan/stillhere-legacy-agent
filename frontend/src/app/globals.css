@@ -2743,8 +2743,10 @@ button {
   color: #a56814;
 }
 
+/* Row-major 2-col grid: cards flow 1,2 / 3,4 / 5,6 / 7 in reading order, and
+   each row's two cards share a height so the columns stay balanced. */
+/* Static two-column grid still used by the onboarding final-review page. */
 .summary-grid {
-  align-items: start;
   display: grid;
   gap: 14px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2753,15 +2755,36 @@ button {
   z-index: 1;
 }
 
-.summary-column {
+.summary-grid-editable {
+  grid-template-columns: 1fr;
+}
+
+/* Masonry: two independent columns that pack tightly and self-level via JS
+   (see MasonryColumns). Cards keep their natural height with one fixed gap. */
+.summary-masonry {
+  align-items: flex-start;
   display: flex;
+  gap: 14px;
+  margin-top: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.summary-masonry-col {
+  display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
 }
 
-.summary-grid-editable {
-  grid-template-columns: 1fr;
+.summary-masonry-item {
+  display: flex;
+  min-width: 0;
+}
+
+.summary-masonry-item > .summary-card {
+  flex: 1 1 auto;
 }
 
 .summary-card {
@@ -2782,9 +2805,17 @@ button {
 
 .summary-empty {
   color: #8b8298;
+  display: flex;
+  flex-direction: column;
   font-size: 13px;
+  gap: 3px;
   line-height: 1.4;
   margin: 8px 0 0;
+}
+
+.summary-empty strong {
+  color: #56506a;
+  font-size: 13.5px;
 }
 
 .summary-form-list {
@@ -3065,11 +3096,58 @@ button {
   padding: 10px 12px;
 }
 
+/* Cards size to their own content (grid uses align-items: start), so the add
+   button simply follows the content with a small, consistent gap above it. */
+.summary-card-add {
+  margin-top: 12px;
+}
+
+/* Uniform entry rows: every contact/asset in a section shares this shape. */
+.summary-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.summary-entry {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.summary-entry-text {
+  min-width: 0;
+}
+
+.summary-entry-title {
+  color: #2c2440;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-entry-meta {
+  color: #8a849a;
+  font-size: 12.5px;
+  line-height: 1.3;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
 .summary-kv {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin: 12px 0 0;
+}
+
+/* Extra assets beyond the primary card detail stack as compact rows below it. */
+.summary-kv + .summary-items {
+  margin-top: 10px;
 }
 
 .summary-kv div {
@@ -3291,6 +3369,38 @@ button {
 .summary-editor-row strong {
   color: #2c2440;
   font-size: 14px;
+}
+
+.summary-editor-row-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.summary-editor-remove {
+  background: transparent;
+  border: 0;
+  color: #b4476b;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 6px;
+}
+
+.summary-editor-add {
+  align-items: center;
+  background: transparent;
+  border: 1.4px dashed rgba(160, 130, 224, 0.6);
+  border-radius: 13px;
+  color: #7a5bd0;
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 8px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 12px;
 }
 
 .summary-editor-row label {

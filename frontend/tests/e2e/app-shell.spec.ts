@@ -85,7 +85,7 @@ test.describe("app shell", () => {
     expect(globalsSource).toContain("flex: 1 1 auto;");
 
     expect(summarySource).toContain("Save changes");
-    expect(summarySource).toContain("updateOnboardingSectionDraft");
+    expect(summarySource).toContain("updateOnboardingSectionList");
     expect(summarySource).not.toContain('label: "Category"');
     expect(summarySource).not.toContain("<span>Edit details</span>");
     expect(summarySource).not.toContain("<span>Add more</span>");
