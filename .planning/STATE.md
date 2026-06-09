@@ -5,7 +5,7 @@ milestone_name: milestone
 status: executing
 stopped_at: Phase 999.1 context gathered
 last_updated: "2026-06-09T22:38:32.330Z"
-last_activity: 2026-06-09 -- Phase 999.1 planning complete
+last_activity: "2026-06-09 - Completed quick task 260609-pqu: Wire Profile check-in health liveness endpoints and audit compatibility"
 progress:
   total_phases: 8
   completed_phases: 6
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 06 (journal-validation-ux-redesign-and-processing-latency) — COMPLETE
 Plan: 5 of 5
 Status: Ready to execute
-Last activity: 2026-06-09 -- Phase 999.1 planning complete
+Last activity: 2026-06-09 - Completed quick task 260609-pqu: Wire Profile check-in health liveness endpoints and audit compatibility
 
 Progress: [████████░░] 83%
 
@@ -132,6 +132,7 @@ Recent decisions affecting current work:
 | 260608-sqt | Fix onboarding backend merge, live wrap-up timing, bottom input layout, and summary editor save flow | 2026-06-09 | 79b22ba | [260608-sqt-fix-onboarding-backend-merge-live-wrap-u](./quick/260608-sqt-fix-onboarding-backend-merge-live-wrap-u/) |
 | 260608-t58 | Optimize Journal post-stop processing wait (Plan A): sync STT, inline proposals, reduce Gemini retry cost, add stage timing logs | 2026-06-09 | 65ce2d1 | [260608-t58-optimize-journal-post-stop-processing-wa](./quick/260608-t58-optimize-journal-post-stop-processing-wa/) |
 | 260609-p2w | Fix validation_failed agent proposals so they remain visible and recoverable in Journal review | 2026-06-09 | cee69c9 | [260609-p2w-fix-validation-failed-agent-proposals-so](./quick/260609-p2w-fix-validation-failed-agent-proposals-so/) |
+| 260609-pqu | Wire Profile check-in health liveness endpoints and audit compatibility | 2026-06-09 | 9a267a7 | [260609-pqu-wire-profile-check-in-health-liveness-en](./quick/260609-pqu-wire-profile-check-in-health-liveness-en/) |
 
 ## Deferred Items
 
