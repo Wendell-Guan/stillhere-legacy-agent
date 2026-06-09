@@ -127,7 +127,7 @@ function Logo({ size = 'md' }: { size?: 'sm' | 'md' }) {
   const imgHeight = size === 'sm' ? 'h-7' : 'h-8'
   return (
     <div className="flex items-center gap-2">
-      <img src="/assets/landing-logo.png" alt="StillHere" className={`${imgHeight} w-auto object-contain`} />
+      <img src="/assets/landing-logo.png" alt="StillHere" className={`${imgHeight} w-auto object-contain`} style={{ mixBlendMode: 'screen' }} />
     </div>
   )
 }
@@ -156,7 +156,7 @@ export default function LandingPage() {
         style={{ opacity: leaving ? 1 : 0 }}
       />
       {/* ─── HERO ─── */}
-      <section id="hero" className="relative w-full h-screen overflow-hidden">
+      <section id="hero" className="relative w-full overflow-hidden" style={{ height: '100dvh' }}>
         <video
           className="absolute inset-0 w-full h-full object-cover"
           autoPlay
@@ -269,7 +269,7 @@ export default function LandingPage() {
         )}
 
         {/* Hero content */}
-        <div className="absolute bottom-0 left-0 z-20 px-6 sm:px-12 pb-10 sm:pb-16 max-w-2xl">
+        <div className="absolute bottom-0 left-0 z-20 px-6 sm:px-12 max-w-2xl" style={{ paddingBottom: 'max(2.5rem, calc(1.5rem + env(safe-area-inset-bottom)))' }}>
           <h1
             className="text-white text-4xl sm:text-5xl lg:text-6xl font-medium leading-tight tracking-tight mb-4"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
