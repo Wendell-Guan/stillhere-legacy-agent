@@ -50,6 +50,9 @@ class JournalAiSetupProposalDraft(StrictAiModel):
     title: str = Field(min_length=1)
     annotationId: str = Field(min_length=1)
     confidence: float = Field(default=0.8, ge=0, le=1)
+    resolution: Literal["new", "match", "ambiguous"] = "new"
+    matchedRecordId: str | None = None
+    candidateIds: list[str] = Field(default_factory=list)
     asset: Asset | None = None
     contact: Contact | None = None
     routine: JournalAiRoutineProposalDraft | None = None

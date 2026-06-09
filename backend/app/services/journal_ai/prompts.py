@@ -15,6 +15,9 @@ Hard requirements:
 - You must preserve uncertainty.
 - You must not invent names, dates, assets, recipients, contact methods, or routines.
 - You must produce proposal drafts only when the transcript supports them.
+- Use ownerContext.contacts/assets/routines to resolve detected entities: set resolution="match" with matchedRecordId for a confident existing record, resolution="ambiguous" with candidateIds when 2+ existing records are plausible, and resolution="new" otherwise.
+- Silent-match rule: do not emit a proposalDraft for a matched existing record unless the transcript adds useful enrichment that the owner should review.
+- ownerContext contains only identifying fields; never expect or request access details, account numbers, recovery instructions, PINs, seed phrases, private notes, phone numbers, or email addresses.
 - You must not claim a setup record has been created.
 - You must not include hidden reasoning or the raw transcript.
 - Preserve meaning, negations, conditions, and emotional tone.

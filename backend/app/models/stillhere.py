@@ -52,6 +52,7 @@ ProposalStatus = Literal[
     "validation_failed",
 ]
 ProposalReviewAction = Literal["confirm", "edit_confirm", "ignore"]
+ProposalResolution = Literal["new", "match", "ambiguous"]
 JournalEntryStatus = Literal["processing", "review_ready", "saved", "archived", "deleted", "failed"]
 JournalAnnotationType = Literal["asset", "contact", "routine", "hashtag", "entity"]
 JournalAnnotationStatus = Literal[
@@ -284,6 +285,9 @@ class AgentProposalDraft(APIModel):
     title: str
     reviewPayload: ProposalPayload
     confidence: float = Field(default=0.8, ge=0, le=1)
+    resolution: ProposalResolution = "new"
+    matchedRecordId: str | None = None
+    candidateIds: list[str] = Field(default_factory=list)
     similarityHints: list[str] = Field(default_factory=list)
     redactionNotes: list[str] = Field(default_factory=list)
 

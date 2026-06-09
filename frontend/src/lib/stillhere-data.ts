@@ -348,6 +348,9 @@ export type AgentProposal = {
     routine?: Routine | null;
   };
   confidence: number;
+  resolution?: "new" | "match" | "ambiguous";
+  matchedRecordId?: string | null;
+  candidateIds?: string[];
   status: "pending" | "shown" | "confirmed" | "edit_confirmed" | "ignored" | "validation_failed";
   sourceRecordId?: string | null;
   sourceAnnotationId?: string | null;
