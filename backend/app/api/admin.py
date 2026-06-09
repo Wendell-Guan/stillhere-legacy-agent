@@ -288,6 +288,17 @@ async def trigger_escalation_for_user(
     return {"ok": True, "calls": results, "count": len(results)}
 
 
+@router.delete("/users/{user_id}/reminder-logs")
+async def reset_reminder_logs(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Clear reminder cooldown logs so reminders can fire again immediately (for testing)."""
+    db = get_database()
+    result = await db["reminder_logs"].delete_many({"userId": user_id})
+    return {"ok": True, "deleted": result.deleted_count}
+
+
 async def _gather(*coros):
     import asyncio
     return await asyncio.gather(*coros)
