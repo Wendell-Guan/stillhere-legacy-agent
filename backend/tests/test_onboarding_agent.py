@@ -77,6 +77,75 @@ def test_different_named_contact_is_added():
     assert [contact.name for contact in snapshot.contacts] == ["James", "Anna"]
 
 
+def test_generic_family_transition_does_not_create_phantom_contact():
+    snapshot = StillHereSnapshot(
+        contacts=[
+            Contact(
+                id="contact_james",
+                name="James",
+                relationship="son",
+                roles=["family_member"],
+            )
+        ]
+    )
+
+    result = _merge_into_snapshot(
+        snapshot,
+        {
+            "contacts": [
+                {"name": "they", "relationship": "family", "role": "family"},
+                {"name": "", "relationship": "family", "role": "family_member"},
+            ]
+        },
+    )
+
+    assert result.added == {}
+    assert result.changed == {}
+    assert len(snapshot.contacts) == 1
+    assert snapshot.contacts[0].name == "James"
+
+
+def test_capture_sanitizes_model_enum_drift_during_topic_transition():
+    snapshot = StillHereSnapshot()
+
+    result = _merge_into_snapshot(
+        snapshot,
+        {
+            "assets": [
+                {
+                    "type": "Insurance",
+                    "title": "Insurance papers",
+                    "documentsLocation": "Safe",
+                },
+                {
+                    "type": "Document",
+                    "title": "Will",
+                    "documentsLocation": "Desk drawer",
+                },
+            ],
+            "digitalAccounts": [
+                {
+                    "serviceName": "Google",
+                    "recoveryInstructions": "Recovery clue only",
+                    "sensitivityLevel": "Sensitive",
+                }
+            ],
+            "bills": [
+                {
+                    "serviceName": "Phone bill",
+                    "notes": "Review later",
+                    "status": "review later",
+                }
+            ],
+        },
+    )
+
+    assert result.added == {"assets": 2, "digitalAccounts": 1, "bills": 1}
+    assert [asset.type for asset in snapshot.assets] == ["Other", "Other"]
+    assert snapshot.digitalAccounts[0].sensitivityLevel == "High"
+    assert snapshot.bills[0].status == "Review later"
+
+
 def test_onboarding_turn_persists_changed_snapshot(client, fake_db, firebase_tokens, monkeypatch):
     from app.api import routes
 

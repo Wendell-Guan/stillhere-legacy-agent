@@ -38,6 +38,49 @@ _CONTACT_ROLES: set[str] = {
     "emergency_contact",
     "legacy_recipient",
 }
+_ASSET_TYPES: set[str] = {
+    "Real Estate",
+    "Bank Account",
+    "Crypto Wallet",
+    "Vehicle",
+    "Other",
+}
+_SENSITIVITY_LEVELS: set[str] = {"Low", "Medium", "High"}
+_BILL_STATUSES: set[str] = {"Active", "Review later", "Cancel after release"}
+_GENERIC_CONTACT_NAMES: set[str] = {
+    "all",
+    "all family",
+    "everyone",
+    "family",
+    "my family",
+    "they",
+    "them",
+}
+_ASSET_TYPE_ALIASES: dict[str, str] = {
+    "account": "Bank Account",
+    "bank": "Bank Account",
+    "bank account": "Bank Account",
+    "car": "Vehicle",
+    "crypto": "Crypto Wallet",
+    "crypto wallet": "Crypto Wallet",
+    "document": "Other",
+    "documents": "Other",
+    "home": "Real Estate",
+    "house": "Real Estate",
+    "insurance": "Other",
+    "insurance paper": "Other",
+    "insurance papers": "Other",
+    "property": "Real Estate",
+    "real estate": "Real Estate",
+    "retirement": "Other",
+    "vehicle": "Vehicle",
+    "will": "Other",
+}
+_SENSITIVITY_ALIASES: dict[str, str] = {
+    "private": "High",
+    "secret": "High",
+    "sensitive": "High",
+}
 
 SYSTEM_PROMPT = """\
 You are "StillHere", a warm, unhurried legacy companion for an older adult.
@@ -215,11 +258,51 @@ def _normalized_phone(value: object) -> str:
     return re.sub(r"\D+", "", _clean(value))
 
 
+def _dict_items(args: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    values = args.get(key, []) or []
+    if not isinstance(values, list):
+        return []
+    return [value for value in values if isinstance(value, dict)]
+
+
+def _coerce_choice(
+    value: object,
+    allowed: set[str],
+    default: str,
+    aliases: dict[str, str] | None = None,
+) -> str:
+    cleaned = _clean(value)
+    normalized = _normalized_text(cleaned)
+    aliases = aliases or {}
+
+    if normalized in aliases:
+        return aliases[normalized]
+
+    for option in allowed:
+        if normalized == _normalized_text(option):
+            return option
+
+    return default
+
+
+def _bool_value(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return _normalized_text(value) in {"1", "true", "yes", "y"}
+    return False
+
+
 def _contact_roles(item: dict[str, Any]) -> list[ContactRole]:
-    role = _clean(item.get("role")) or "family_member"
-    if role not in _CONTACT_ROLES:
-        role = "family_member"
+    role = _coerce_choice(item.get("role"), _CONTACT_ROLES, "family_member")
     return [cast(ContactRole, role)]
+
+
+def _has_new_contact_identity(item: dict[str, Any]) -> bool:
+    name = _normalized_text(item.get("name"))
+    if _normalized_phone(item.get("phone")):
+        return True
+    return bool(name and name not in _GENERIC_CONTACT_NAMES)
 
 
 def _find_matching_contact(snapshot: StillHereSnapshot, item: dict[str, Any]) -> Contact | None:
@@ -285,11 +368,13 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> S
     added: dict[str, int] = {}
     changed: dict[str, int] = {}
 
-    for item in args.get("contacts", []) or []:
+    for item in _dict_items(args, "contacts"):
         existing_contact = _find_matching_contact(snapshot, item)
         if existing_contact:
             if _merge_contact(existing_contact, item):
                 changed["contacts"] = changed.get("contacts", 0) + 1
+            continue
+        if not _has_new_contact_identity(item):
             continue
 
         snapshot.contacts.append(
@@ -304,11 +389,14 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> S
         )
         added["contacts"] = added.get("contacts", 0) + 1
 
-    for item in args.get("assets", []) or []:
+    for item in _dict_items(args, "assets"):
         snapshot.assets.append(
             Asset(
                 id=_new_id("asset"),
-                type=item.get("type", "Other"),
+                type=cast(
+                    Any,
+                    _coerce_choice(item.get("type"), _ASSET_TYPES, "Other", _ASSET_TYPE_ALIASES),
+                ),
                 title=item.get("title", ""),
                 documentsLocation=item.get("documentsLocation", ""),
                 notes=item.get("notes", ""),
@@ -316,29 +404,40 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> S
         )
         added["assets"] = added.get("assets", 0) + 1
 
-    for item in args.get("digitalAccounts", []) or []:
+    for item in _dict_items(args, "digitalAccounts"):
         snapshot.digitalAccounts.append(
             DigitalAccount(
                 id=_new_id("digital"),
                 serviceName=item.get("serviceName", ""),
                 recoveryInstructions=item.get("recoveryInstructions", ""),
-                sensitivityLevel=item.get("sensitivityLevel", "Medium"),
+                sensitivityLevel=cast(
+                    Any,
+                    _coerce_choice(
+                        item.get("sensitivityLevel"),
+                        _SENSITIVITY_LEVELS,
+                        "Medium",
+                        _SENSITIVITY_ALIASES,
+                    ),
+                ),
             )
         )
         added["digitalAccounts"] = added.get("digitalAccounts", 0) + 1
 
-    for item in args.get("bills", []) or []:
+    for item in _dict_items(args, "bills"):
         snapshot.bills.append(
             BillSubscription(
                 id=_new_id("bill"),
                 serviceName=item.get("serviceName", ""),
                 notes=item.get("notes", ""),
-                status=item.get("status", "Review later"),
+                status=cast(
+                    Any,
+                    _coerce_choice(item.get("status"), _BILL_STATUSES, "Review later"),
+                ),
             )
         )
         added["bills"] = added.get("bills", 0) + 1
 
-    for item in args.get("wishes", []) or []:
+    for item in _dict_items(args, "wishes"):
         snapshot.wishes.append(
             PersonalWish(
                 id=_new_id("wish"),
@@ -404,5 +503,5 @@ async def run_onboarding_turn(
         reply=reply,
         added=merge_result.added,
         changed=merge_result.changed,
-        ready_to_review=bool(args.get("ready_to_review")),
+        ready_to_review=_bool_value(args.get("ready_to_review")),
     )
