@@ -63,75 +63,55 @@ async def run_legacy_advisor(user_id: str) -> dict[str, Any]:
         from google.adk.agents.run_config import RunConfig
         from google.adk.runners import Runner
         from google.adk.sessions import InMemorySessionService
-        from google.adk.tools.mcp_tool.mcp_toolset import (
-            MCPToolset,
-            StdioServerParameters,
-        )
         from google.genai import types
     except ImportError as exc:
         raise RuntimeError(f"Google ADK / MCP dependencies missing: {exc}") from exc
 
     settings = get_settings()
-    connection_string = settings.mongodb_uri
 
-    # ── Build MCPToolset pointing at the official MongoDB MCP Server ──────────
-    mcp_toolset = MCPToolset(
-        connection_params=StdioServerParameters(
-            command="npx",
-            args=["--yes", "mongodb-mcp-server"],
-            env={
-                **os.environ,
-                "MDB_MCP_CONNECTION_STRING": connection_string,
-                "MDB_MCP_DATABASE": settings.mongodb_db,
-            },
-        )
-    )
-
-    # ── ADK LlmAgent with MCP tools ───────────────────────────────────────────
-    advisor_agent = LlmAgent(
-        name="legacy_plan_advisor",
-        model=settings.stillhere_gemini_model or "gemini-2.0-flash",
-        description="Reads a user's StillHere legacy plan via MongoDB and gives advice.",
-        instruction=ADVISOR_INSTRUCTION,
-        tools=[mcp_toolset],
-    )
-
-    session_service = InMemorySessionService()
-    session_id = f"advisor_{user_id}"
-    await session_service.create_session(
-        app_name="stillhere_advisor",
-        user_id=user_id,
-        session_id=session_id,
-    )
-
-    runner = Runner(
-        agent=advisor_agent,
-        app_name="stillhere_advisor",
-        session_service=session_service,
-    )
-
-    prompt = (
-        f"Please review the legacy plan for userId = \"{user_id}\" "
-        f"stored in the MongoDB database \"{settings.mongodb_db}\". "
-        f"Query all relevant collections and return your JSON analysis."
-    )
-    message = types.Content(
-        role="user",
-        parts=[types.Part(text=prompt)],
-    )
+    # ── Use shared mongo_mcp context manager (new API) ────────────────────────
+    from app.services.mongo_mcp import mongo_mcp
 
     final_text: str | None = None
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=session_id,
-        new_message=message,
-        run_config=RunConfig(max_llm_calls=12),
-    ):
-        if event.is_final_response() and event.content and event.content.parts:
-            final_text = event.content.parts[0].text
-            break
 
-    await mcp_toolset.close()
+    async with mongo_mcp() as mcp_toolset:
+        advisor_agent = LlmAgent(
+            name="legacy_plan_advisor",
+            model=settings.stillhere_gemini_model or "gemini-2.0-flash",
+            description="Reads a user's StillHere legacy plan via MongoDB MCP and gives advice.",
+            instruction=ADVISOR_INSTRUCTION,
+            tools=[mcp_toolset],
+        )
+
+        session_service = InMemorySessionService()
+        session_id = f"advisor_{user_id}"
+        await session_service.create_session(
+            app_name="stillhere_advisor",
+            user_id=user_id,
+            session_id=session_id,
+        )
+
+        runner = Runner(
+            agent=advisor_agent,
+            app_name="stillhere_advisor",
+            session_service=session_service,
+        )
+
+        prompt = (
+            f"Please review the legacy plan for userId = \"{user_id}\" "
+            f"stored in the MongoDB database \"{settings.mongodb_db}\". "
+            f"Query all relevant collections and return your JSON analysis."
+        )
+
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+            run_config=RunConfig(max_llm_calls=12),
+        ):
+            if event.is_final_response() and event.content and event.content.parts:
+                final_text = event.content.parts[0].text
+                break
 
     if not final_text:
         raise RuntimeError("legacy_advisor_empty_response")

@@ -1,310 +1,242 @@
-"""Agent 2: Status Detection — Gemini-powered liveness state evaluator.
+"""Agent 2: Status Detection — ADK agent powered by MongoDB MCP Server.
 
-Runs periodically via scheduler. For each user, reads their activity summary
-and uses Gemini function calling to decide whether the liveness state should
-change. Automatically triggers Agent 3 when CONFIRMED_UNAVAILABLE is reached.
+Architecture:
+  Scheduler calls evaluate_user(user_id)
+      └─ ADK Runner
+            ├─ LlmAgent (Gemini)       ← decides on liveness state
+            ├─ McpToolset              ← mongodb-mcp-server (reads activity data)
+            └─ update_liveness_state() ← custom Python tool (writes result to DB)
+
+Gemini reads the user's check-ins, activity events, and current liveness
+state DIRECTLY from MongoDB via MCP tools — no pre-computed summaries needed.
 """
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import os
 from datetime import datetime, timezone
 from typing import Any
 
-import httpx
-
 from app.core.database import get_database
-from app.services.activity_monitor import get_activity_summary
+from app.services.mongo_mcp import mongo_mcp
 
 logger = logging.getLogger(__name__)
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
-GCP_PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "stillhere-498702")
-VERTEX_URL = (
-    f"https://aiplatform.googleapis.com/v1/projects/{GCP_PROJECT}"
-    f"/locations/global/publishers/google/models/{GEMINI_MODEL}:generateContent"
-)
+# ── State transition guide for Gemini ─────────────────────────────────────────
 
-# State transition rules (for Gemini context)
 STATE_TRANSITION_GUIDE = """
-Liveness state machine for StillHere. Transition rules:
+Liveness state machine for StillHere:
 
-ACTIVE           → CHECKIN_MISSED   : 3+ days without any activity
-CHECKIN_MISSED   → AT_RISK          : 7+ days without any activity
-AT_RISK          → UNRESPONSIVE     : 14+ days without any activity
+ACTIVE           → CHECKIN_MISSED   : 3+ days without any check-in
+CHECKIN_MISSED   → AT_RISK          : 7+ days without any check-in
+AT_RISK          → UNRESPONSIVE     : 14+ days without any check-in
 UNRESPONSIVE     → VERIFYING        : 21+ days without activity AND no Google signals
 VERIFYING        → CONFIRMED_UNAVAILABLE : 30+ days without activity, verification period elapsed
-CONFIRMED_UNAVAILABLE → (triggers Agent 3 automatically, do not change further)
-LEGACY_EXECUTION_READY → (terminal, do not change)
 
-You may also transition BACK toward ACTIVE if recent activity is detected:
-Any state → ACTIVE : if daysSinceLastActivity <= 1
-Any state → CHECKIN_MISSED : if daysSinceLastActivity is 2-4 days and previously worse
+Reverse transitions (user checked in again):
+Any state → ACTIVE : daysSinceLastCheckIn <= 1
 
-Notes:
-- Google signals (Calendar, Gmail activity) count as soft liveness indicators
-- PAUSED means the user has asked to pause monitoring — do not change
-- ARCHIVED means the account is closed — do not change
-- If uncertain, prefer staying in current state over escalating
+Rules:
+- PAUSED / ARCHIVED / CONFIRMED_UNAVAILABLE / LEGACY_EXECUTION_READY: do NOT change.
+- If uncertain, prefer staying in current state over escalating.
+- Google signals (Calendar, Gmail) count as soft liveness evidence.
 """
 
-AGENT_2_SYSTEM = f"""You are the StillHere Status Detection Agent. Your job is to evaluate
-whether a user's liveness state should change based on their recent activity.
+AGENT_2_INSTRUCTION = f"""You are the StillHere Status Detection Agent (Agent 2).
+Your job: query MongoDB to evaluate a user's liveness and decide if their state should change.
 
 {STATE_TRANSITION_GUIDE}
 
-You will receive an activity summary for a user. Analyze it carefully and call
-the update_liveness_state function with your decision.
+Steps:
+1. Use the `find` MCP tool to read the user's current liveness state from the
+   `liveness_state` collection (filter: {{"userId": <userId>}}).
+2. Use `find` on `check_ins` (filter: {{"userId": <userId>}}, sort by checkedInAt desc, limit 5)
+   to see recent check-ins.
+3. Use `find` on `activity_events` (filter: {{"userId": <userId>}}, sort by recordedAt desc, limit 10)
+   for other liveness signals.
+4. Calculate how many days since the last check-in.
+5. Call update_liveness_state with your decision.
 
-Be conservative — only escalate if the evidence clearly supports it.
-Always include a human-readable reason explaining your decision.
+Be conservative — only escalate if evidence clearly supports it.
+Always provide a human-readable reason.
 """
-
-AGENT_2_TOOL: dict[str, Any] = {
-    "functionDeclarations": [
-        {
-            "name": "update_liveness_state",
-            "description": "Set the user's new liveness state after evaluating their activity.",
-            "parameters": {
-                "type": "object",
-                "required": ["newState", "reason", "confidence"],
-                "properties": {
-                    "newState": {
-                        "type": "string",
-                        "enum": [
-                            "ACTIVE", "CHECKIN_MISSED", "AT_RISK", "UNRESPONSIVE",
-                            "VERIFYING", "CONFIRMED_UNAVAILABLE", "PAUSED",
-                        ],
-                        "description": "The new liveness state to set.",
-                    },
-                    "reason": {
-                        "type": "string",
-                        "description": "Human-readable explanation for this decision.",
-                    },
-                    "confidence": {
-                        "type": "number",
-                        "description": "Confidence in this decision, 0.0 to 1.0",
-                    },
-                    "noChange": {
-                        "type": "boolean",
-                        "description": "Set true if the state should NOT change.",
-                    },
-                },
-            },
-        }
-    ]
-}
-
-# ADC token cache (shared with unlock.py pattern)
-_adc_cache: dict = {}
-
-
-def _get_adc_token_sync() -> str:
-    import google.auth
-    import google.auth.transport.requests
-    from datetime import timedelta
-
-    cached = _adc_cache.get("expiry")
-    if cached and cached > datetime.now(timezone.utc) + timedelta(minutes=5):
-        return _adc_cache["token"]
-
-    creds, _ = google.auth.default(
-        scopes=["https://www.googleapis.com/auth/cloud-platform"]
-    )
-    req = google.auth.transport.requests.Request()
-    creds.refresh(req)
-    _adc_cache["token"] = creds.token
-    _adc_cache["expiry"] = (
-        creds.expiry.replace(tzinfo=timezone.utc)
-        if creds.expiry
-        else datetime.now(timezone.utc) + __import__("datetime").timedelta(hours=1)
-    )
-    return creds.token  # type: ignore[return-value]
-
-
-async def _call_gemini_agent2(summary: dict[str, Any]) -> dict[str, Any]:
-    """Ask Gemini to evaluate a user's liveness state."""
-    summary_text = json.dumps(summary, indent=2)
-    body = {
-        "systemInstruction": {"parts": [{"text": AGENT_2_SYSTEM}]},
-        "contents": [
-            {
-                "role": "user",
-                "parts": [{"text": f"Please evaluate this user's activity summary:\n\n{summary_text}"}],
-            }
-        ],
-        "tools": [AGENT_2_TOOL],
-        "toolConfig": {
-            "functionCallingConfig": {
-                "mode": "ANY",
-                "allowedFunctionNames": ["update_liveness_state"],
-            }
-        },
-    }
-
-    token = await asyncio.get_event_loop().run_in_executor(None, _get_adc_token_sync)
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            VERTEX_URL,
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            json=body,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-
-    args: dict[str, Any] = {}
-    try:
-        parts = data["candidates"][0]["content"]["parts"]
-        for part in parts:
-            fc = part.get("functionCall", {})
-            if fc.get("name") == "update_liveness_state":
-                args = fc.get("args", {}) or {}
-                break
-    except (KeyError, IndexError):
-        pass
-    return args
 
 
 async def evaluate_user(user_id: str) -> dict[str, Any] | None:
     """
-    Evaluate a single user's liveness state. Returns the result dict or None if no change.
-    Called by the scheduler every cycle.
+    Evaluate a single user's liveness state via ADK + MongoDB MCP.
+    Returns transition dict or None if no change.
     """
+    from google.adk.agents import LlmAgent
+    from google.adk.agents.run_config import RunConfig
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+    from app.core.config import get_settings
+
     db = get_database()
 
-    # Skip users in terminal / manually-managed states
+    # Skip terminal states without starting a subprocess
     liveness_doc = await db["liveness_state"].find_one({"userId": user_id}) or {}
     current_state = liveness_doc.get("state", "ACTIVE")
     if current_state in ("CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY", "EXECUTING",
-                          "ESCALATED", "PAUSED", "ARCHIVED"):
+                         "ESCALATED", "PAUSED", "ARCHIVED"):
         return None
+
+    # Shared result captured by the custom tool closure
+    _result: dict[str, Any] = {}
+
+    def update_liveness_state(
+        newState: str,
+        reason: str,
+        confidence: float,
+        noChange: bool = False,
+    ) -> str:
+        """Record the agent's liveness state decision."""
+        _result.update({
+            "newState": newState,
+            "reason": reason,
+            "confidence": confidence,
+            "noChange": noChange,
+        })
+        return f"Decision recorded: {newState} (confidence={confidence:.2f})"
+
+    settings = get_settings()
 
     try:
-        summary = await get_activity_summary(user_id)
-        result = await _call_gemini_agent2(summary)
+        async with mongo_mcp() as mcp:
+            agent = LlmAgent(
+                name="status_detection_agent",
+                model=settings.stillhere_gemini_model or "gemini-2.0-flash",
+                description="Evaluates user liveness state from MongoDB activity data.",
+                instruction=AGENT_2_INSTRUCTION,
+                tools=[mcp, update_liveness_state],
+            )
+
+            session_service = InMemorySessionService()
+            session_id = f"status_{user_id}_{int(datetime.now(timezone.utc).timestamp())}"
+            await session_service.create_session(
+                app_name="stillhere_status",
+                user_id=user_id,
+                session_id=session_id,
+            )
+            runner = Runner(
+                agent=agent,
+                app_name="stillhere_status",
+                session_service=session_service,
+            )
+
+            prompt = (
+                f'Evaluate the liveness state for userId="{user_id}" '
+                f'in the MongoDB database "{settings.mongodb_db}". '
+                f'The current state is "{current_state}". '
+                f"Query check-ins and activity events, then call update_liveness_state."
+            )
+
+            async for event in runner.run_async(
+                user_id=user_id,
+                session_id=session_id,
+                new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+                run_config=RunConfig(max_llm_calls=8),
+            ):
+                pass  # We capture state via the tool closure
+
     except Exception as exc:
-        logger.warning("Agent 2 Gemini error for %s: %s", user_id, exc)
+        logger.warning("Agent 2 (ADK/MCP) error for %s: %s", user_id, exc)
         return None
 
-    if not result or result.get("noChange"):
+    if not _result or _result.get("noChange"):
         return None
 
-    new_state = result.get("newState", "")
+    new_state = _result.get("newState", "")
     if not new_state or new_state == current_state:
         return None
 
     now = datetime.now(timezone.utc)
-    reason = result.get("reason", "Automated status detection")
-    confidence = float(result.get("confidence", 0.5))
+    reason = _result.get("reason", "Automated status detection")
+    confidence = float(_result.get("confidence", 0.5))
 
-    # Apply the state change
+    # Write state change to MongoDB (keep motor for transactional writes)
     await db["liveness_state"].update_one(
         {"userId": user_id},
-        {
-            "$set": {
-                "state": new_state,
-                "updatedAt": now,
-                "lastEvaluatedAt": now,
-            },
-            "$setOnInsert": {"createdAt": now},
-        },
+        {"$set": {"state": new_state, "updatedAt": now, "lastEvaluatedAt": now},
+         "$setOnInsert": {"createdAt": now}},
         upsert=True,
     )
-
-    # Audit log
     await db["audit_logs"].insert_one({
         "id": f"audit_agent2_{user_id}_{int(now.timestamp())}",
         "userId": user_id,
         "agentName": "StatusDetection",
         "eventType": "liveness_auto_transition",
-        "summary": f"Auto: {current_state} → {new_state}. {reason}",
-        "evidence": [f"daysSinceLastActivity={summary.get('daysSinceLastActivity')}",
-                     f"checkinCount30d={summary.get('checkinCount30d')}",
-                     f"confidence={confidence:.2f}"],
+        "summary": f"MCP+ADK auto: {current_state} → {new_state}. {reason}",
+        "evidence": [f"confidence={confidence:.2f}", "source=mongodb_mcp"],
         "result": {"previousState": current_state, "nextState": new_state,
                    "reason": reason, "confidence": confidence},
         "createdAt": now,
     })
-
     logger.info("Agent 2: %s  %s → %s  (%.0f%%)", user_id, current_state, new_state, confidence * 100)
 
-    # L2: CHECKIN_MISSED → gentle email to owner
-    _escalated_states = ("CHECKIN_MISSED", "AT_RISK", "UNRESPONSIVE", "VERIFYING",
-                         "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY")
-    if new_state == "CHECKIN_MISSED" and current_state not in _escalated_states:
+    # ── L2 / L3 / L4 reminders ────────────────────────────────────────────────
+    _escalated = ("CHECKIN_MISSED", "AT_RISK", "UNRESPONSIVE", "VERIFYING",
+                  "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY")
+
+    if new_state == "CHECKIN_MISSED" and current_state not in _escalated:
         try:
             from app.services.reminder_agent import send_l2_reminder
             asyncio.create_task(send_l2_reminder(user_id))
-            logger.info("L2 email reminder queued for %s", user_id)
         except Exception as exc:
             logger.warning("L2 reminder failed for %s: %s", user_id, exc)
 
-    # L3: AT_RISK → call + email the owner
-    if new_state == "AT_RISK" and current_state not in ("AT_RISK", "UNRESPONSIVE", "VERIFYING",
-                                                          "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY"):
+    if new_state == "AT_RISK" and current_state not in ("AT_RISK",) + _escalated[2:]:
         try:
             from app.services.reminder_agent import send_l3_reminder
             asyncio.create_task(send_l3_reminder(user_id))
-            logger.info("L3 call+email reminder queued for %s", user_id)
         except Exception as exc:
             logger.warning("L3 reminder failed for %s: %s", user_id, exc)
 
-    # L4: UNRESPONSIVE → contact emergency_contact
-    if new_state == "UNRESPONSIVE" and current_state not in ("UNRESPONSIVE", "VERIFYING",
-                                                               "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY"):
+    if new_state == "UNRESPONSIVE" and current_state not in ("UNRESPONSIVE",) + _escalated[3:]:
         try:
             from app.services.reminder_agent import send_l4_reminder
             asyncio.create_task(send_l4_reminder(user_id))
-            logger.info("L4 emergency contact reminder queued for %s", user_id)
         except Exception as exc:
             logger.warning("L4 reminder failed for %s: %s", user_id, exc)
 
-    # Trigger Human Escalation Agent when we just entered VERIFYING
+    # ── L5: Human Escalation ──────────────────────────────────────────────────
     if new_state == "VERIFYING" and current_state != "VERIFYING":
         try:
             from app.services.escalation_agent import trigger_escalation_calls
             asyncio.create_task(trigger_escalation_calls(user_id))
-            logger.info("Human Escalation (Agent 6) triggered for %s", user_id)
         except Exception as exc:
             logger.warning("Failed to trigger escalation for %s: %s", user_id, exc)
 
-    # Trigger Agent 3 + Agent 4 if we just reached CONFIRMED_UNAVAILABLE
+    # ── L6: Legacy Delivery ───────────────────────────────────────────────────
     if new_state == "CONFIRMED_UNAVAILABLE" and current_state != "CONFIRMED_UNAVAILABLE":
         try:
             from app.api.unlock import create_unlock_sessions_for_user
             from app.services.email_agent import send_legacy_emails_for_user
             asyncio.create_task(create_unlock_sessions_for_user(user_id))
             asyncio.create_task(send_legacy_emails_for_user(user_id))
-            logger.info("Agent 3 + 4 triggered for %s", user_id)
         except Exception as exc:
             logger.warning("Failed to trigger agents for %s: %s", user_id, exc)
 
-    return {"userId": user_id, "previousState": current_state, "newState": new_state, "reason": reason}
+    return {"userId": user_id, "previousState": current_state,
+            "newState": new_state, "reason": reason}
 
 
 async def run_detection_cycle() -> list[dict[str, Any]]:
     """Evaluate all active users. Called by the scheduler."""
     db = get_database()
-
-    # Find all users not in terminal states
     skip_states = ["CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY",
                    "EXECUTING", "ESCALATED", "PAUSED", "ARCHIVED"]
-    pipeline = [
+    liveness_docs = await db["liveness_state"].aggregate([
         {"$match": {"state": {"$nin": skip_states}}},
         {"$project": {"userId": 1}},
-    ]
-    liveness_docs = await db["liveness_state"].aggregate(pipeline).to_list(500)
-    active_user_ids = [d["userId"] for d in liveness_docs]
-
-    # Also include users with no liveness record yet (implicitly ACTIVE)
-    all_user_ids_cursor = db["users"].find({}, {"_id": 1})
-    all_user_ids = [str(d["_id"]) async for d in all_user_ids_cursor]
+    ]).to_list(500)
+    active_ids = [d["userId"] for d in liveness_docs]
+    all_ids = [str(d["_id"]) async for d in db["users"].find({}, {"_id": 1})]
     known_ids = {d["userId"] for d in liveness_docs}
-    new_ids = [uid for uid in all_user_ids if uid not in known_ids]
-
-    user_ids = active_user_ids + new_ids
+    user_ids = active_ids + [uid for uid in all_ids if uid not in known_ids]
 
     results = []
     for user_id in user_ids:
@@ -312,5 +244,5 @@ async def run_detection_cycle() -> list[dict[str, Any]]:
         if result:
             results.append(result)
 
-    logger.info("Agent 2 cycle complete: %d users evaluated, %d transitions", len(user_ids), len(results))
+    logger.info("Agent 2 cycle: %d users, %d transitions", len(user_ids), len(results))
     return results

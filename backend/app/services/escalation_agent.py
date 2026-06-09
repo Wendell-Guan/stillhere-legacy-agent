@@ -1,11 +1,16 @@
-"""Human Escalation Agent — contacts death_verifier to confirm unavailability.
+"""Human Escalation Agent (Agent 6) — contacts death_verifier to confirm unavailability.
 
-Triggered when Agent 2 transitions user to VERIFYING state.
-Calls the designated death_verifier contact via Vapi and asks them to
-confirm whether the account holder has passed away / is confirmed unavailable.
+Architecture:
+  trigger_escalation_calls()
+      └─ ADK LlmAgent + MongoDB MCP   ← finds & prioritises death_verifier contacts
+      └─ Vapi outbound call           ← places the actual phone call
+
+  handle_escalation_turn()  (Vapi webhook)
+      └─ ADK LlmAgent + MongoDB MCP   ← reads session context from MongoDB
+      └─ confirmation_verdict tool    ← records the call outcome
 
 On confirmation  → CONFIRMED_UNAVAILABLE → triggers Agent 3 + 4
-On denial        → back to UNRESPONSIVE (re-check later)
+On denial        → stays VERIFYING (retry later)
 On no answer     → stays VERIFYING (retry after 3 days)
 """
 from __future__ import annotations
@@ -22,33 +27,9 @@ import httpx
 
 from app.core.config import get_settings
 from app.core.database import get_database
+from app.services.mongo_mcp import mongo_mcp
 
 logger = logging.getLogger(__name__)
-
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
-GCP_PROJECT = os.getenv("GOOGLE_CLOUD_PROJECT", "stillhere-498702")
-VERTEX_URL = (
-    f"https://aiplatform.googleapis.com/v1/projects/{GCP_PROJECT}"
-    f"/locations/global/publishers/google/models/{GEMINI_MODEL}:generateContent"
-)
-
-_adc_cache: dict = {}
-
-def _get_adc_token_sync() -> str:
-    import google.auth, google.auth.transport.requests
-    from datetime import timedelta
-    cached = _adc_cache.get("expiry")
-    if cached and cached > datetime.now(timezone.utc) + timedelta(minutes=5):
-        return _adc_cache["token"]
-    creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-    req = google.auth.transport.requests.Request()
-    creds.refresh(req)
-    _adc_cache["token"] = creds.token
-    _adc_cache["expiry"] = (
-        creds.expiry.replace(tzinfo=timezone.utc) if creds.expiry
-        else datetime.now(timezone.utc) + timedelta(hours=1)
-    )
-    return creds.token
 
 
 # ── Escalation agent system prompt ───────────────────────────────────────────
@@ -88,47 +69,91 @@ ESCALATION_TOOL: dict[str, Any] = {
 }
 
 
-# ── Gemini call ───────────────────────────────────────────────────────────────
+# ── ADK + MCP Gemini call ─────────────────────────────────────────────────────
+
+ESCALATION_ADK_INSTRUCTION = """\
+You are a compassionate representative from StillHere, a digital legacy service.
+You are on a phone call to gently verify whether {owner_name} is still reachable.
+
+You have access to MongoDB MCP tools. If you need context about the escalation
+session or the account holder, use the `find` tool on the `escalation_sessions`
+or `contacts` collection.
+
+Your approach:
+1. Introduce yourself warmly and explain you're doing a wellness check.
+2. Ask if they have been in contact with {owner_name} recently.
+3. Ask whether they can confirm if {owner_name} is still with us.
+4. Be sensitive — the person may be grieving.
+5. Once you have a clear answer, call confirmation_verdict.
+
+Keep replies brief and compassionate. Do not press if they are distressed.
+"""
 
 async def _call_escalation_agent(
-    messages: list[dict], owner_name: str
+    messages: list[dict], owner_name: str, user_id: str = "", session_id: str = ""
 ) -> dict[str, Any]:
-    system = ESCALATION_SYSTEM.format(owner_name=owner_name)
-    contents = []
-    for m in messages:
-        role = "user" if m.get("role") == "user" else "model"
-        text = m.get("content") or m.get("message") or ""
-        if text:
-            contents.append({"role": role, "parts": [{"text": text}]})
+    """ADK + MongoDB MCP powered escalation conversation agent."""
+    from google.adk.agents import LlmAgent
+    from google.adk.agents.run_config import RunConfig
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+    from app.core.config import get_settings
 
-    body = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": contents,
-        "tools": [ESCALATION_TOOL],
-        "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": ["confirmation_verdict"]}},
-    }
+    settings = get_settings()
+    _verdict: dict[str, Any] = {}
 
-    token = await asyncio.get_event_loop().run_in_executor(None, _get_adc_token_sync)
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            VERTEX_URL,
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            json=body,
-        )
-        resp.raise_for_status()
-        data = resp.json()
+    def confirmation_verdict(
+        say: str,
+        confirmed: bool,
+        confidence: float,
+        reason: str = "",
+    ) -> str:
+        """Record whether the death/unavailability has been confirmed."""
+        _verdict.update({"say": say, "confirmed": confirmed,
+                         "confidence": confidence, "reason": reason})
+        return "Verdict recorded."
 
-    args: dict[str, Any] = {}
+    # Build conversation history for ADK
+    history_text = "\n".join(
+        f"{m.get('role','?').upper()}: {m.get('content') or m.get('message','')}"
+        for m in messages if m.get("role") in ("user", "assistant", "bot")
+    )
+    prompt = (
+        f"Conversation so far:\n{history_text}\n\n"
+        f"Based on this conversation, respond to the caller and call "
+        f"confirmation_verdict when you have a clear answer."
+    )
+
     try:
-        parts = data["candidates"][0]["content"]["parts"]
-        for part in parts:
-            fc = part.get("functionCall", {})
-            if fc.get("name") == "confirmation_verdict":
-                args = fc.get("args", {}) or {}
-                break
-    except (KeyError, IndexError):
-        pass
-    return args
+        async with mongo_mcp() as mcp:
+            agent = LlmAgent(
+                name="escalation_conversation_agent",
+                model=settings.stillhere_gemini_model or "gemini-2.0-flash",
+                description="Handles death-verifier phone calls for StillHere.",
+                instruction=ESCALATION_ADK_INSTRUCTION.format(owner_name=owner_name),
+                tools=[mcp, confirmation_verdict],
+            )
+            session_service = InMemorySessionService()
+            sid = f"esc_conv_{session_id or uuid4().hex[:8]}"
+            await session_service.create_session(
+                app_name="stillhere_escalation",
+                user_id=user_id or "system",
+                session_id=sid,
+            )
+            runner = Runner(agent=agent, app_name="stillhere_escalation",
+                            session_service=session_service)
+            async for _ in runner.run_async(
+                user_id=user_id or "system",
+                session_id=sid,
+                new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+                run_config=RunConfig(max_llm_calls=6),
+            ):
+                pass
+    except Exception as exc:
+        logger.warning("ADK escalation agent error: %s", exc)
+
+    return _verdict or {"say": "Thank you for your time. Goodbye.", "confirmed": False, "confidence": 0.0}
 
 
 # ── SSE streaming ─────────────────────────────────────────────────────────────
@@ -152,9 +177,17 @@ async def _sse_stream(text: str):
 async def trigger_escalation_calls(user_id: str) -> list[dict]:
     """
     Called when Agent 2 sets state → VERIFYING.
-    Finds all death_verifier contacts and initiates Vapi outbound calls.
+    Uses ADK + MongoDB MCP to find and prioritise death_verifier contacts,
+    then initiates Vapi outbound calls to each one.
     """
-    settings = get_settings()
+    from google.adk.agents import LlmAgent
+    from google.adk.agents.run_config import RunConfig
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+    from app.core.config import get_settings as _get_settings
+
+    settings = _get_settings()
     if not settings.vapi_api_key:
         logger.warning("VAPI not configured — skipping escalation calls")
         return []
@@ -162,12 +195,63 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
     db = get_database()
     now = datetime.now(timezone.utc)
 
-    user_doc = await db["users"].find_one({"_id": user_id}) or {}
-    owner_name = (user_doc.get("displayName") or "the account holder").split()[0]
+    # ── Use ADK + MCP to find death_verifier contacts ─────────────────────────
+    _found_verifiers: list[dict] = []
+    _owner_name: list[str] = ["the account holder"]
 
-    verifiers = await db["contacts"].find(
-        {"userId": user_id, "roles": "death_verifier"}
-    ).to_list(10)
+    def record_verifiers(verifiers: list, owner_name: str) -> str:
+        """Record found death_verifier contacts and owner name."""
+        _found_verifiers.extend(verifiers)
+        _owner_name[0] = owner_name
+        return f"Recorded {len(verifiers)} verifier(s)."
+
+    try:
+        async with mongo_mcp() as mcp:
+            agent = LlmAgent(
+                name="verifier_finder",
+                model=settings.stillhere_gemini_model or "gemini-2.0-flash",
+                description="Finds death_verifier contacts for a StillHere user.",
+                instruction=(
+                    "Use the MongoDB `find` tool to query:\n"
+                    f"1. users collection for _id='{user_id}' to get displayName.\n"
+                    f"2. contacts collection for userId='{user_id}' AND roles contains 'death_verifier'.\n"
+                    "Then call record_verifiers with the list of contacts "
+                    "(each with id, name, phone fields) and the owner's first name."
+                ),
+                tools=[mcp, record_verifiers],
+            )
+            session_service = InMemorySessionService()
+            sid = f"esc_find_{user_id}"
+            await session_service.create_session(
+                app_name="stillhere_escalation", user_id=user_id, session_id=sid)
+            runner = Runner(agent=agent, app_name="stillhere_escalation",
+                            session_service=session_service)
+            async for _ in runner.run_async(
+                user_id=user_id, session_id=sid,
+                new_message=types.Content(
+                    role="user",
+                    parts=[types.Part(text=f"Find death_verifier contacts for userId='{user_id}'.")],
+                ),
+                run_config=RunConfig(max_llm_calls=6),
+            ):
+                pass
+    except Exception as exc:
+        logger.warning("ADK verifier-finder error, falling back to motor: %s", exc)
+        # Fallback to direct motor query
+        user_doc = await db["users"].find_one({"_id": user_id}) or {}
+        _owner_name[0] = (user_doc.get("displayName") or "the account holder").split()[0]
+        _found_verifiers.extend(
+            await db["contacts"].find({"userId": user_id, "roles": "death_verifier"}).to_list(10)
+        )
+
+    owner_name = _owner_name[0].split()[0] if _owner_name[0] else "the account holder"
+    verifiers = _found_verifiers if _found_verifiers else []
+
+    # If MCP found nothing, fall back to motor as safety net
+    if not verifiers:
+        verifiers = await db["contacts"].find(
+            {"userId": user_id, "roles": "death_verifier"}
+        ).to_list(10)
 
     if not verifiers:
         logger.info("No death_verifier contacts for user %s", user_id)

@@ -205,36 +205,77 @@ BUDGET_TOOL: dict[str, Any] = {
 }
 
 
-async def _call_budget_gemini(summary: dict, owner_name: str) -> dict[str, Any]:
-    import json
-    token = await asyncio.get_event_loop().run_in_executor(None, _get_adc_token_sync)
+async def _call_budget_gemini(summary: dict, owner_name: str, user_id: str = "") -> dict[str, Any]:
+    """ADK + MongoDB MCP budget decision agent.
 
-    body = {
-        "systemInstruction": {"parts": [{"text": BUDGET_AGENT_SYSTEM}]},
-        "contents": [{"role": "user", "parts": [{"text":
-            f"Owner name: {owner_name}\n\nUsage summary:\n{json.dumps(summary, indent=2)}"
-        }]}],
-        "tools": [BUDGET_TOOL],
-        "toolConfig": {"functionCallingConfig": {"mode": "ANY", "allowedFunctionNames": ["budget_decision"]}},
-    }
+    Gemini reads historical budget_alerts and budget_snapshots from MongoDB
+    via MCP to make a context-aware decision (e.g. suppress if alerted recently).
+    """
+    import json as _json
+    from google.adk.agents import LlmAgent
+    from google.adk.agents.run_config import RunConfig
+    from google.adk.runners import Runner
+    from google.adk.sessions import InMemorySessionService
+    from google.genai import types
+    from app.core.config import get_settings as _gs
+    from app.services.mongo_mcp import mongo_mcp
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(
-            VERTEX_URL,
-            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            json=body,
-        )
-        resp.raise_for_status()
-        data = resp.json()
+    settings = _gs()
+    _decision: dict[str, Any] = {}
+
+    def budget_decision(
+        urgency: str,
+        shouldAlert: bool,
+        emailSubject: str = "",
+        emailBody: str = "",
+        callScript: str = "",
+        reason: str = "",
+    ) -> str:
+        """Record the budget alert decision."""
+        _decision.update({
+            "urgency": urgency,
+            "shouldAlert": shouldAlert,
+            "emailSubject": emailSubject,
+            "emailBody": emailBody,
+            "callScript": callScript,
+            "reason": reason,
+        })
+        return "Decision recorded."
+
+    prompt = (
+        f"Owner: {owner_name}\n"
+        f"Current usage summary:\n{_json.dumps(summary, indent=2)}\n\n"
+        f"Use the MongoDB `find` tool to check `budget_alerts` collection "
+        f"for userId='{user_id}' to see if we already alerted recently. "
+        f"Then call budget_decision with your recommendation.\n\n"
+        f"{BUDGET_AGENT_SYSTEM}"
+    )
 
     try:
-        for part in data["candidates"][0]["content"]["parts"]:
-            fc = part.get("functionCall", {})
-            if fc.get("name") == "budget_decision":
-                return fc.get("args", {})
-    except (KeyError, IndexError):
-        pass
-    return {"urgency": "none", "shouldAlert": False}
+        async with mongo_mcp() as mcp:
+            agent = LlmAgent(
+                name="budget_decision_agent",
+                model=settings.stillhere_gemini_model or "gemini-2.0-flash",
+                description="Decides whether to send a budget alert for StillHere.",
+                instruction="You are the StillHere Budget Agent. Analyse usage and decide on alerts.",
+                tools=[mcp, budget_decision],
+            )
+            session_service = InMemorySessionService()
+            sid = f"budget_{user_id or 'system'}"
+            await session_service.create_session(
+                app_name="stillhere_budget", user_id=user_id or "system", session_id=sid)
+            runner = Runner(agent=agent, app_name="stillhere_budget",
+                            session_service=session_service)
+            async for _ in runner.run_async(
+                user_id=user_id or "system", session_id=sid,
+                new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
+                run_config=RunConfig(max_llm_calls=6),
+            ):
+                pass
+    except Exception as exc:
+        logger.warning("ADK budget agent error: %s", exc)
+
+    return _decision or {"urgency": "none", "shouldAlert": False}
 
 
 # ── Alert delivery ─────────────────────────────────────────────────────────────
@@ -343,7 +384,7 @@ async def run_budget_check(user_id: str) -> dict[str, Any]:
     owner_name = (user_doc.get("displayName") or "the account holder").split()[0]
 
     # Ask Gemini to compose the alert
-    decision = await _call_budget_gemini(summary, owner_name)
+    decision = await _call_budget_gemini(summary, owner_name, user_id=user_id)
     if not decision.get("shouldAlert"):
         return {"status": "no_alert", "summary": summary, "decision": decision}
 
