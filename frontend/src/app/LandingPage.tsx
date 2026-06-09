@@ -225,7 +225,7 @@ export default function LandingPage() {
 
         {/* Mobile menu — full card with close button inside */}
         {menuOpen && (
-          <div className="absolute top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl px-4 pt-2 pb-3 flex flex-col gap-0.5">
+          <div className="fixed top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl px-4 pt-2 pb-3 flex flex-col gap-0.5">
             <div className="flex justify-end mb-0.5">
               <button
                 type="button"
