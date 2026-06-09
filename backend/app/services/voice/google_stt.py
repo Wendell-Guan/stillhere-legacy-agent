@@ -36,13 +36,21 @@ class GoogleSpeechToTextProvider:
     async def transcribe_gcs_audio(self, request: TranscriptionRequest) -> TranscriptionResult:
         if request.content is not None and len(request.content) <= _SYNC_RECOGNIZE_MAX_BYTES:
             try:
-                return await asyncio.to_thread(self._sync_recognize, request)
+                result = await asyncio.to_thread(self._sync_recognize, request)
+                logger.info(
+                    "google_stt path=sync gcs_uri=%s content_bytes=%s",
+                    request.gcs_uri,
+                    len(request.content),
+                )
+                return result
             except Exception as exc:
                 logger.warning(
                     "google_stt sync_recognize failed, falling back to batch_recognize: %s",
                     exc,
                 )
-        return await asyncio.to_thread(self._batch_recognize, request)
+        result = await asyncio.to_thread(self._batch_recognize, request)
+        logger.info("google_stt path=batch_fallback gcs_uri=%s", request.gcs_uri)
+        return result
 
     def _sync_recognize(self, request: TranscriptionRequest) -> TranscriptionResult:
         try:

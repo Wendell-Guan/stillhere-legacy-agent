@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from io import BytesIO
 
 import pytest
@@ -21,10 +23,38 @@ from app.services.journal_processing import (
     validate_journal_processing_result,
 )
 from app.services.voice.fakes import FakeSpeechToTextProvider
+from app.services.voice.google_stt import GoogleSpeechToTextProvider
 from app.services.voice.storage import FakeAudioStorage
+from app.services.voice.types import TranscriptionRequest, TranscriptionResult
 
 
 RAW_CANARY = "RAW_TRANSCRIPT_CANARY call David about the Seattle house"
+
+
+class StubGoogleSpeechToTextProvider(GoogleSpeechToTextProvider):
+    provider_name = "stub-google-stt"
+    model = "stub-google-stt-model"
+
+    def __init__(self, *, fail_sync: bool = False) -> None:
+        self.fail_sync = fail_sync
+
+    def _sync_recognize(self, request: TranscriptionRequest) -> TranscriptionResult:
+        if self.fail_sync:
+            raise RuntimeError("sync failed")
+        return TranscriptionResult(
+            text="sync transcript",
+            provider=self.provider_name,
+            model=self.model,
+            language_code=request.language_codes[0],
+        )
+
+    def _batch_recognize(self, request: TranscriptionRequest) -> TranscriptionResult:
+        return TranscriptionResult(
+            text="batch transcript",
+            provider=self.provider_name,
+            model=self.model,
+            language_code=request.language_codes[0],
+        )
 
 
 class PolishedDraftProcessor:
@@ -111,6 +141,17 @@ def _upload(content: bytes = b"audio") -> UploadFile:
     return UploadFile(filename="journal.webm", file=BytesIO(content))
 
 
+def _transcription_request() -> TranscriptionRequest:
+    return TranscriptionRequest(
+        gcs_uri="gs://test-bucket/owners/owner_a/journal/tmp/journal_abc/audio_abc.webm",
+        mime_type="audio/webm",
+        language_codes=["en-US"],
+        model="stub-google-stt-model",
+        timeout_seconds=30,
+        content=b"audio",
+    )
+
+
 def _valid_ai_result() -> JournalProcessingResult:
     text = "Please keep the house documents safe."
     return JournalProcessingResult(
@@ -135,6 +176,28 @@ def _valid_ai_result() -> JournalProcessingResult:
             )
         ],
     )
+
+@pytest.mark.asyncio
+async def test_stt_path_sync_logged(caplog):
+    provider = StubGoogleSpeechToTextProvider()
+
+    with caplog.at_level(logging.INFO, logger="app.services.voice.google_stt"):
+        result = await provider.transcribe_gcs_audio(_transcription_request())
+
+    assert result.text == "sync transcript"
+    assert any("path=sync" in record.message for record in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_stt_path_batch_fallback_logged(caplog):
+    provider = StubGoogleSpeechToTextProvider(fail_sync=True)
+
+    with caplog.at_level(logging.INFO, logger="app.services.voice.google_stt"):
+        result = await provider.transcribe_gcs_audio(_transcription_request())
+
+    assert result.text == "batch transcript"
+    assert any("path=batch_fallback" in record.message for record in caplog.records)
+
 
 
 @pytest.mark.asyncio
