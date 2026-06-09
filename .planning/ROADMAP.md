@@ -281,7 +281,7 @@ Plans:
 **Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
 **Depends on:** Phase 6
 **Status:** Planned (promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
-**Plans:** 1/5 plans executed
+**Plans:** 2/5 plans executed
 
 Captured items:
 1. Fix flicker during refresh/switching tabs
@@ -294,7 +294,7 @@ Plans:
 **Wave 1**
 
 - [x] 06.1-01-PLAN.md — Language normalization: LANGUAGES constant, language union type + mergeData shim, delete dead LandingPage `chinese:` fields (admin already English post-merge — verify-only)
-- [ ] 06.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Activity panel (new `/api/activity/summary` + lib/activity.ts) with folded-in Connect-Google button + check-in timeline (Profile Google strings already English post-merge)
+- [x] 06.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Activity panel (new `/api/activity/summary` + lib/activity.ts) with folded-in Connect-Google button + check-in timeline (Profile Google strings already English post-merge)
 
 **Wave 2** *(blocked on 06.1-02 — shares profile/page.tsx)*
 
