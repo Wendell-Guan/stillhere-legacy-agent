@@ -249,7 +249,7 @@ export default function LandingPage() {
             className="text-white text-4xl sm:text-5xl lg:text-6xl font-medium leading-tight tracking-tight mb-4"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
           >
-            Your intentions, honored.
+            🪻 Your intentions, honored.
             <br />Your legacy, delivered.
           </h1>
           <p className="text-white/60 text-sm leading-relaxed mb-7 max-w-md">
