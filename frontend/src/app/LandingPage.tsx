@@ -198,20 +198,33 @@ export default function LandingPage() {
             </a>
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            type="button"
-            className="md:hidden liquid-glass text-white p-2 rounded-lg cursor-pointer"
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-label="Toggle menu"
-          >
-            {menuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
+          {/* Mobile toggle — only shown when menu is closed */}
+          {!menuOpen && (
+            <button
+              type="button"
+              className="md:hidden liquid-glass text-white p-2 rounded-lg cursor-pointer"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={18} />
+            </button>
+          )}
         </nav>
 
-        {/* Mobile menu */}
+        {/* Mobile menu — full card with close button inside */}
         {menuOpen && (
-          <div className="absolute top-[72px] left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl p-4 flex flex-col gap-1">
+          <div className="absolute top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl p-4 flex flex-col gap-1">
+            <div className="flex items-center justify-between mb-2">
+              <Logo size="sm" />
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className="text-white/70 hover:text-white p-1 cursor-pointer"
+                aria-label="Close menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
             {[
               { label: 'Home', id: 'hero' },
               { label: 'About', id: 'about' },
@@ -221,7 +234,7 @@ export default function LandingPage() {
                 key={link.label}
                 type="button"
                 onClick={() => scrollTo(link.id)}
-                className="flex items-center justify-between w-full px-4 py-3 rounded-lg text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="w-full px-4 py-3 rounded-lg text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-center"
               >
                 {link.label}
               </button>
