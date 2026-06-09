@@ -26,7 +26,6 @@ const layers = [
   {
     num: '01',
     name: 'Intent Layer',
-    chinese: '人类意图层',
     description:
       'Users encode pre-authorized intentions as structured tasks — each with triggers, risk levels, allowed channels, and forbidden actions. Agents cannot invent new tasks; they only execute what was pre-defined.',
     tags: ['Task triggers', 'Risk classification', 'Allowed channels', 'Forbidden actions', 'Approval flags'],
@@ -35,7 +34,6 @@ const layers = [
   {
     num: '02',
     name: 'State Layer',
-    chinese: '长期状态机',
     description:
       'A durable state machine persists across days, months, and years. Every transition is logged. The system never self-declares death — it only confirms the user is "confirmed unavailable."',
     tags: ['ACTIVE', 'AT_RISK', 'UNRESPONSIVE', 'VERIFYING', 'CONFIRMED_UNAVAILABLE', 'EXECUTING', 'ARCHIVED'],
@@ -44,7 +42,6 @@ const layers = [
   {
     num: '03',
     name: 'Agent Layer',
-    chinese: 'Agent 激活层',
     description:
       'Seven specialized agents wake only when a state change demands it. Each has explicit permissions and exits after its task. No always-on agents. No free-form reasoning without bounds.',
     tags: ['Liveness', 'Verification', 'Guardian', 'Policy', 'Executor', 'Escalation', 'Audit'],
@@ -53,7 +50,6 @@ const layers = [
   {
     num: '04',
     name: 'Guardian Layer',
-    chinese: '自我维持层',
     description:
       "StillHere doesn't only monitor users — it monitors itself. The Guardian checks API health, provider failover, budget, and workflow integrity before any risky action is attempted.",
     tags: ['Heartbeat checks', 'Provider failover', 'Budget monitoring', 'Workflow recovery', 'Human escalation'],
@@ -62,7 +58,6 @@ const layers = [
   {
     num: '05',
     name: 'Execution Layer',
-    chinese: '安全执行层',
     description:
       'Every external action passes a mandatory gate: state check → policy check → risk check → approval check → audit log → execution. No shortcuts. No exceptions.',
     tags: ['Gmail / SMS / Phone', 'Google Drive', 'MongoDB MCP', 'Cloud Workflows', 'Human approval portal'],
