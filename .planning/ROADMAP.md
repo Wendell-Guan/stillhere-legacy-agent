@@ -281,7 +281,7 @@ Plans:
 **Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
 **Depends on:** Phase 6
 **Status:** Planned (promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
-**Plans:** 2/5 plans executed
+**Plans:** 3/5 plans executed
 
 Captured items:
 1. Fix flicker during refresh/switching tabs
@@ -298,7 +298,7 @@ Plans:
 
 **Wave 2** *(blocked on 06.1-02 — shares profile/page.tsx)*
 
-- [ ] 06.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate, preserves the merge's activity-ping effect) + Profile AND Journal consume shared context
+- [x] 06.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate, preserves the merge's activity-ping effect) + Profile AND Journal consume shared context
 
 **Wave 3** *(blocked on 06.1-01/02/03 — audits final state)*
 

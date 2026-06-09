@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06.1-01-PLAN.md (language normalization)
-last_updated: "2026-06-09T23:38:22.934Z"
+stopped_at: Completed 06.1-03-PLAN.md (tab flicker fix — shared data provider)
+last_updated: "2026-06-09T00:00:00.000Z"
 last_activity: 2026-06-09
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 34
-  completed_plans: 26
-  percent: 75
+  completed_plans: 27
+  percent: 79
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 ## Current Position
 
 Phase: 06.1 (ui-polish-tab-flicker-fix-profile-page-refactor-and-full-ui-audit) — EXECUTING
-Plan: 3 of 5
+Plan: 4 of 5
 Status: Ready to execute
 Last activity: 2026-06-09
 
@@ -77,6 +77,7 @@ Progress: [████████░░] 76%
 | Phase 06 P04 | 55 min | 3 tasks | 10 files |
 | Phase 06.1 P01 | 2 min | 2 tasks | 3 files |
 | Phase 06.1 P02 | 15 min | 2 tasks | 3 files |
+| Phase 06.1 P03 | 8 min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,7 @@ Recent decisions affecting current work:
 - Phase 5 will replace the current mock onboarding flow with real voice-guided AI onboarding that consumes Phase 4 shared voice infrastructure and Phase 3 proposal review gates.
 - Phase 6 replaced mandatory journal validation with non-blocking staged review, added identifying-fields-only entity resolution context, reduced/instrumented post-stop latency, and hardened empty AI draft recovery.
 - [Phase ?]: Language normalization: LANGUAGES constant uses English-only labels (Chinese not 中文); mergeData() shim normalizes legacy snapshots on load
+- [Phase 06.1 P03]: Tab flicker fix: shared StillHereDataProvider in (main)/layout.tsx; Profile and Journal consume useSharedStillHereData() — single fetch per load, stale-while-revalidate cache survives tab transitions
 
 ### Roadmap Evolution
 
@@ -147,6 +149,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-09T23:38:22.921Z
-Stopped at: Completed 06.1-01-PLAN.md (language normalization)
+Last session: 2026-06-09T00:00:00.000Z
+Stopped at: Completed 06.1-03-PLAN.md (tab flicker fix — shared data provider)
 Resume file: None
