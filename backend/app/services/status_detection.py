@@ -138,7 +138,7 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
                 user_id=user_id,
                 session_id=session_id,
                 new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
-                run_config=RunConfig(max_llm_calls=8),
+                run_config=RunConfig(max_llm_calls=12),
             ):
                 pass  # We capture state via the tool closure
 
