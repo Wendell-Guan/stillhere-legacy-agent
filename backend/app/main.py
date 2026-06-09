@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
+from app.api.budget import router as budget_router
 from app.api.escalation import router as escalation_router
 from app.api.google import router as google_router
 from app.api.intake import router as intake_router
@@ -52,6 +53,7 @@ def create_app() -> FastAPI:
 
     app.include_router(router)
     app.include_router(admin_router)
+    app.include_router(budget_router)
     app.include_router(escalation_router)
     app.include_router(google_router)
     app.include_router(intake_router)

@@ -1,4 +1,4 @@
-"""Background scheduler — runs Agent 2 (Status Detection) periodically."""
+"""Background scheduler — runs Agent 2 (Status Detection) and Budget Agent periodically."""
 from __future__ import annotations
 
 import asyncio
@@ -7,11 +7,13 @@ import os
 
 logger = logging.getLogger(__name__)
 
-# How often to run the detection cycle (seconds). Default 1 hour.
-# Set DETECTION_INTERVAL_SECONDS=60 in .env for rapid demo/testing.
+# Agent 2: status detection interval (default 1 hour)
 DETECTION_INTERVAL = int(os.getenv("DETECTION_INTERVAL_SECONDS", str(60 * 60)))
+# Budget Agent: check once per day
+BUDGET_INTERVAL    = int(os.getenv("BUDGET_CHECK_INTERVAL_SECONDS", str(24 * 60 * 60)))
 
 _scheduler_task: asyncio.Task | None = None
+_budget_task:    asyncio.Task | None = None
 
 
 async def _detection_loop() -> None:
@@ -28,17 +30,36 @@ async def _detection_loop() -> None:
             logger.error("Agent 2 scheduler error: %s", exc, exc_info=True)
 
 
+async def _budget_loop() -> None:
+    """Infinite loop: wait → run Budget Agent → repeat."""
+    logger.info("Budget Agent scheduler started (interval=%ds)", BUDGET_INTERVAL)
+    while True:
+        await asyncio.sleep(BUDGET_INTERVAL)
+        try:
+            from app.services.budget_agent import run_budget_check_all
+            results = await run_budget_check_all()
+            alerts = [r for r in results if r.get("status") not in ("ok", "no_alert", "suppressed")]
+            if alerts:
+                logger.info("Budget Agent: %d alerts sent", len(alerts))
+        except Exception as exc:
+            logger.error("Budget Agent scheduler error: %s", exc, exc_info=True)
+
+
 def start_scheduler() -> None:
-    """Start the background scheduler task. Call from FastAPI lifespan."""
-    global _scheduler_task
+    """Start all background scheduler tasks. Call from FastAPI lifespan."""
+    global _scheduler_task, _budget_task
     if _scheduler_task is None or _scheduler_task.done():
         _scheduler_task = asyncio.create_task(_detection_loop())
-        logger.info("Scheduler task created")
+        logger.info("Agent 2 scheduler task created")
+    if _budget_task is None or _budget_task.done():
+        _budget_task = asyncio.create_task(_budget_loop())
+        logger.info("Budget Agent scheduler task created")
 
 
 def stop_scheduler() -> None:
-    """Cancel the background task. Call on app shutdown."""
-    global _scheduler_task
-    if _scheduler_task and not _scheduler_task.done():
-        _scheduler_task.cancel()
-        logger.info("Scheduler task cancelled")
+    """Cancel all background tasks. Call on app shutdown."""
+    global _scheduler_task, _budget_task
+    for task in (_scheduler_task, _budget_task):
+        if task and not task.done():
+            task.cancel()
+    logger.info("Scheduler tasks cancelled")
