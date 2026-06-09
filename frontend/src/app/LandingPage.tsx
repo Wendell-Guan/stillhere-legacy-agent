@@ -150,12 +150,15 @@ export default function LandingPage() {
       {/* ─── HERO ─── */}
       <section id="hero" className="relative w-full overflow-hidden" style={{ height: '100dvh' }}>
         <video
+          aria-label="StillHere brand background video"
           className="absolute inset-0 w-full h-full object-cover"
           autoPlay
           muted
           playsInline
           src={BG_VIDEO}
-        />
+        >
+          <track default kind="captions" src="" />
+        </video>
         <div className="absolute inset-0 bg-black/20" />
 
         {/* Navbar */}
@@ -210,13 +213,13 @@ export default function LandingPage() {
             className="text-white text-4xl sm:text-5xl lg:text-6xl font-medium leading-tight tracking-tight mb-4"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
           >
-            🪻 Your intentions, honored.
+            <span aria-hidden="true">🪻</span>{" "}Your intentions, honored.
             <br />Your legacy, delivered.
           </h1>
           <p className="text-white/60 text-sm leading-relaxed mb-7 max-w-md">
             StillHere encodes what matters most to you as pre-authorized tasks — then
             guards them with AI agents, state-driven verification, and human approval
-            gates until the moment they're truly needed.
+            gates until the moment they&apos;re truly needed.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <a

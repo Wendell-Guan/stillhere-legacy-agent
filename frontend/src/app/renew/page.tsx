@@ -178,20 +178,22 @@ export default function RenewPage() {
             </label>
           </div>
 
-          {error && <p className="renew-error">{error}</p>}
+          <div aria-live="polite" aria-atomic="true">
+            {error && <p className="renew-error">{error}</p>}
 
-          <button
-            className="renew-pay-btn"
-            disabled={loading}
-            onClick={handlePay}
-            type="button"
-          >
-            {loading ? (
-              <span className="renew-spinner" />
-            ) : (
-              <>Pay ${plan.price} — {plan.name}</>
-            )}
-          </button>
+            <button
+              className="renew-pay-btn"
+              disabled={loading}
+              onClick={handlePay}
+              type="button"
+            >
+              {loading ? (
+                <span aria-label="Processing payment" className="renew-spinner" role="status" />
+              ) : (
+                <>Pay ${plan.price} — {plan.name}</>
+              )}
+            </button>
+          </div>
 
           <p className="renew-secure">🔒 Secured by 256-bit SSL encryption</p>
         </div>
