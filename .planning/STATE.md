@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 06.1-03-PLAN.md (tab flicker fix — shared data provider)
-last_updated: "2026-06-09T00:00:00.000Z"
+stopped_at: Completed 06.1-04-PLAN.md (full UI audit — UI-REVIEW.md produced)
+last_updated: "2026-06-09T23:48:31.322Z"
 last_activity: 2026-06-09
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 34
-  completed_plans: 27
-  percent: 79
+  completed_plans: 28
+  percent: 75
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 ## Current Position
 
 Phase: 06.1 (ui-polish-tab-flicker-fix-profile-page-refactor-and-full-ui-audit) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-06-09
 
-Progress: [████████░░] 76%
+Progress: [████████░░] 82%
 
 ## Performance Metrics
 
@@ -78,6 +78,7 @@ Progress: [████████░░] 76%
 | Phase 06.1 P01 | 2 min | 2 tasks | 3 files |
 | Phase 06.1 P02 | 15 min | 2 tasks | 3 files |
 | Phase 06.1 P03 | 8 min | 2 tasks | 4 files |
+| Phase 06.1 P04 | 22 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -100,6 +101,7 @@ Recent decisions affecting current work:
 - Phase 6 replaced mandatory journal validation with non-blocking staged review, added identifying-fields-only entity resolution context, reduced/instrumented post-stop latency, and hardened empty AI draft recovery.
 - [Phase ?]: Language normalization: LANGUAGES constant uses English-only labels (Chinese not 中文); mergeData() shim normalizes legacy snapshots on load
 - [Phase 06.1 P03]: Tab flicker fix: shared StillHereDataProvider in (main)/layout.tsx; Profile and Journal consume useSharedStillHereData() — single fetch per load, stale-while-revalidate cache survives tab transitions
+- [Phase ?]: UI audit: 13 fix actions for plan 05; Leave-a-call modal (P1/P4) is highest priority; LandingPage/renew/admin AppUI adoption intentionally exempt
 
 ### Roadmap Evolution
 
@@ -149,6 +151,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-09T00:00:00.000Z
-Stopped at: Completed 06.1-03-PLAN.md (tab flicker fix — shared data provider)
+Last session: 2026-06-09T23:48:31.308Z
+Stopped at: Completed 06.1-04-PLAN.md (full UI audit — UI-REVIEW.md produced)
 Resume file: None
