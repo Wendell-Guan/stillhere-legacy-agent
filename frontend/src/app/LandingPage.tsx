@@ -373,7 +373,6 @@ export default function LandingPage() {
                       <div className="flex flex-wrap items-baseline gap-2 sm:gap-3 mb-2">
                         <span className="text-white/20 text-xs font-mono">{layer.num}</span>
                         <h3 className="text-white font-medium text-base">{layer.name}</h3>
-                        <span className="text-white/25 text-xs">{layer.chinese}</span>
                       </div>
                       <p className="text-white/50 text-sm leading-relaxed mb-4">{layer.description}</p>
                       <div className="flex flex-wrap gap-2">
