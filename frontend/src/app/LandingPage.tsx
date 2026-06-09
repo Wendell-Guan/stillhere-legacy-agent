@@ -226,12 +226,12 @@ export default function LandingPage() {
         {/* Mobile menu — full card with close button inside */}
         {menuOpen && (
           <div className="absolute top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl p-4 flex flex-col gap-1">
-            <div className="flex items-center justify-between mb-2">
+            <div className="relative flex items-center justify-center mb-2">
               <Logo size="sm" />
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                className="text-white/70 hover:text-white p-1 cursor-pointer"
+                className="absolute right-0 text-white/70 hover:text-white p-1 cursor-pointer"
                 aria-label="Close menu"
               >
                 <X size={18} />
@@ -254,7 +254,7 @@ export default function LandingPage() {
             <div className="flex gap-2 mt-2 pt-3 border-t border-white/10">
               <a
                 href="/login" onClick={navigateTo('/login')}
-                className="flex-1 liquid-glass text-white text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/5 transition-colors"
+                className="flex-1 border border-white/30 text-white text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/10 transition-colors"
               >
                 Log in
               </a>
