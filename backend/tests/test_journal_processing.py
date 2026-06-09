@@ -4,7 +4,7 @@ import pytest
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 
-from app.models.stillhere import Asset, JournalParagraph
+from app.models.stillhere import AgentProposalRecord, Asset, JournalParagraph
 from app.services.journal_ai.schemas import (
     JournalAiAnnotationDraft,
     JournalAiParagraph,
@@ -65,6 +65,21 @@ class NegatedLegalPhraseAiProcessor:
             title="Legal boundary note",
             paragraphs=[JournalAiParagraph(id="p1", text="This journal note is not legally binding.")],
         )
+
+
+class ValidAiResultProcessor:
+    """Returns a valid JournalProcessingResult with one asset proposal for inline-proposal testing."""
+
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context: dict,
+    ) -> JournalProcessingResult:
+        _ = owner_id, processing_id, transient_transcript, owner_context
+        return _valid_ai_result()
 
 
 def _actor(user_id: str = "owner_a") -> ActorContext:
@@ -345,3 +360,34 @@ def test_journal_ai_validation_rejects_raw_transcript_canary():
 
     with pytest.raises(ValueError, match="raw transcript canary"):
         validate_journal_processing_result(transcript, result)
+
+
+@pytest.mark.asyncio
+async def test_process_journal_recording_returns_inline_proposals(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store, agent_proposals
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    storage = FakeAudioStorage()
+
+    processor = JournalAiDraftProcessor(ai_processor=ValidAiResultProcessor())
+
+    response = await process_journal_recording(
+        actor=_actor(),
+        upload_file=_upload(b"real audio content"),
+        duration_ms=5000,
+        mime_type="audio/webm",
+        request_id="req_inline_proposals",
+        stt_provider=FakeSpeechToTextProvider(text="Please keep the house documents safe."),
+        draft_processor=processor,
+        audio_storage=storage,
+    )
+
+    assert response.ok is True
+    assert response.entry.status == "review_ready"
+    assert len(response.proposals) >= 1
+    for proposal in response.proposals:
+        assert isinstance(proposal, AgentProposalRecord)
+        assert proposal.sourceRecordId == response.entry.id

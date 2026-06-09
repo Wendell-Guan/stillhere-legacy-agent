@@ -13,6 +13,7 @@ from fastapi import HTTPException, UploadFile, status
 from app.core.config import get_settings
 from app.models.stillhere import (
     AgentProposalDraft,
+    AgentProposalRecord,
     Asset,
     Contact,
     JournalAnnotation,
@@ -52,6 +53,7 @@ class JournalDraft:
     paragraphs: list[JournalParagraph]
     annotations: list[JournalAnnotation] = field(default_factory=list)
     proposalIds: list[str] = field(default_factory=list)
+    proposalRecords: list[AgentProposalRecord] = field(default_factory=list)
     processingModel: str = "test-journal-draft-processor"
     promptVersion: str = "phase04.foundation"
 
@@ -91,7 +93,7 @@ class JournalAiDraftProcessor:
         transient_transcript: str,
     ) -> JournalDraft:
         last_error: Exception | None = None
-        for _attempt in range(3):
+        for _attempt in range(2):
             try:
                 result = await self.ai_processor.process_transient_transcript(
                     owner_id=owner_id,
@@ -220,7 +222,7 @@ async def process_journal_recording(
                 "proposalCount": len(draft.proposalIds),
             },
         )
-        return JournalProcessResponse(ok=True, userId=user_id, entry=public_entry(updated))
+        return JournalProcessResponse(ok=True, userId=user_id, entry=public_entry(updated), proposals=draft.proposalRecords)
     except Exception as exc:
         if pending_audio is not None and storage is not None:
             try:
@@ -384,6 +386,7 @@ async def _journal_draft_from_ai_result(
         ],
         annotations=annotations,
         proposalIds=[record.id for record in proposal_records],
+        proposalRecords=list(proposal_records),
         processingModel=get_settings().journal_ai_model,
         promptVersion=get_settings().journal_ai_prompt_version,
     )

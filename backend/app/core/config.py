@@ -72,7 +72,7 @@ class Settings(BaseModel):
         default_factory=lambda: os.getenv("JOURNAL_AI_PROMPT_VERSION", "journal_semantic_formatter_v1")
     )
     journal_ai_max_output_tokens: int = Field(
-        default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "8192"))
+        default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "2048"))
     )
     admin_uids: list[str] = Field(
         default_factory=lambda: _csv_env("ADMIN_UIDS", "")

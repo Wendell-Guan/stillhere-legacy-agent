@@ -398,6 +398,7 @@ class JournalProcessResponse(APIModel):
     ok: bool
     userId: str
     entry: JournalEntryResponse
+    proposals: list[AgentProposalRecord] = Field(default_factory=list)
 
 
 class JournalSaveRequest(APIModel):
