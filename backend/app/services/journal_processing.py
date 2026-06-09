@@ -123,6 +123,13 @@ class JournalAiDraftProcessor:
             except ValueError as exc:
                 last_error = exc
                 continue
+            except RuntimeError as exc:
+                if _is_retryable_journal_ai_error(exc):
+                    last_error = exc
+                    continue
+                raise
+        if last_error is not None and _is_retryable_journal_ai_error(last_error):
+            raise RuntimeError(str(last_error)) from last_error
         raise RuntimeError("journal_ai_validation_failed") from last_error
 
 
@@ -266,7 +273,14 @@ async def process_journal_recording(
                 await storage.delete_object(pending_audio.objectPath, generation=pending_audio.generation)
             except Exception:
                 pass
-        failed = await mark_failed(user_id, entry.id, failure_code=_error_code(exc))
+        error_code = _error_code(exc)
+        logger.exception(
+            "journal_process_failed processing_id=%s error_code=%s error_type=%s",
+            processing_id,
+            error_code,
+            type(exc).__name__,
+        )
+        failed = await mark_failed(user_id, entry.id, failure_code=error_code)
         await _audit_journal_process(
             actor=actor,
             request_id=request_id,
@@ -550,6 +564,8 @@ def _error_code(exc: Exception) -> str:
         return "provider_dependency_missing"
     if "empty_transcript" in message:
         return "empty_transcript"
+    if "journal_ai_empty_response" in message:
+        return "journal_ai_empty_response"
     if "journal_ai_validation_failed" in message:
         return "journal_ai_validation_failed"
     return exc.__class__.__name__.lower()
@@ -561,7 +577,13 @@ def _public_error_detail(exc: Exception) -> str:
         return "Journal voice processing is not configured. Please verify Google STT, GCS, Gemini, and ADK setup."
     if error_code == "empty_transcript":
         return "StillHere did not detect speech in that recording. Please check your microphone and try again."
+    if error_code == "journal_ai_empty_response":
+        return "StillHere could not get a complete AI draft for that recording. Please retry the journal entry."
     return "StillHere could not process your audio. Please check your connection and try again."
+
+
+def _is_retryable_journal_ai_error(exc: Exception) -> bool:
+    return "journal_ai_empty_response" in str(exc).lower()
 
 
 async def _audit_journal_process(

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from app.core.config import get_settings
 from app.services.journal_ai.prompts import JOURNAL_AGENT_INSTRUCTION
 from app.services.journal_ai.schemas import JournalProcessingResult
+
+logger = logging.getLogger("app.services.journal_ai.adk_processor")
+_OUTPUT_KEY = "journal_processing_result"
 
 
 class JournalAiProcessor:
@@ -36,7 +40,7 @@ class JournalAiProcessor:
             description="Formats transient voice transcripts into StillHere Journal review drafts.",
             instruction=JOURNAL_AGENT_INSTRUCTION,
             output_schema=JournalProcessingResult,
-            output_key="journal_processing_result",
+            output_key=_OUTPUT_KEY,
             include_contents="none",
             generate_content_config=types.GenerateContentConfig(
                 temperature=0.1,
@@ -89,6 +93,36 @@ class JournalAiProcessor:
             if event.is_final_response() and event.content and event.content.parts:
                 final_text = event.content.parts[0].text
 
-        if not final_text:
-            raise RuntimeError("journal_ai_empty_response")
-        return JournalProcessingResult.model_validate_json(final_text)
+        if final_text:
+            return JournalProcessingResult.model_validate_json(final_text)
+
+        session = await session_service.get_session(
+            app_name="stillhere_journal",
+            user_id=owner_id,
+            session_id=processing_id,
+        )
+        state_value = session.state.get(_OUTPUT_KEY) if session else None
+        result = _coerce_journal_processing_result(state_value)
+        if result is not None:
+            logger.info(
+                "journal_ai output recovered from session state processing_id=%s",
+                processing_id,
+            )
+            return result
+
+        raise RuntimeError("journal_ai_empty_response")
+
+
+def _coerce_journal_processing_result(value: Any) -> JournalProcessingResult | None:
+    if value is None:
+        return None
+    if isinstance(value, JournalProcessingResult):
+        return value
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        return JournalProcessingResult.model_validate_json(stripped)
+    if isinstance(value, dict):
+        return JournalProcessingResult.model_validate(value)
+    return None

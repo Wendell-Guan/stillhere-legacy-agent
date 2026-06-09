@@ -127,6 +127,38 @@ class ValidAiResultProcessor:
         return _valid_ai_result()
 
 
+class FlakyEmptyAiProcessor:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context: dict,
+    ) -> JournalProcessingResult:
+        _ = owner_id, processing_id, transient_transcript, owner_context
+        self.calls += 1
+        if self.calls == 1:
+            raise RuntimeError("journal_ai_empty_response")
+        return _valid_ai_result()
+
+
+class EmptyAiProcessor:
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context: dict,
+    ) -> JournalProcessingResult:
+        _ = owner_id, processing_id, transient_transcript, owner_context
+        raise RuntimeError("journal_ai_empty_response")
+
+
 class MatchedAssetAiProcessor:
     async def process_transient_transcript(
         self,
@@ -486,6 +518,26 @@ async def test_journal_ai_draft_processor_bypasses_semantic_validator_false_posi
 
 
 @pytest.mark.asyncio
+async def test_journal_ai_draft_processor_retries_empty_ai_response(fake_db, monkeypatch):
+    from app.services import agent_proposals
+
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    ai_processor = FlakyEmptyAiProcessor()
+    processor = JournalAiDraftProcessor(ai_processor=ai_processor)
+
+    draft = await processor.process_transient_transcript(
+        owner_id="owner_a",
+        processing_id="journal_retry",
+        transient_transcript="Please keep the house documents safe.",
+        owner_context={},
+    )
+
+    assert ai_processor.calls == 2
+    assert draft.title == "House documents"
+    assert len(draft.proposalRecords) == 1
+
+
+@pytest.mark.asyncio
 async def test_processing_failure_deletes_temp_audio_and_marks_failed(fake_db, monkeypatch):
     from app.services import journal_processing, journal_store
 
@@ -605,6 +657,37 @@ async def test_empty_transcript_returns_microphone_hint(fake_db, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_journal_ai_empty_response_records_specific_failure_code(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    storage = FakeAudioStorage()
+
+    with pytest.raises(HTTPException) as exc:
+        await process_journal_recording(
+            actor=_actor(),
+            upload_file=_upload(),
+            duration_ms=1200,
+            mime_type="audio/webm",
+            request_id="req_empty_ai",
+            stt_provider=FakeSpeechToTextProvider(text=RAW_CANARY),
+            draft_processor=JournalAiDraftProcessor(ai_processor=EmptyAiProcessor()),
+            audio_storage=storage,
+        )
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail == (
+        "StillHere could not get a complete AI draft for that recording. "
+        "Please retry the journal entry."
+    )
+    document = fake_db["journal_entries"].documents[0]
+    assert document["status"] == "failed"
+    assert document["failureCode"] == "journal_ai_empty_response"
+
+
+@pytest.mark.asyncio
 async def test_invalid_audio_inputs_fail_before_persistence(fake_db):
     with pytest.raises(HTTPException) as exc:
         await process_journal_recording(
@@ -631,6 +714,16 @@ def test_journal_ai_schema_rejects_extra_hidden_reasoning_fields():
                 "hiddenReasoning": "do not persist this",
             }
         )
+
+
+def test_journal_ai_output_state_can_be_recovered_from_adk_session_state():
+    from app.services.journal_ai.adk_processor import _coerce_journal_processing_result
+
+    result = _valid_ai_result()
+
+    assert _coerce_journal_processing_result(result.model_dump()).title == result.title
+    assert _coerce_journal_processing_result(result.model_dump_json()).title == result.title
+    assert _coerce_journal_processing_result("   ") is None
 
 
 def test_journal_ai_validation_rejects_bad_span_missing_refs_and_forbidden_claims():
