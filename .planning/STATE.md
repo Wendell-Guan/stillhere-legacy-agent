@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 06 (journal-validation-ux-redesign-and-processing-latency) — COMPLETE
 Plan: 5 of 5
 Status: Verification passed with known unrelated lint debt; ready for next GSD command
-Last activity: 2026-06-09
+Last activity: 2026-06-09 - Completed quick task 260609-p2w: Fix validation_failed agent proposals so they remain visible and recoverable in Journal review
 
 Progress: [████████░░] 83%
 
@@ -131,6 +131,7 @@ Recent decisions affecting current work:
 | 260608-gemini | Use Gemini 3 Flash for Journal AI | 2026-06-08 | 3d9b563 | [260608-gemini-3-flash-journal-model](./quick/260608-gemini-3-flash-journal-model/) |
 | 260608-sqt | Fix onboarding backend merge, live wrap-up timing, bottom input layout, and summary editor save flow | 2026-06-09 | 79b22ba | [260608-sqt-fix-onboarding-backend-merge-live-wrap-u](./quick/260608-sqt-fix-onboarding-backend-merge-live-wrap-u/) |
 | 260608-t58 | Optimize Journal post-stop processing wait (Plan A): sync STT, inline proposals, reduce Gemini retry cost, add stage timing logs | 2026-06-09 | 65ce2d1 | [260608-t58-optimize-journal-post-stop-processing-wa](./quick/260608-t58-optimize-journal-post-stop-processing-wa/) |
+| 260609-p2w | Fix validation_failed agent proposals so they remain visible and recoverable in Journal review | 2026-06-09 | cee69c9 | [260609-p2w-fix-validation-failed-agent-proposals-so](./quick/260609-p2w-fix-validation-failed-agent-proposals-so/) |
 
 ## Deferred Items
 
