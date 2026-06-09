@@ -307,6 +307,7 @@ export type JournalProcessResponse = {
   ok: boolean;
   userId: string;
   entry: JournalEntry;
+  proposals: AgentProposal[];
 };
 
 export type JournalSaveRequest = {
@@ -700,6 +701,7 @@ export type AgentTurnResponse = {
   reply: string;
   added: Record<string, number>;
   snapshot: StillHereData;
+  readyToReview: boolean;
 };
 
 export async function agentOnboardingTurn(

@@ -53,6 +53,7 @@ class AgentTurnResponse(APIModel):
     reply: str
     added: dict[str, int]
     snapshot: StillHereSnapshot
+    readyToReview: bool = False
 
 
 class SimulateMissedCheckInRequest(APIModel):
@@ -190,7 +191,7 @@ async def onboarding_turn(
     history = [{"role": m.role, "text": m.text} for m in payload.messages]
 
     try:
-        reply, added = await run_onboarding_turn(history, snapshot)
+        result = await run_onboarding_turn(history, snapshot)
     except httpx.HTTPStatusError as e:
         raise HTTPException(
             status_code=502,
@@ -202,11 +203,16 @@ async def onboarding_turn(
             detail=f"Failed to process onboarding turn: {str(e)}"
         )
 
-    if added:
+    if result.added or result.changed:
         await save_snapshot(user_id, snapshot)
         snapshot = await load_snapshot(user_id)
 
-    return AgentTurnResponse(reply=reply, added=added, snapshot=snapshot)
+    return AgentTurnResponse(
+        reply=result.reply,
+        added=result.added,
+        snapshot=snapshot,
+        readyToReview=result.ready_to_review,
+    )
 @router.get("/api/journal/entries", response_model=JournalEntryListResponse)
 async def get_journal_entries(
     actor: ActorContext = Depends(require_owner_actor),

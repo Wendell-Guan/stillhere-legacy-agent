@@ -16,8 +16,24 @@ import {
   User,
 } from "lucide-react";
 import { ReadinessPanel } from "@/components/ReadinessPanel";
-import { PLAN_MODULES } from "@/lib/stillhere-contract";
-import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
+import {
+  ASSET_UI_TYPES,
+  BILL_STATUSES,
+  BILLING_CYCLES,
+  PLAN_MODULES,
+} from "@/lib/stillhere-contract";
+import {
+  contactLabel,
+  createId,
+  type Asset,
+  type BillSubscription,
+  type Contact,
+  type DigitalAccount,
+  type PersonalWish,
+  type Routine,
+  type StillHereData,
+  useStillHereData,
+} from "@/lib/stillhere-data";
 import { useBackendReadiness } from "@/lib/stillhere-readiness";
 
 type LegacySummaryMode = "profile" | "onboarding";
@@ -87,7 +103,7 @@ function EmptySectionAction({
 
 export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   const router = useRouter();
-  const { data, syncStatus } = useStillHereData();
+  const { data, setData, syncStatus } = useStillHereData();
   const backendReadiness = useBackendReadiness({ syncStatus });
   const [activeSection, setActiveSection] = useState<PlanSection | null>(null);
   const isOnboarding = mode === "onboarding";
@@ -136,6 +152,13 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
 
   const go = (href: string) => () => router.push(href);
   const openOnboardingSection = (section: PlanSection) => () => setActiveSection(section);
+  const saveOnboardingSection = (
+    section: PlanSection,
+    draft: Record<string, string>,
+  ) => {
+    setData((current) => updateOnboardingSectionDraft(current, section, draft));
+    setActiveSection(null);
+  };
   const editButton = (label: string, section: PlanSection) => {
     return (
       <button
@@ -432,26 +455,6 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
         </div>
 
         <div className="summary-foot">
-          {isOnboarding ? (
-            <div className="summary-foot-row">
-              <button
-                className="summary-foot-btn"
-                onClick={openOnboardingSection("documents")}
-                type="button"
-              >
-                <Pencil size={17} strokeWidth={2} />
-                <span>Edit details</span>
-              </button>
-              <button
-                className="summary-foot-btn"
-                onClick={openOnboardingSection("people")}
-                type="button"
-              >
-                <Plus size={18} strokeWidth={2.2} />
-                <span>Add more</span>
-              </button>
-            </div>
-          ) : null}
           <button
             className="summary-save"
             onClick={() => router.push(doneHref)}
@@ -468,6 +471,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
         <OnboardingSummaryEditor
           data={data}
           onClose={() => setActiveSection(null)}
+          onSave={saveOnboardingSection}
           section={activeSection}
         />
       ) : null}
@@ -475,15 +479,182 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
   );
 }
 
-function OnboardingSummaryEditor({
-  data,
-  onClose,
-  section,
-}: {
-  data: ReturnType<typeof useStillHereData>["data"];
-  onClose: () => void;
-  section: PlanSection;
-}) {
+type SummaryEditorField = {
+  key: string;
+  label: string;
+  multiline?: boolean;
+  options?: readonly string[];
+  value: string;
+};
+
+function pickOption<T extends readonly string[]>(
+  value: string | undefined,
+  options: T,
+  fallback: T[number],
+) {
+  return options.includes(value as T[number]) ? (value as T[number]) : fallback;
+}
+
+function assetType(value: string | undefined): Asset["type"] {
+  return pickOption(value, ASSET_UI_TYPES, "Other");
+}
+
+function hasDraftValue(draft: Record<string, string>, keys: string[]) {
+  return keys.some((key) => draft[key]?.trim());
+}
+
+function updateOnboardingSectionDraft(
+  current: StillHereData,
+  section: PlanSection,
+  draft: Record<string, string>,
+): StillHereData {
+  if (section === "people") {
+    const contact = current.contacts[0];
+    if (!contact && !hasDraftValue(draft, ["name", "relationship", "note"])) {
+      return current;
+    }
+
+    const nextContact: Contact = {
+      id: contact?.id ?? createId("contact"),
+      name: draft.name?.trim() ?? "",
+      relationship: draft.relationship?.trim() ?? "",
+      note: draft.note?.trim() ?? "",
+      phone: contact?.phone ?? "",
+      email: contact?.email ?? "",
+      whatsapp: contact?.whatsapp ?? "",
+      roles: contact?.roles.length ? contact.roles : ["family_member"],
+      verified: contact?.verified ?? false,
+    };
+
+    return {
+      ...current,
+      contacts: contact ? [nextContact, ...current.contacts.slice(1)] : [nextContact],
+    };
+  }
+
+  if (section === "assets" || section === "documents") {
+    const asset = current.assets[0];
+    const draftKeys =
+      section === "assets"
+        ? ["title", "documentsLocation"]
+        : ["documentsLocation", "title", "notes"];
+    if (!asset && !hasDraftValue(draft, draftKeys)) {
+      return current;
+    }
+
+    const nextAsset: Asset = {
+      id: asset?.id ?? createId("asset"),
+      type: section === "assets" ? assetType(draft.type) : (asset?.type ?? "Other"),
+      title: (draft.title ?? asset?.title ?? "").trim(),
+      address: asset?.address ?? "",
+      documentsLocation: (draft.documentsLocation ?? asset?.documentsLocation ?? "").trim(),
+      notes: (draft.notes ?? asset?.notes ?? "").trim(),
+      accessDetails: asset?.accessDetails ?? "",
+      beneficiaryContactId: asset?.beneficiaryContactId ?? "",
+      sensitivityLevel: asset?.sensitivityLevel ?? "Medium",
+      status: asset?.status ?? "Draft",
+    };
+
+    return {
+      ...current,
+      assets: asset ? [nextAsset, ...current.assets.slice(1)] : [nextAsset],
+    };
+  }
+
+  if (section === "bills") {
+    const bill = current.bills[0];
+    if (!bill && !hasDraftValue(draft, ["serviceName", "notes"])) {
+      return current;
+    }
+
+    const nextBill: BillSubscription = {
+      id: bill?.id ?? createId("bill"),
+      serviceName: draft.serviceName?.trim() ?? "",
+      category: bill?.category ?? "",
+      billingCycle: pickOption(draft.billingCycle, BILLING_CYCLES, "Unknown"),
+      amount: bill?.amount ?? "",
+      accountEmail: bill?.accountEmail ?? "",
+      cancelInstructions: bill?.cancelInstructions ?? "",
+      notes: draft.notes?.trim() ?? "",
+      status: pickOption(draft.status, BILL_STATUSES, "Review later"),
+    };
+
+    return {
+      ...current,
+      bills: bill ? [nextBill, ...current.bills.slice(1)] : [nextBill],
+    };
+  }
+
+  if (section === "digital") {
+    const account = current.digitalAccounts[0];
+    if (!account && !hasDraftValue(draft, ["serviceName", "recoveryInstructions"])) {
+      return current;
+    }
+
+    const nextAccount: DigitalAccount = {
+      id: account?.id ?? createId("digital"),
+      serviceName: draft.serviceName?.trim() ?? "",
+      accountEmail: account?.accountEmail ?? "",
+      username: account?.username ?? "",
+      loginUrl: account?.loginUrl ?? "",
+      recoveryInstructions: draft.recoveryInstructions?.trim() ?? "",
+      sensitivityLevel: account?.sensitivityLevel ?? "Medium",
+    };
+
+    return {
+      ...current,
+      digitalAccounts: account
+        ? [nextAccount, ...current.digitalAccounts.slice(1)]
+        : [nextAccount],
+    };
+  }
+
+  if (section === "routines") {
+    const routine = current.routines[0];
+    if (!routine && !hasDraftValue(draft, ["title", "recipient", "actionMessage"])) {
+      return current;
+    }
+
+    const nextRoutine: Routine = {
+      id: routine?.id ?? createId("routine"),
+      title: draft.title?.trim() ?? "",
+      recipient: draft.recipient?.trim() ?? "",
+      recipientContactId: routine?.recipientContactId ?? "",
+      frequency: routine?.frequency ?? "One-time",
+      dateRule: routine?.dateRule ?? "Immediate after verification",
+      channel: routine?.channel ?? "Voice Call",
+      actionMessage: draft.actionMessage?.trim() ?? "",
+      useVoiceClone: routine?.useVoiceClone ?? false,
+      status: routine?.status ?? "Draft",
+    };
+
+    return {
+      ...current,
+      routines: routine ? [nextRoutine, ...current.routines.slice(1)] : [nextRoutine],
+    };
+  }
+
+  const wish = current.wishes[0];
+  if (!wish && !hasDraftValue(draft, ["title", "message"])) {
+    return current;
+  }
+
+  const nextWish: PersonalWish = {
+    id: wish?.id ?? createId("wish"),
+    title: draft.title?.trim() ?? "",
+    recipientContactId: wish?.recipientContactId ?? "",
+    message: draft.message?.trim() ?? "",
+    channel: wish?.channel ?? "Text message",
+    frequency: wish?.frequency ?? "One-time",
+  };
+
+  return {
+    ...current,
+    wishes: wish ? [nextWish, ...current.wishes.slice(1)] : [nextWish],
+  };
+}
+
+function editorFields(data: StillHereData, section: PlanSection): SummaryEditorField[] {
   const primaryContact = data.contacts[0];
   const primaryAsset = data.assets[0];
   const firstBill = data.bills[0];
@@ -491,41 +662,96 @@ function OnboardingSummaryEditor({
   const firstRoutine = data.routines[0];
   const firstWish = data.wishes[0];
 
-  const rows: { label: string; value: string; multiline?: boolean }[] = {
+  return {
     people: [
-      { label: "Name or label", value: primaryContact?.name || "Trusted friend" },
-      { label: "Relationship", value: primaryContact?.relationship || "Important decisions" },
-      { label: "Note", value: primaryContact?.note || "Family stories and photo context.", multiline: true },
+      { key: "name", label: "Name or label", value: primaryContact?.name ?? "" },
+      { key: "relationship", label: "Relationship", value: primaryContact?.relationship ?? "" },
+      { key: "note", label: "Note", value: primaryContact?.note ?? "", multiline: true },
     ],
     assets: [
-      { label: "Label", value: primaryAsset?.title || "Seattle home" },
-      { label: "Type", value: primaryAsset?.type || "Property" },
-      { label: "Documents", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
+      { key: "title", label: "Label", value: primaryAsset?.title ?? "" },
+      {
+        key: "type",
+        label: "Type",
+        options: ASSET_UI_TYPES,
+        value: assetType(primaryAsset?.type),
+      },
+      {
+        key: "documentsLocation",
+        label: "Documents",
+        value: primaryAsset?.documentsLocation ?? "",
+      },
     ],
     documents: [
-      { label: "Document clue", value: primaryAsset?.documentsLocation || "Blue folder in bedroom drawer" },
-      { label: "Related item", value: primaryAsset?.title || "House papers" },
-      { label: "Notes", value: primaryAsset?.notes || "Insurance papers and family photos may be together.", multiline: true },
+      {
+        key: "documentsLocation",
+        label: "Document clue",
+        value: primaryAsset?.documentsLocation ?? "",
+      },
+      { key: "title", label: "Related item", value: primaryAsset?.title ?? "" },
+      { key: "notes", label: "Notes", value: primaryAsset?.notes ?? "", multiline: true },
     ],
     bills: [
-      { label: "Service", value: firstBill?.serviceName || "Add later" },
-      { label: "Category", value: firstBill?.category || "Review later" },
-      { label: "Notes", value: firstBill?.notes || "Only add bills trusted people may need.", multiline: true },
+      { key: "serviceName", label: "Service", value: firstBill?.serviceName ?? "" },
+      {
+        key: "billingCycle",
+        label: "Billing cycle",
+        options: BILLING_CYCLES,
+        value: firstBill?.billingCycle ?? "Unknown",
+      },
+      {
+        key: "status",
+        label: "Status",
+        options: BILL_STATUSES,
+        value: firstBill?.status ?? "Review later",
+      },
+      { key: "notes", label: "Notes", value: firstBill?.notes ?? "", multiline: true },
     ],
     digital: [
-      { label: "Account", value: firstDigital?.serviceName || "Add later" },
-      { label: "Recovery context", value: firstDigital?.recoveryInstructions || "Do not store passwords or seed phrases here.", multiline: true },
+      { key: "serviceName", label: "Account", value: firstDigital?.serviceName ?? "" },
+      {
+        key: "recoveryInstructions",
+        label: "Recovery context",
+        value: firstDigital?.recoveryInstructions ?? "",
+        multiline: true,
+      },
     ],
     routines: [
-      { label: "Routine", value: firstRoutine?.title || "Add later" },
-      { label: "Recipient", value: firstRoutine?.recipient || "Choose later" },
-      { label: "Message", value: firstRoutine?.actionMessage || "Future routines can be reviewed after onboarding.", multiline: true },
+      { key: "title", label: "Routine", value: firstRoutine?.title ?? "" },
+      { key: "recipient", label: "Recipient", value: firstRoutine?.recipient ?? "" },
+      {
+        key: "actionMessage",
+        label: "Message",
+        value: firstRoutine?.actionMessage ?? "",
+        multiline: true,
+      },
     ],
     wishes: [
-      { label: "Wish", value: firstWish?.title || "Add later" },
-      { label: "Message", value: firstWish?.message || "Personal wishes can be added from the plan center later.", multiline: true },
+      { key: "title", label: "Wish", value: firstWish?.title ?? "" },
+      { key: "message", label: "Message", value: firstWish?.message ?? "", multiline: true },
     ],
   }[section];
+}
+
+function OnboardingSummaryEditor({
+  data,
+  onClose,
+  onSave,
+  section,
+}: {
+  data: StillHereData;
+  onClose: () => void;
+  onSave: (section: PlanSection, draft: Record<string, string>) => void;
+  section: PlanSection;
+}) {
+  const fields = editorFields(data, section);
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((field) => [field.key, field.value])),
+  );
+
+  const updateDraft = (key: string, value: string) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
 
   return (
     <div
@@ -541,28 +767,55 @@ function OnboardingSummaryEditor({
             <h2>{sectionTitles[section]}</h2>
           </div>
           <button className="summary-editor-close" onClick={onClose} type="button">
-            Done
+            Cancel
           </button>
         </div>
 
         <div className="summary-editor-list">
           <div className="summary-editor-row">
             <strong>Onboarding draft</strong>
-            {rows.map((row) => (
-              <label key={row.label}>
-                <span>{row.label}</span>
-                {row.multiline ? (
-                  <textarea defaultValue={row.value} rows={2} />
+            {fields.map((field) => (
+              <label key={field.key}>
+                <span>{field.label}</span>
+                {field.options ? (
+                  <select
+                    onChange={(event) => updateDraft(field.key, event.target.value)}
+                    value={draft[field.key] ?? ""}
+                  >
+                    {field.options.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                ) : field.multiline ? (
+                  <textarea
+                    onChange={(event) => updateDraft(field.key, event.target.value)}
+                    rows={3}
+                    value={draft[field.key] ?? ""}
+                  />
                 ) : (
-                  <input defaultValue={row.value} />
+                  <input
+                    onChange={(event) => updateDraft(field.key, event.target.value)}
+                    value={draft[field.key] ?? ""}
+                  />
                 )}
               </label>
             ))}
           </div>
-          <button className="summary-editor-add" type="button">
-            <Plus size={15} strokeWidth={2.4} />
-            Add another item
-          </button>
+          <div className="summary-editor-actions">
+            <button className="summary-editor-secondary" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="summary-editor-primary"
+              onClick={() => onSave(section, draft)}
+              type="button"
+            >
+              <Check size={17} strokeWidth={3} />
+              Save changes
+            </button>
+          </div>
         </div>
       </section>
     </div>

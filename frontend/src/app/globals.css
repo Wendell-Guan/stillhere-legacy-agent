@@ -1198,7 +1198,7 @@ button {
 
 .live-scroll {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
@@ -3159,31 +3159,6 @@ button {
   z-index: 1;
 }
 
-.summary-foot-row {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: 1fr 1fr;
-}
-
-.summary-foot-btn {
-  align-items: center;
-  background: rgba(255, 255, 255, 0.66);
-  border: 1px solid rgba(200, 186, 224, 0.7);
-  border-radius: 16px;
-  color: #4a4358;
-  cursor: pointer;
-  display: flex;
-  font-size: 15px;
-  font-weight: 700;
-  gap: 9px;
-  justify-content: center;
-  padding: 15px 10px;
-}
-
-.summary-foot-btn svg {
-  color: #8a6df1;
-}
-
 .summary-save {
   align-items: center;
   background: linear-gradient(180deg, #a98df8, #7c62ea);
@@ -3336,12 +3311,16 @@ button {
   box-shadow: 0 0 0 3px rgba(154, 127, 224, 0.14);
 }
 
-.summary-editor-add {
+.summary-editor-actions {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 0.8fr 1.2fr;
+}
+
+.summary-editor-secondary,
+.summary-editor-primary {
   align-items: center;
-  background: rgba(238, 230, 255, 0.8);
-  border: 1.5px dashed rgba(154, 127, 224, 0.55);
   border-radius: 15px;
-  color: #7654d7;
   cursor: pointer;
   display: flex;
   font-size: 14px;
@@ -3349,6 +3328,19 @@ button {
   gap: 8px;
   justify-content: center;
   padding: 12px;
+}
+
+.summary-editor-secondary {
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(200, 186, 224, 0.74);
+  color: #4a4358;
+}
+
+.summary-editor-primary {
+  background: linear-gradient(180deg, #a98df8, #7c62ea);
+  border: 0;
+  box-shadow: 0 10px 22px rgba(123, 91, 224, 0.22);
+  color: #fff;
 }
 
 /* ============================================================

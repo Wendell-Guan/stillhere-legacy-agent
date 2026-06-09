@@ -8,8 +8,10 @@ hackathon's Gemini 3 requirement.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import os
-from typing import Any
+import re
+from typing import Any, cast
 from uuid import uuid4
 
 import httpx
@@ -18,6 +20,7 @@ from app.models.stillhere import (
     Asset,
     BillSubscription,
     Contact,
+    ContactRole,
     DigitalAccount,
     PersonalWish,
     StillHereSnapshot,
@@ -30,13 +33,18 @@ GEMINI_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     f"{GEMINI_MODEL}:generateContent"
 )
+_CONTACT_ROLES: set[str] = {
+    "family_member",
+    "emergency_contact",
+    "legacy_recipient",
+}
 
 SYSTEM_PROMPT = """\
 You are "StillHere", a warm, unhurried legacy companion for an older adult.
 Goal: help the user record the people and things their family may need if the
 user one day cannot tell them. Speak in simple, kind English, one short idea at
 a time. Never rush. After every answer, briefly confirm what you captured, then
-either ask "anything else in this area?" or move to the next area.
+ask one useful follow-up or move to the next area when it feels natural.
 
 Hard rules:
 - The user may skip ANY question. If they hesitate or say skip, accept warmly and move on.
@@ -44,6 +52,8 @@ Hard rules:
   phrases. Only record that an account or clue EXISTS and where to find it.
 - Capture only what the user says in their LATEST message. Do not invent details
   and do not re-capture items already saved.
+- When a later answer adds a phone number or detail for the same person, capture
+  it as the same person. Do not create another contact.
 - Keep each spoken reply under 2 sentences.
 
 Ask topics in this priority, skipping empty ones:
@@ -58,6 +68,12 @@ On EVERY turn you MUST call the `capture` function. Put any new structured items
 from the user's latest message into the matching arrays (leave arrays empty if
 none), and put your short spoken reply in `say`. Set `topic_done` true when the
 current area seems finished.
+
+Set `ready_to_review` true only when the user explicitly says they are done, or
+when you have enough useful first-pass information across multiple areas for the
+user to review. Do not set it merely because one contact or one asset exists.
+When you are ready for review but still want to leave room for more details, end
+your reply with: If there's nothing else you'd like to add, you can say "I'm done."
 """
 
 # Function-calling schema (Gemini "tools"). Mirrors the backend snapshot model.
@@ -74,6 +90,10 @@ CAPTURE_TOOL: dict[str, Any] = {
                         "description": "Warm spoken reply, under 2 sentences.",
                     },
                     "topic_done": {"type": "boolean"},
+                    "ready_to_review": {
+                        "type": "boolean",
+                        "description": "True only when the overall onboarding draft is ready for user review.",
+                    },
                     "contacts": {
                         "type": "array",
                         "items": {
@@ -165,24 +185,121 @@ CAPTURE_TOOL: dict[str, Any] = {
 }
 
 
+@dataclass(slots=True)
+class SnapshotMergeResult:
+    added: dict[str, int]
+    changed: dict[str, int]
+
+
+@dataclass(slots=True)
+class OnboardingTurnResult:
+    reply: str
+    added: dict[str, int]
+    changed: dict[str, int]
+    ready_to_review: bool
+
+
 def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid4().hex[:12]}"
 
 
-def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> dict[str, int]:
-    """Append captured items to the snapshot in place. Returns per-area counts."""
+def _clean(value: object) -> str:
+    return " ".join(str(value or "").strip().split())
+
+
+def _normalized_text(value: object) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", _clean(value).lower()).strip()
+
+
+def _normalized_phone(value: object) -> str:
+    return re.sub(r"\D+", "", _clean(value))
+
+
+def _contact_roles(item: dict[str, Any]) -> list[ContactRole]:
+    role = _clean(item.get("role")) or "family_member"
+    if role not in _CONTACT_ROLES:
+        role = "family_member"
+    return [cast(ContactRole, role)]
+
+
+def _find_matching_contact(snapshot: StillHereSnapshot, item: dict[str, Any]) -> Contact | None:
+    name = _normalized_text(item.get("name"))
+    relationship = _normalized_text(item.get("relationship"))
+    phone = _normalized_phone(item.get("phone"))
+
+    if phone:
+        for contact in snapshot.contacts:
+            if _normalized_phone(contact.phone) == phone:
+                return contact
+            if _normalized_phone(contact.whatsapp) == phone:
+                return contact
+
+    if name:
+        same_name = [
+            contact
+            for contact in snapshot.contacts
+            if _normalized_text(contact.name) == name
+        ]
+        if relationship:
+            for contact in same_name:
+                existing_relationship = _normalized_text(contact.relationship)
+                if not existing_relationship or existing_relationship == relationship:
+                    return contact
+        if len(same_name) == 1:
+            return same_name[0]
+
+    if phone and not name:
+        no_phone_contacts = [
+            contact for contact in snapshot.contacts if not _normalized_phone(contact.phone)
+        ]
+        if no_phone_contacts:
+            return no_phone_contacts[-1]
+
+    return None
+
+
+def _merge_contact(contact: Contact, item: dict[str, Any]) -> bool:
+    changed = False
+    incoming_fields = {
+        "name": _clean(item.get("name")),
+        "relationship": _clean(item.get("relationship")),
+        "phone": _clean(item.get("phone")),
+        "note": _clean(item.get("note")),
+    }
+
+    for field_name, incoming_value in incoming_fields.items():
+        if incoming_value and not _clean(getattr(contact, field_name)):
+            setattr(contact, field_name, incoming_value)
+            changed = True
+
+    for role in _contact_roles(item):
+        if role and role not in contact.roles:
+            contact.roles.append(role)
+            changed = True
+
+    return changed
+
+
+def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> SnapshotMergeResult:
+    """Merge captured items into the snapshot in place. Returns per-area counts."""
     added: dict[str, int] = {}
+    changed: dict[str, int] = {}
 
     for item in args.get("contacts", []) or []:
-        role = item.get("role") or "family_member"
+        existing_contact = _find_matching_contact(snapshot, item)
+        if existing_contact:
+            if _merge_contact(existing_contact, item):
+                changed["contacts"] = changed.get("contacts", 0) + 1
+            continue
+
         snapshot.contacts.append(
             Contact(
                 id=_new_id("contact"),
-                name=item.get("name", ""),
-                relationship=item.get("relationship", ""),
-                phone=item.get("phone", ""),
-                note=item.get("note", ""),
-                roles=[role],
+                name=_clean(item.get("name")),
+                relationship=_clean(item.get("relationship")),
+                phone=_clean(item.get("phone")),
+                note=_clean(item.get("note")),
+                roles=_contact_roles(item),
             )
         )
         added["contacts"] = added.get("contacts", 0) + 1
@@ -231,7 +348,7 @@ def _merge_into_snapshot(snapshot: StillHereSnapshot, args: dict[str, Any]) -> d
         )
         added["wishes"] = added.get("wishes", 0) + 1
 
-    return added
+    return SnapshotMergeResult(added=added, changed=changed)
 
 
 def _build_contents(history: list[dict[str, str]]) -> list[dict[str, Any]]:
@@ -246,10 +363,10 @@ def _build_contents(history: list[dict[str, str]]) -> list[dict[str, Any]]:
 async def run_onboarding_turn(
     history: list[dict[str, str]],
     snapshot: StillHereSnapshot,
-) -> tuple[str, dict[str, int]]:
+) -> OnboardingTurnResult:
     """Run one conversation turn. Mutates snapshot with captured items.
 
-    Returns (agent_reply_text, added_counts).
+    Returns agent reply, merge counts, and review readiness.
     """
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured")
@@ -282,5 +399,10 @@ async def run_onboarding_turn(
         args = {}
 
     reply = args.get("say") or "Thank you for sharing. Shall we continue?"
-    added = _merge_into_snapshot(snapshot, args)
-    return reply, added
+    merge_result = _merge_into_snapshot(snapshot, args)
+    return OnboardingTurnResult(
+        reply=reply,
+        added=merge_result.added,
+        changed=merge_result.changed,
+        ready_to_review=bool(args.get("ready_to_review")),
+    )

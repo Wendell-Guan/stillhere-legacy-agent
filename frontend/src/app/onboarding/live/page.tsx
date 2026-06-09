@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BookOpen,
   Check,
   ChevronLeft,
   CircleCheck,
@@ -47,6 +46,7 @@ type AssetRow = { label: string; type: string; detail: string };
 
 const GREETING =
   "Hi, I'm your Legacy Agent. I'm here to listen and help you preserve what matters most. Who should your family reach if something happens?";
+const REVIEW_TURN_THRESHOLD = 8;
 
 function now() {
   return new Date().toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
@@ -55,19 +55,28 @@ function now() {
 function chipsFromSnapshot(s: StillHereData | null): ExtractChip[] {
   if (!s) return [];
   const chips: ExtractChip[] = [];
+  const seen = new Set<string>();
+  const addChip = (label: string, icon: LucideIcon) => {
+    const normalized = label.trim().toLowerCase();
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    chips.push({ label, icon });
+  };
+
   for (const c of s.contacts ?? [])
     if (c.name)
-      chips.push({
-        label: c.relationship ? `${c.relationship}: ${c.name}` : c.name,
-        icon: User,
-      });
+      addChip(c.relationship ? `${c.relationship}: ${c.name}` : c.name, User);
   for (const a of s.assets ?? [])
     if (a.title || a.documentsLocation)
-      chips.push({
-        label: a.title || a.documentsLocation,
-        icon: a.documentsLocation && !a.title ? Folder : FileText,
-      });
+      addChip(a.title || a.documentsLocation, a.documentsLocation && !a.title ? Folder : FileText);
   return chips;
+}
+
+function isDonePhrase(text: string) {
+  const normalized = text.toLowerCase().replace(/[^\w\s']/g, " ").replace(/\s+/g, " ").trim();
+  return /\b(i'?m done|i am done|done|finished|that'?s all|that is all|nothing else|no more)\b/.test(
+    normalized,
+  );
 }
 
 function peopleRowsFromSnapshot(s: StillHereData | null): PeopleRow[] {
@@ -103,6 +112,7 @@ export default function OnboardingLivePage() {
   const [activeSheet, setActiveSheet] = useState<ReviewSheet | null>(null);
   const [expandedSheet, setExpandedSheet] = useState<ReviewSheet | null>(null);
   const [snapshot, setSnapshot] = useState<StillHereData | null>(null);
+  const [readyToReview, setReadyToReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -155,6 +165,8 @@ export default function OnboardingLivePage() {
     const msgId = `msg-${messages.length}`;
     const userMessage: ConversationMessage = { id: msgId, role: "user", text, time: t };
     const newHistory: AgentTurnMessage[] = [...agentHistory, { role: "user", text }];
+    const userTurnCount = newHistory.filter((message) => message.role === "user").length;
+    const userIsDone = isDonePhrase(text);
 
     setMessages((prev) => [...prev, userMessage]);
     setAgentHistory(newHistory);
@@ -180,10 +192,14 @@ export default function OnboardingLivePage() {
         const newChips = chipsFromSnapshot(res.snapshot);
         if (newChips.length) setChips(newChips);
 
-        if (res.snapshot.contacts?.length && step === "people") {
-          setStep("legacy");
-        } else if (res.snapshot.assets?.length && step === "legacy") {
+        const shouldReview =
+          res.readyToReview || userIsDone || userTurnCount >= REVIEW_TURN_THRESHOLD;
+
+        if (shouldReview) {
+          setReadyToReview(true);
           setStep("wrapUp");
+        } else if (res.snapshot.assets?.length) {
+          setStep("legacy");
         }
       }
     } catch {
@@ -215,17 +231,18 @@ export default function OnboardingLivePage() {
 
   const keepSheet = () => {
     if (activeSheet === "people") setStep("legacy");
-    else if (activeSheet === "assets") setStep("wrapUp");
+    else if (activeSheet === "assets" && readyToReview) setStep("wrapUp");
     closeSheet();
   };
 
   const skipSheet = () => {
     if (activeSheet === "people") setStep("legacy");
-    else if (activeSheet === "assets") setStep("wrapUp");
+    else if (activeSheet === "assets" && readyToReview) setStep("wrapUp");
     closeSheet();
   };
 
   const isInputVisible = !sending && !activeSheet && step !== "wrapUp";
+  const reviewSheetTarget: ReviewSheet = snapshot?.assets?.length ? "assets" : "people";
 
   return (
     <main className="live-page">
@@ -290,7 +307,10 @@ export default function OnboardingLivePage() {
             <div className="live-dock-actions">
               <button
                 className="live-secondary-action"
-                onClick={() => setStep("legacy")}
+                onClick={() => {
+                  setReadyToReview(false);
+                  setStep("legacy");
+                }}
                 type="button"
               >
                 Add another detail
@@ -310,7 +330,7 @@ export default function OnboardingLivePage() {
             {chips.length > 0 && (
               <button
                 className="live-footer live-footer-secondary"
-                onClick={() => openSheet(step === "people" ? "people" : "assets")}
+                onClick={() => openSheet(reviewSheetTarget)}
                 type="button"
               >
                 Review what I captured

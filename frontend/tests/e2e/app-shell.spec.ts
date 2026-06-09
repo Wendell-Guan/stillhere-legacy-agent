@@ -64,6 +64,33 @@ test.describe("app shell", () => {
     expect(secretSource).toContain("const saved = await saveNow()");
   });
 
+  test("onboarding UAT regressions are guarded in source", async () => {
+    const liveSource = await readFile(
+      path.join(process.cwd(), "src/app/onboarding/live/page.tsx"),
+      "utf8",
+    );
+    const summarySource = await readFile(
+      path.join(process.cwd(), "src/components/LegacySummary.tsx"),
+      "utf8",
+    );
+    const globalsSource = await readFile(
+      path.join(process.cwd(), "src/app/globals.css"),
+      "utf8",
+    );
+
+    expect(liveSource).toContain("const REVIEW_TURN_THRESHOLD = 8");
+    expect(liveSource).toContain("res.readyToReview");
+    expect(liveSource).toContain("isDonePhrase");
+    expect(liveSource).not.toContain('res.snapshot.assets?.length && step === "legacy"');
+    expect(globalsSource).toContain("flex: 1 1 auto;");
+
+    expect(summarySource).toContain("Save changes");
+    expect(summarySource).toContain("updateOnboardingSectionDraft");
+    expect(summarySource).not.toContain('label: "Category"');
+    expect(summarySource).not.toContain("<span>Edit details</span>");
+    expect(summarySource).not.toContain("<span>Add more</span>");
+  });
+
   test("onboarding live keeps reviews inside the conversation flow", async ({ page }) => {
     await page.goto("/onboarding/live");
 
@@ -121,9 +148,14 @@ test.describe("app shell", () => {
     const editor = page.getByRole("dialog", { name: "Edit Important people" });
     await expect(editor).toBeVisible();
     await expect(page).toHaveURL(/\/onboarding\/summary$/);
-    await expect(editor.getByLabel("Name or label")).toHaveValue("Trusted friend");
-    await editor.getByRole("button", { name: "Done" }).click();
+    await editor.getByLabel("Name or label").fill("James");
+    await editor.getByLabel("Relationship").fill("son");
+    await editor.getByRole("button", { name: "Save changes" }).click();
     await expect(editor).toHaveCount(0);
+    await expect(page.getByText("James", { exact: true })).toBeVisible();
+    await expect(page.getByText("son", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit details" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add more" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Back" }).click();
     await page.waitForURL(/\/onboarding\/live\?step=wrap-up$/);
