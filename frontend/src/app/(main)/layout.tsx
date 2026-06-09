@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { BookOpen, Home, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { StillHereDataProvider } from "@/components/StillHereDataContext";
 
 type NavItem = {
   href: string;
@@ -38,7 +39,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="app-viewport">
       <main className="app-frame">
-        {children}
+        <StillHereDataProvider>
+          {children}
+        </StillHereDataProvider>
         <nav aria-label="Primary" className="bottom-nav">
           {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = pathname === href || pathname?.startsWith(`${href}/`);
