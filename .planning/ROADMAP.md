@@ -277,10 +277,10 @@ Plans:
 
 ### Phase 06.1: UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit (INSERTED)
 
-**Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in Google activity + check-in history panels), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
+**Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in an activity + check-in history panel), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
 **Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
 **Depends on:** Phase 6
-**Status:** Planned (promoted from backlog 999.1 on 2026-06-09)
+**Status:** Planned (promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
 **Plans:** 5 plans in 4 waves
 
 Captured items:
@@ -293,12 +293,12 @@ Plans:
 
 **Wave 1**
 
-- [ ] 06.1-01-PLAN.md — Language normalization: admin page, LANGUAGES constant, language union type + mergeData migration shim
-- [ ] 06.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Google Activity panel + check-in timeline, normalize Profile Google strings
+- [ ] 06.1-01-PLAN.md — Language normalization: LANGUAGES constant, language union type + mergeData shim, delete dead LandingPage `chinese:` fields (admin already English post-merge — verify-only)
+- [ ] 06.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Activity panel (new `/api/activity/summary` + lib/activity.ts) with folded-in Connect-Google button + check-in timeline (Profile Google strings already English post-merge)
 
 **Wave 2** *(blocked on 06.1-02 — shares profile/page.tsx)*
 
-- [ ] 06.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate) + Profile consumes shared context
+- [ ] 06.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate, preserves the merge's activity-ping effect) + Profile AND Journal consume shared context
 
 **Wave 3** *(blocked on 06.1-01/02/03 — audits final state)*
 
