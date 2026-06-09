@@ -225,8 +225,8 @@ export default function LandingPage() {
 
         {/* Mobile menu — full card with close button inside */}
         {menuOpen && (
-          <div className="absolute top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl p-4 flex flex-col gap-1">
-            <div className="relative flex items-center justify-center mb-2">
+          <div className="absolute top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl px-4 pt-3 pb-3 flex flex-col gap-0.5">
+            <div className="relative flex items-center justify-center mb-1">
               <Logo size="sm" />
               <button
                 type="button"
@@ -246,12 +246,12 @@ export default function LandingPage() {
                 key={link.label}
                 type="button"
                 onClick={() => scrollTo(link.id)}
-                className="w-full px-4 py-3 rounded-lg text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-center"
+                className="w-full px-4 py-2 rounded-lg text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-center"
               >
                 {link.label}
               </button>
             ))}
-            <div className="flex gap-2 mt-2 pt-3 border-t border-white/10">
+            <div className="flex gap-2 mt-1 pt-2 border-t border-white/10">
               <a
                 href="/login" onClick={navigateTo('/login')}
                 className="flex-1 border border-white/30 text-white text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/10 transition-colors"
