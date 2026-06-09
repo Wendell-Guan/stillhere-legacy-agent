@@ -9,8 +9,8 @@ import {
   ModuleTextInput,
   PlanModulePage,
 } from "@/components/PlanModulePage";
-import { CONTACT_ROLES } from "@/lib/stillhere-contract";
-import type { ContactRole } from "@/lib/stillhere-data";
+import { CONTACT_ROLES, DELIVERY_METHODS } from "@/lib/stillhere-contract";
+import type { ContactRole, DeliveryMethod } from "@/lib/stillhere-data";
 import { contactLabel, useStillHereData } from "@/lib/stillhere-data";
 
 export default function PeopleModulePage() {
@@ -94,6 +94,42 @@ export default function PeopleModulePage() {
               values={contact.roles}
             />
           </ModuleField>
+          {contact.roles.includes("legacy_recipient") && (
+            <>
+              <ModuleField
+                label="Notify via"
+                help="How should we reach this person when the time comes?"
+              >
+                <ModuleCheckboxGroup
+                  onChange={(methods) =>
+                    updateContact(contact.id, {
+                      deliveryMethods: methods as DeliveryMethod[],
+                    })
+                  }
+                  options={DELIVERY_METHODS}
+                  values={contact.deliveryMethods ?? ["phone"]}
+                />
+              </ModuleField>
+              <ModuleField
+                label="Executor role"
+                help="Executor or lawyer receives a full estate summary email"
+              >
+                <select
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-300"
+                  value={contact.executorRole ?? ""}
+                  onChange={(e) =>
+                    updateContact(contact.id, {
+                      executorRole: e.target.value as "" | "executor" | "lawyer",
+                    })
+                  }
+                >
+                  <option value="">None</option>
+                  <option value="executor">Estate Executor</option>
+                  <option value="lawyer">Lawyer</option>
+                </select>
+              </ModuleField>
+            </>
+          )}
           <ModuleField label="Note">
             <ModuleTextArea
               onChange={(note) => updateContact(contact.id, { note })}

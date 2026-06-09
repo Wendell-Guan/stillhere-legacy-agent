@@ -25,6 +25,9 @@ export type ContactRole =
   | "emergency_contact"
   | "legacy_recipient";
 
+export type DeliveryMethod = "phone" | "email";
+export type ExecutorRole = "executor" | "lawyer" | "";
+
 export type Contact = {
   id: string;
   name: string;
@@ -34,6 +37,8 @@ export type Contact = {
   email: string;
   whatsapp: string;
   roles: ContactRole[];
+  deliveryMethods?: DeliveryMethod[];
+  executorRole?: ExecutorRole;
   verified: boolean;
 };
 
@@ -874,6 +879,8 @@ export function useStillHereData() {
             email: "",
             whatsapp: "",
             roles: ["family_member"],
+            deliveryMethods: ["phone"],
+            executorRole: "",
             verified: false,
           },
         ],

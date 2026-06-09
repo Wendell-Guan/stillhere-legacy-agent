@@ -116,6 +116,9 @@ export const CONTACT_ROLES = [
   "legacy_recipient",
 ] as const;
 
+export const DELIVERY_METHODS = ["phone", "email"] as const;
+export const EXECUTOR_ROLES = ["", "executor", "lawyer"] as const;
+
 export const ASSET_TYPES = [
   "Real Estate",
   "Bank Account",
