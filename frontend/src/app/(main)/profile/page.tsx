@@ -1,12 +1,12 @@
 "use client";
 
 import {
+  Activity,
   AlertTriangle,
   BookOpen,
   Clock3,
   HeartPulse,
   KeyRound,
-  LockKeyhole,
   LogOut,
   Mail,
   Settings,
@@ -25,24 +25,32 @@ import {
 } from "@/components/AppUI";
 import { useAuth } from "@/components/AuthContext";
 import { ReadinessPanel } from "@/components/ReadinessPanel";
-import { productDisclaimer } from "@/lib/stillhere-demo-data";
 import type {
   AuditLogRecord,
+  CheckInMood,
+  CheckInRecord,
   LivenessState,
 } from "@/lib/stillhere-data";
 import {
   contactLabel,
   fetchLivenessState,
   fetchRecentAuditLogs,
+  fetchRecentCheckIns,
   runLivenessCheck,
   simulateMissedCheckIn,
   useStillHereData,
 } from "@/lib/stillhere-data";
 import { useBackendReadiness } from "@/lib/stillhere-readiness";
-import {
-  connectAndSyncGoogle,
-  fetchGoogleSources,
-} from "@/lib/google-connect";
+import { connectAndSyncGoogle } from "@/lib/google-connect";
+import type { ActivitySummary } from "@/lib/activity";
+import { fetchActivitySummary } from "@/lib/activity";
+
+const MOOD_DOT: Record<CheckInMood, string> = {
+  calm: "#a68bf7",
+  hopeful: "#e75896",
+  tired: "#ef9e20",
+  grateful: "#6aa139",
+};
 
 function getAccountName(user: FirebaseUser | null) {
   if (user?.displayName?.trim()) {
@@ -124,6 +132,8 @@ export default function ProfilePage() {
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [isCheckingLiveness, setIsCheckingLiveness] = useState(false);
   const [livenessError, setLivenessError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<ActivitySummary | null>(null);
+  const [checkIns, setCheckIns] = useState<CheckInRecord[]>([]);
   const accountName = getAccountName(user);
   const accountEmail = getAccountEmail(user);
   const accountInitial = getAccountInitial(user);
@@ -154,6 +164,28 @@ export default function ProfilePage() {
     return () => window.clearTimeout(timer);
   }, [refreshLiveness]);
 
+  // Fetch activity summary
+  useEffect(() => {
+    let cancelled = false;
+    fetchActivitySummary().then((summary) => {
+      if (!cancelled) setActivity(summary);
+    }).catch(() => {
+      // swallow errors silently
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Fetch recent check-ins for timeline
+  useEffect(() => {
+    let cancelled = false;
+    fetchRecentCheckIns(7).then((res) => {
+      if (!cancelled) setCheckIns(res.records);
+    }).catch(() => {
+      // swallow errors silently
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   const livenessHeadingState =
     liveness?.state.replaceAll("_", " ") ?? (livenessError ? "unavailable" : "loading");
 
@@ -162,7 +194,6 @@ export default function ProfilePage() {
     setGoogleError(null);
     try {
       await connectAndSyncGoogle();
-      await fetchGoogleSources();
     } catch (e: unknown) {
       setGoogleError(e instanceof Error ? e.message : "Google connection failed.");
     } finally {
@@ -219,6 +250,7 @@ export default function ProfilePage() {
         title="Profile"
       />
 
+      {/* 1. Account identity card */}
       <AppCard
         aria-label="Account identity"
         className="mb-4 overflow-hidden"
@@ -266,32 +298,78 @@ export default function ProfilePage() {
         </div>
       </AppCard>
 
-      {/* Minimal Google signal auth row */}
-      <button
-        className="flex w-full items-center justify-between rounded-2xl bg-white/60 px-4 py-3 text-left disabled:opacity-50"
-        disabled={googleSyncing}
-        onClick={handleConnectGoogle}
-        type="button"
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-base">🔗</span>
-          <div>
-            <p className="text-sm font-semibold text-[var(--ink)]">Connect Google Activity</p>
-            <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
-          </div>
-        </div>
-        <span className="text-xs font-bold text-[var(--accent)]">
-          {googleSyncing ? "Syncing…" : "Connect →"}
-        </span>
-      </button>
-
-      {googleError && (
-        <p className="rounded-xl bg-red-50 px-4 py-2 text-xs font-semibold text-red-600">
-          {googleError}
-        </p>
-      )}
-
       <section className="app-section-stack">
+        {/* 2. Activity panel (D-06 revised) */}
+        <div className={activity === null ? "min-h-[140px]" : undefined}>
+          <AppCard>
+            <div className="flex items-start gap-4">
+              <IconBadge icon={Activity} tone="neutral" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-[var(--ink)]">Activity</h2>
+                {activity ? (
+                  <>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                      <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                        <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                          {activity.checkinCount30d}
+                        </span>
+                        <span className="block text-[10px] font-bold text-[var(--muted)]">
+                          check-ins (30d)
+                        </span>
+                      </span>
+                      <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                        <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                          {activity.loginsLast7Days}
+                        </span>
+                        <span className="block text-[10px] font-bold text-[var(--muted)]">
+                          logins (7d)
+                        </span>
+                      </span>
+                      <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                        <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                          {activity.appEventsLast7Days}
+                        </span>
+                        <span className="block text-[10px] font-bold text-[var(--muted)]">
+                          app events (7d)
+                        </span>
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-[var(--muted)]">
+                      Last activity:{" "}
+                      {activity.daysSinceLastActivity === 0
+                        ? "today"
+                        : `${activity.daysSinceLastActivity}d ago`}
+                    </p>
+                  </>
+                ) : null}
+                {/* Folded-in Connect Google Activity button */}
+                <div className="mt-3 border-t border-[#efe6f4] pt-3">
+                  <button
+                    className="flex w-full items-center justify-between rounded-xl bg-[#f8f2fb] px-3 py-2 text-left disabled:opacity-50"
+                    disabled={googleSyncing}
+                    onClick={() => void handleConnectGoogle()}
+                    type="button"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--ink)]">Connect Google Activity</p>
+                      <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
+                    </div>
+                    <span className="text-xs font-bold text-[var(--accent)]">
+                      {googleSyncing ? "Syncing…" : "Connect →"}
+                    </span>
+                  </button>
+                  {googleError && (
+                    <p className="mt-1 text-xs font-semibold text-red-600">
+                      {googleError}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </AppCard>
+        </div>
+
+        {/* 3. My Legacy Plan */}
         <Link
           className="app-card app-card-interactive block"
           href="/profile/plan"
@@ -320,6 +398,7 @@ export default function ProfilePage() {
           />
         </Link>
 
+        {/* 4. Emergency contact */}
         <AppCard>
           <div className="flex items-start gap-4">
             <IconBadge
@@ -339,112 +418,138 @@ export default function ProfilePage() {
           </div>
         </AppCard>
 
-        <div className="grid grid-cols-1 gap-4">
-          <AppCard>
-            <div className="flex items-start gap-4">
-              <IconBadge icon={HeartPulse} tone={livenessTone(liveness?.state)} />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold text-[var(--ink)]">
-                  Check-in health is {livenessHeadingState}
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                  Last check-in: {formatDateTime(liveness?.lastCheckInAt ?? null)}.
-                  Next expected:{" "}
-                  {formatDateTime(liveness?.nextExpectedCheckInAt ?? null)}.
+        {/* 5. Check-in health card */}
+        <AppCard>
+          <div className="flex items-start gap-4">
+            <IconBadge icon={HeartPulse} tone={livenessTone(liveness?.state)} />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-[var(--ink)]">
+                Check-in health is {livenessHeadingState}
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Last check-in: {formatDateTime(liveness?.lastCheckInAt ?? null)}.
+                Next expected:{" "}
+                {formatDateTime(liveness?.nextExpectedCheckInAt ?? null)}.
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                  <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                    {liveness?.missedWindows ?? 0}
+                  </span>
+                  <span className="block text-[10px] font-bold text-[var(--muted)]">
+                    missed
+                  </span>
+                </span>
+                <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                  <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                    {liveness?.riskLevel ?? "-"}
+                  </span>
+                  <span className="block text-[10px] font-bold text-[var(--muted)]">
+                    risk
+                  </span>
+                </span>
+                <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
+                  <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
+                    {liveness?.checkInFrequencyDays ?? data.settings.checkInFrequencyDays}
+                  </span>
+                  <span className="block text-[10px] font-bold text-[var(--muted)]">
+                    days
+                  </span>
+                </span>
+              </div>
+              {liveness?.recommendedNextAction ? (
+                <p className="mt-3 rounded-xl bg-[#fff8e8] px-3 py-2 text-xs font-semibold leading-5 text-[#6d5520]">
+                  Next action: {liveness.recommendedNextAction.replaceAll("_", " ")}
                 </p>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
-                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
-                      {liveness?.missedWindows ?? 0}
-                    </span>
-                    <span className="block text-[10px] font-bold text-[var(--muted)]">
-                      missed
-                    </span>
-                  </span>
-                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
-                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
-                      {liveness?.riskLevel ?? "-"}
-                    </span>
-                    <span className="block text-[10px] font-bold text-[var(--muted)]">
-                      risk
-                    </span>
-                  </span>
-                  <span className="rounded-xl bg-[#f8f2fb] px-2 py-2">
-                    <span className="block font-serif text-xl font-semibold text-[var(--ink)]">
-                      {liveness?.checkInFrequencyDays ?? data.settings.checkInFrequencyDays}
-                    </span>
-                    <span className="block text-[10px] font-bold text-[var(--muted)]">
-                      days
-                    </span>
-                  </span>
-                </div>
-                {liveness?.recommendedNextAction ? (
-                  <p className="mt-3 rounded-xl bg-[#fff8e8] px-3 py-2 text-xs font-semibold leading-5 text-[#6d5520]">
-                    Next action: {liveness.recommendedNextAction.replaceAll("_", " ")}
+              ) : null}
+              {liveness?.evidence?.length ? (
+                <ul className="mt-3 space-y-1 text-xs leading-5 text-[var(--muted)]">
+                  {liveness.evidence.slice(0, 2).map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {auditLogs.length ? (
+                <div className="mt-3 border-t border-[#efe6f4] pt-3">
+                  <p className="text-xs font-bold uppercase text-[var(--muted)]">
+                    Latest audit
                   </p>
-                ) : null}
-                {liveness?.evidence?.length ? (
-                  <ul className="mt-3 space-y-1 text-xs leading-5 text-[var(--muted)]">
-                    {liveness.evidence.slice(0, 2).map((item) => (
-                      <li key={item}>{item}</li>
+                  <ul className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted)]">
+                    {auditLogs.map((log) => (
+                      <li key={log.id}>{log.summary}</li>
                     ))}
                   </ul>
-                ) : null}
-                {auditLogs.length ? (
-                  <div className="mt-3 border-t border-[#efe6f4] pt-3">
-                    <p className="text-xs font-bold uppercase text-[var(--muted)]">
-                      Latest audit
-                    </p>
-                    <ul className="mt-2 space-y-1 text-xs leading-5 text-[var(--muted)]">
-                      {auditLogs.map((log) => (
-                        <li key={log.id}>{log.summary}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-                {livenessError ? (
-                  <p className="mt-3 text-xs font-semibold text-red-500">
-                    {livenessError}
-                  </p>
-                ) : null}
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <AppButton
-                    className="min-h-11"
-                    disabled={isCheckingLiveness}
-                    onClick={handleRunLivenessCheck}
-                    variant="secondary"
-                  >
-                    Run check
-                  </AppButton>
-                  <AppButton
-                    className="min-h-11"
-                    disabled={isCheckingLiveness}
-                    onClick={handleSimulateMissedCheckIn}
-                    variant="primary"
-                  >
-                    Simulate missed
-                  </AppButton>
                 </div>
+              ) : null}
+              {livenessError ? (
+                <p className="mt-3 text-xs font-semibold text-red-500">
+                  {livenessError}
+                </p>
+              ) : null}
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <AppButton
+                  className="min-h-11"
+                  disabled={isCheckingLiveness}
+                  onClick={handleRunLivenessCheck}
+                  variant="secondary"
+                >
+                  Run check
+                </AppButton>
+                <AppButton
+                  className="min-h-11"
+                  disabled={isCheckingLiveness}
+                  onClick={handleSimulateMissedCheckIn}
+                  variant="primary"
+                >
+                  Simulate missed
+                </AppButton>
               </div>
             </div>
-          </AppCard>
+          </div>
+        </AppCard>
 
+        {/* 6. Recent check-ins timeline (D-06b) */}
+        <div className={checkIns.length === 0 ? "min-h-[96px]" : undefined}>
           <AppCard>
             <div className="flex items-start gap-4">
-              <IconBadge icon={LockKeyhole} tone="neutral" />
-              <div className="min-w-0">
-                <h2 className="text-lg font-bold text-[var(--ink)]">
-                  Delivery remains locked
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                  Private legacy content requires future identity, escalation,
-                  and audit gates before any release.
-                </p>
+              <IconBadge icon={HeartPulse} tone="neutral" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-[var(--ink)]">Recent check-ins</h2>
+                {checkIns.length > 0 ? (
+                  <ul className="mt-3 space-y-2">
+                    {checkIns.map((record) => (
+                      <li key={record.id} className="flex items-start gap-2 text-sm">
+                        <span
+                          aria-hidden="true"
+                          className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: MOOD_DOT[record.mood] }}
+                        />
+                        <div className="min-w-0">
+                          <span className="font-semibold text-[var(--ink)] capitalize">
+                            {record.mood}
+                          </span>
+                          <span className="mx-1 text-[var(--muted)]">&middot;</span>
+                          <span className="text-[var(--muted)]">
+                            {formatDateTime(record.checkedInAt)}
+                          </span>
+                          {record.note ? (
+                            <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                              {record.note}
+                            </p>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-sm text-[var(--muted)]">No recent check-ins yet</p>
+                )}
               </div>
             </div>
           </AppCard>
         </div>
 
+        {/* 7. Disconnection thresholds */}
         <AppCard>
           <div className="flex items-start gap-4">
             <IconBadge icon={Clock3} tone="warning" />
@@ -461,6 +566,7 @@ export default function ProfilePage() {
           </div>
         </AppCard>
 
+        {/* 8. Recipient unlock phrase */}
         <ActionRow
           description="Set a phrase for future scoped unlock flows"
           href="/profile/secret"
@@ -468,6 +574,7 @@ export default function ProfilePage() {
           title="Recipient unlock phrase"
         />
 
+        {/* 9. Account settings */}
         <ActionRow
           description="Language and reminder preferences"
           href="/profile/settings"
@@ -477,10 +584,7 @@ export default function ProfilePage() {
         />
       </section>
 
-      <p className="mt-6 rounded-2xl border border-[#eadbb8] bg-[#fff8e8] p-4 text-sm leading-6 text-[#6d5520]">
-        {productDisclaimer}
-      </p>
-
+      {/* 10. Sign-out button */}
       <section className="mt-5">
         <AppButton
           className="w-full"
@@ -492,6 +596,7 @@ export default function ProfilePage() {
         </AppButton>
       </section>
 
+      {/* 11. Sign-out confirm dialog */}
       {showSignOutConfirm ? (
         <div
           aria-labelledby="signout-title"
