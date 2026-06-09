@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import {
-  Menu,
   X,
   Brain,
   GitBranch,
@@ -133,12 +132,10 @@ function Logo({ size = 'md' }: { size?: 'sm' | 'md' }) {
 }
 
 export default function LandingPage() {
-  const [menuOpen, setMenuOpen] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-    setMenuOpen(false)
   }
 
   const navigateTo = (href: string) => (e: React.MouseEvent) => {
@@ -210,62 +207,7 @@ export default function LandingPage() {
             </a>
           </div>
 
-          {/* Mobile toggle — only shown when menu is closed */}
-          {!menuOpen && (
-            <button
-              type="button"
-              className="md:hidden liquid-glass text-white p-2 rounded-lg cursor-pointer"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
-            >
-              <Menu size={18} />
-            </button>
-          )}
         </nav>
-
-        {/* Mobile menu — full card with close button inside */}
-        {menuOpen && (
-          <div className="fixed top-4 left-4 right-4 z-30 md:hidden liquid-glass rounded-2xl px-4 pt-2 pb-3 flex flex-col gap-0.5">
-            <div className="flex justify-end mb-0.5">
-              <button
-                type="button"
-                onClick={() => setMenuOpen(false)}
-                className="text-white/70 hover:text-white p-1 cursor-pointer"
-                aria-label="Close menu"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            {[
-              { label: 'Home', id: 'hero' },
-              { label: 'About', id: 'about' },
-              { label: 'Contact', id: 'footer' },
-            ].map((link) => (
-              <button
-                key={link.label}
-                type="button"
-                onClick={() => scrollTo(link.id)}
-                className="w-full px-4 py-2 rounded-lg text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-center"
-              >
-                {link.label}
-              </button>
-            ))}
-            <div className="flex gap-2 mt-1 pt-2 border-t border-white/10">
-              <a
-                href="/login" onClick={navigateTo('/login')}
-                className="flex-1 border border-white/30 text-white text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/10 transition-colors"
-              >
-                Log in
-              </a>
-              <a
-                href="/login" onClick={navigateTo('/login')}
-                className="flex-1 bg-white text-black text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/90 transition-colors"
-              >
-                Begin Now
-              </a>
-            </div>
-          </div>
-        )}
 
         {/* Hero content */}
         <div className="absolute bottom-0 left-0 z-20 px-6 sm:px-12 max-w-2xl" style={{ paddingBottom: 'max(2.5rem, calc(1.5rem + env(safe-area-inset-bottom)))' }}>
