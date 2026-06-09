@@ -17,7 +17,7 @@ StillHere's roadmap is now being managed manually to match the team's actual col
 - [x] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence.
  (completed 2026-06-08)
 - [ ] **Phase 5: Implement real voice AI onboarding and replace onboarding mock flow** - Replace the current hard-coded onboarding conversation with an authenticated voice-guided AI setup flow that uses shared STT/TTS infrastructure, owner review gates, and backend-backed setup persistence.
-- [ ] **Phase 6: Journal validation UX redesign and processing latency** - Replace mandatory per-entity click-to-validate with agent-side validation against stored records, a non-blocking auto review panel for new/ambiguous items, optional click-to-enrich highlights, atomic commit at save, and reduced/instrumented post-stop latency. (depends on Phase 4; independent of Phase 5)
+- [x] **Phase 6: Journal validation UX redesign and processing latency** - Replace mandatory per-entity click-to-validate with agent-side validation against stored records, a non-blocking auto review panel for new/ambiguous items, optional click-to-enrich highlights, atomic commit at save, and reduced/instrumented post-stop latency. (completed 2026-06-09; depends on Phase 4; independent of Phase 5)
 
 ## Phase Details
 
@@ -214,7 +214,7 @@ Plans:
 
 **Riskiest area:** the save-flow rearchitecture — moving from immediate-apply proposals to staged-decisions-committed-at-Save, plus the new update-existing proposal kind. Plan should sequence this with failing-test scaffolds first.
 
-**Plans:** 4/5 plans executed
+**Plans:** 5/5 plans executed
 
 Plans:
 
@@ -236,7 +236,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 2 + Wave 3)*
 
-- [ ] 06-04-PLAN.md — Save always enabled, auto review panel for new/ambiguous, per-entity detail panel + candidate picker, decisions staged to save payload
+- [x] 06-04-PLAN.md — Save always enabled, auto review panel for new/ambiguous, per-entity detail panel + candidate picker, decisions staged to save payload
 
 ## Progress
 
@@ -250,7 +250,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
 | 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
-| 6. Journal validation UX redesign and processing latency | 4/5 | In Progress|  |
+| 6. Journal validation UX redesign and processing latency | 5/5 | Complete | 2026-06-09 |
 
 ## Backlog
 
