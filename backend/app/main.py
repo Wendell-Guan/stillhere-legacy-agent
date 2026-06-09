@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
+from app.api.escalation import router as escalation_router
 from app.api.google import router as google_router
 from app.api.intake import router as intake_router
 from app.api.unlock import router as unlock_router
@@ -14,7 +15,8 @@ from app.core.scheduler import start_scheduler, stop_scheduler
 
 # Paths that are too noisy to track (health checks, docs, vapi webhook)
 _SKIP_TRACKING = {"/", "/health", "/docs", "/openapi.json", "/redoc",
-                  "/api/unlock/vapi-turn", "/api/unlock/vapi-turn/chat/completions"}
+                  "/api/unlock/vapi-turn", "/api/unlock/vapi-turn/chat/completions",
+                  "/api/escalation/vapi-turn", "/api/escalation/vapi-turn/chat/completions"}
 
 
 @asynccontextmanager
@@ -50,6 +52,7 @@ def create_app() -> FastAPI:
 
     app.include_router(router)
     app.include_router(admin_router)
+    app.include_router(escalation_router)
     app.include_router(google_router)
     app.include_router(intake_router)
     app.include_router(unlock_router)

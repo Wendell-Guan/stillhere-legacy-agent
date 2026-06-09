@@ -230,6 +230,15 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
 
     logger.info("Agent 2: %s  %s → %s  (%.0f%%)", user_id, current_state, new_state, confidence * 100)
 
+    # Trigger Human Escalation Agent when we just entered VERIFYING
+    if new_state == "VERIFYING" and current_state != "VERIFYING":
+        try:
+            from app.services.escalation_agent import trigger_escalation_calls
+            asyncio.create_task(trigger_escalation_calls(user_id))
+            logger.info("Human Escalation (Agent 6) triggered for %s", user_id)
+        except Exception as exc:
+            logger.warning("Failed to trigger escalation for %s: %s", user_id, exc)
+
     # Trigger Agent 3 + Agent 4 if we just reached CONFIRMED_UNAVAILABLE
     if new_state == "CONFIRMED_UNAVAILABLE" and current_state != "CONFIRMED_UNAVAILABLE":
         try:

@@ -114,6 +114,7 @@ export const CONTACT_ROLES = [
   "family_member",
   "emergency_contact",
   "legacy_recipient",
+  "death_verifier",
 ] as const;
 
 export const DELIVERY_METHODS = ["phone", "email"] as const;

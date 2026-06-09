@@ -23,7 +23,8 @@ export type StillHereSyncStatus =
 export type ContactRole =
   | "family_member"
   | "emergency_contact"
-  | "legacy_recipient";
+  | "legacy_recipient"
+  | "death_verifier";
 
 export type DeliveryMethod = "phone" | "email";
 export type ExecutorRole = "executor" | "lawyer" | "";

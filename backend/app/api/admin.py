@@ -129,6 +129,15 @@ async def set_liveness_state(
         "createdAt": now,
     })
 
+    # Trigger Human Escalation Agent when state transitions to VERIFYING
+    if payload.state == "VERIFYING" and previous_state != "VERIFYING":
+        try:
+            from app.services.escalation_agent import trigger_escalation_calls
+            import asyncio
+            asyncio.create_task(trigger_escalation_calls(user_id))
+        except Exception:
+            pass
+
     # Trigger Agent 3 + Agent 4 when state transitions to CONFIRMED_UNAVAILABLE
     if payload.state == "CONFIRMED_UNAVAILABLE" and previous_state != "CONFIRMED_UNAVAILABLE":
         try:
@@ -266,6 +275,17 @@ async def trigger_detection_for_user(
     from app.services.status_detection import evaluate_user
     result = await evaluate_user(user_id)
     return {"ok": True, "result": result or "no_change"}
+
+
+@router.post("/users/{user_id}/escalate-now")
+async def trigger_escalation_for_user(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Human Escalation Agent (Agent 6) for a user."""
+    from app.services.escalation_agent import trigger_escalation_calls
+    results = await trigger_escalation_calls(user_id)
+    return {"ok": True, "calls": results, "count": len(results)}
 
 
 async def _gather(*coros):

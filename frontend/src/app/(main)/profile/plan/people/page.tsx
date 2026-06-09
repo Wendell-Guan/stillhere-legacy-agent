@@ -94,6 +94,16 @@ export default function PeopleModulePage() {
               values={contact.roles}
             />
           </ModuleField>
+          {contact.roles.includes("death_verifier") && (
+            <ModuleField
+              label="Death verifier"
+              help="This person will receive a call from StillHere to confirm your status when you haven't been heard from for an extended period. Choose someone who would know quickly if something happened to you."
+            >
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                ⚠️ This contact will be called by the StillHere AI agent to confirm your unavailability before any messages are delivered.
+              </p>
+            </ModuleField>
+          )}
           {contact.roles.includes("legacy_recipient") && (
             <>
               <ModuleField
