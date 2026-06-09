@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 06.1 context gathered
-last_updated: "2026-06-09T22:38:32.330Z"
-last_activity: "2026-06-09 - Completed quick task 260609-pqu: Wire Profile check-in health liveness endpoints and audit compatibility"
+stopped_at: Completed 06.1-01-PLAN.md (language normalization)
+last_updated: "2026-06-09T23:32:48.417Z"
+last_activity: 2026-06-09
 progress:
   total_phases: 8
   completed_phases: 6
   total_plans: 34
-  completed_plans: 24
-  percent: 71
+  completed_plans: 25
+  percent: 74
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-06)
 
 **Core value:** StillHere must let a user safely configure and control legacy instructions that can be verified and delivered only after the right trigger conditions are met.
-**Current focus:** Phase 06 complete; Phase 05 remains planned
+**Current focus:** Phase 06.1 — ui-polish-tab-flicker-fix-profile-page-refactor-and-full-ui-audit
 
 ## Current Position
 
-Phase: 06 (journal-validation-ux-redesign-and-processing-latency) — COMPLETE
-Plan: 5 of 5
+Phase: 06.1 (ui-polish-tab-flicker-fix-profile-page-refactor-and-full-ui-audit) — EXECUTING
+Plan: 2 of 5
 Status: Ready to execute
-Last activity: 2026-06-09 - Completed quick task 260609-pqu: Wire Profile check-in health liveness endpoints and audit compatibility
+Last activity: 2026-06-09
 
-Progress: [████████░░] 83%
+Progress: [███████░░░] 74%
 
 ## Performance Metrics
 
@@ -75,6 +75,7 @@ Progress: [████████░░] 83%
 | Phase 06 P02 | 18 min | 2 tasks | 9 files |
 | Phase 06 P03 | 14 min | 2 tasks | 4 files |
 | Phase 06 P04 | 55 min | 3 tasks | 10 files |
+| Phase 06.1 P01 | 2 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -95,6 +96,7 @@ Recent decisions affecting current work:
 - Phase 4 voice implementation must be a shared STT/TTS service abstraction for Journal, onboarding, and future voice-first flows, with Google as the first provider.
 - Phase 5 will replace the current mock onboarding flow with real voice-guided AI onboarding that consumes Phase 4 shared voice infrastructure and Phase 3 proposal review gates.
 - Phase 6 replaced mandatory journal validation with non-blocking staged review, added identifying-fields-only entity resolution context, reduced/instrumented post-stop latency, and hardened empty AI draft recovery.
+- [Phase ?]: Language normalization: LANGUAGES constant uses English-only labels (Chinese not 中文); mergeData() shim normalizes legacy snapshots on load
 
 ### Roadmap Evolution
 
@@ -144,6 +146,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-09T22:11:43.350Z
-Stopped at: Phase 06.1 context gathered
-Resume file: .planning/phases/06.1-ui-polish-tab-flicker-fix-profile-page-refactor-and-full-ui-audit/06.1-CONTEXT.md
+Last session: 2026-06-09T23:32:48.403Z
+Stopped at: Completed 06.1-01-PLAN.md (language normalization)
+Resume file: None
