@@ -10,11 +10,11 @@ import {
   fetchJournalEntries,
   fetchRecentCheckIns,
   stillHereErrorMessage,
-  useStillHereData,
   type CheckInMood,
   type CheckInRecord,
   type JournalEntryListItem,
 } from "@/lib/stillhere-data";
+import { useSharedStillHereData } from "@/components/StillHereDataContext";
 
 const MOOD_DOT: Record<CheckInMood, string> = {
   calm: "#a68bf7",
@@ -60,7 +60,7 @@ export default function JournalPage() {
   const [showLeaveCall, setShowLeaveCall] = useState(false);
   const [leaveCallForm, setLeaveCallForm] = useState<LeaveCallForm>({ contactId: "", message: "", when: "Immediate after verification" });
   const [leaveCallSaved, setLeaveCallSaved] = useState(false);
-  const { addRoutine, data } = useStillHereData();
+  const { addRoutine, data } = useSharedStillHereData();
 
   useEffect(() => {
     let cancelled = false;

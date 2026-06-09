@@ -38,8 +38,8 @@ import {
   fetchRecentCheckIns,
   runLivenessCheck,
   simulateMissedCheckIn,
-  useStillHereData,
 } from "@/lib/stillhere-data";
+import { useSharedStillHereData } from "@/components/StillHereDataContext";
 import { useBackendReadiness } from "@/lib/stillhere-readiness";
 import { connectAndSyncGoogle } from "@/lib/google-connect";
 import type { ActivitySummary } from "@/lib/activity";
@@ -122,7 +122,7 @@ function livenessTone(state?: LivenessState["state"]) {
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
-  const { data, syncStatus } = useStillHereData();
+  const { data, syncStatus } = useSharedStillHereData();
   const readiness = useBackendReadiness({ syncStatus });
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
