@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 
-from app.models.stillhere import AgentProposalRecord, Asset, JournalParagraph
+from app.models.stillhere import AgentProposalRecord, Asset, Contact, JournalParagraph, Routine, StillHereSnapshot
 from app.services.journal_ai.schemas import (
     JournalAiAnnotationDraft,
     JournalAiParagraph,
@@ -127,6 +127,20 @@ class ValidAiResultProcessor:
         return _valid_ai_result()
 
 
+class MatchedAssetAiProcessor:
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context: dict,
+    ) -> JournalProcessingResult:
+        _ = owner_id, processing_id, transient_transcript
+        assert owner_context["assets"][0]["id"] == "asset_existing_house"
+        return _matched_asset_ai_result()
+
+
 def _actor(user_id: str = "owner_a") -> ActorContext:
     return ActorContext(
         actor_type="owner",
@@ -172,6 +186,34 @@ def _valid_ai_result() -> JournalProcessingResult:
                 kind="asset",
                 title="House documents",
                 annotationId="ann_asset",
+                asset=Asset(id="asset_house_documents", title="House documents", type="Real Estate"),
+            )
+        ],
+    )
+
+
+def _matched_asset_ai_result(*, matched_record_id: str = "asset_existing_house") -> JournalProcessingResult:
+    text = "Please keep the house documents safe."
+    return JournalProcessingResult(
+        title="House documents",
+        paragraphs=[JournalAiParagraph(id="p1", text=text)],
+        annotations=[
+            JournalAiAnnotationDraft(
+                id="ann_asset",
+                type="asset",
+                label="house documents",
+                range=JournalAiSpan(paragraphId="p1", start=16, end=31, quote="house documents"),
+                proposalTempId="proposal_asset",
+            )
+        ],
+        proposalDrafts=[
+            JournalAiSetupProposalDraft(
+                tempId="proposal_asset",
+                kind="asset",
+                title="House documents",
+                annotationId="ann_asset",
+                resolution="match",
+                matchedRecordId=matched_record_id,
                 asset=Asset(id="asset_house_documents", title="House documents", type="Real Estate"),
             )
         ],
@@ -229,6 +271,86 @@ async def test_process_journal_recording_persists_polished_draft_not_raw_transcr
     assert RAW_CANARY not in serialized_db
     assert RAW_CANARY not in serialized_audit
     assert "pendingAudio" in fake_db["journal_entries"].documents[0]
+
+
+def test_owner_context_builder_excludes_sensitive_fields():
+    from app.services import journal_processing
+
+    snapshot = StillHereSnapshot(
+        contacts=[
+            Contact(
+                id="contact_taylor",
+                name="Taylor",
+                relationship="Sibling",
+                phone="+15551234567",
+                email="taylor@example.com",
+                whatsapp="+15557654321",
+                note="Private family note",
+            )
+        ],
+        assets=[
+            Asset(
+                id="asset_house",
+                title="Seattle house",
+                type="Real Estate",
+                address="Seattle",
+                documentsLocation="Safe code 1234",
+                notes="Mortgage note",
+                accessDetails="Vault PIN 9999",
+            )
+        ],
+        routines=[
+            Routine(
+                id="routine_birthday",
+                title="Birthday call",
+                recipient="Taylor",
+                recipientContactId="contact_taylor",
+                actionMessage="Tell Taylor the private phrase.",
+            )
+        ],
+    )
+
+    owner_context = journal_processing._owner_context_from_snapshot(snapshot)
+    serialized = str(owner_context)
+
+    assert "Taylor" in serialized
+    assert "Sibling" in serialized
+    assert "Seattle house" in serialized
+    assert "+15551234567" not in serialized
+    assert "taylor@example.com" not in serialized
+    assert "Private family note" not in serialized
+    assert "Safe code 1234" not in serialized
+    assert "Vault PIN 9999" not in serialized
+    assert "Tell Taylor the private phrase." not in serialized
+
+
+def test_validate_journal_processing_result_checks_resolution_integrity():
+    missing_match = _matched_asset_ai_result(matched_record_id="")
+    with pytest.raises(ValueError, match="match resolution requires matchedRecordId"):
+        validate_journal_processing_result(
+            "Please keep the house documents safe.",
+            missing_match,
+            owner_context_ids={"asset_existing_house"},
+        )
+
+    ambiguous_without_candidates = _matched_asset_ai_result()
+    ambiguous_without_candidates.proposalDrafts[0].resolution = "ambiguous"
+    ambiguous_without_candidates.proposalDrafts[0].matchedRecordId = None
+    ambiguous_without_candidates.proposalDrafts[0].candidateIds = []
+    with pytest.raises(ValueError, match="ambiguous resolution requires candidateIds"):
+        validate_journal_processing_result(
+            "Please keep the house documents safe.",
+            ambiguous_without_candidates,
+            owner_context_ids={"asset_existing_house"},
+        )
+
+    hallucinated_match = _matched_asset_ai_result(matched_record_id="asset_missing")
+    with pytest.raises(ValueError, match="matchedRecordId not in owner context"):
+        validate_journal_processing_result(
+            "Please keep the house documents safe.",
+            hallucinated_match,
+            owner_context_ids={"asset_existing_house"},
+        )
 
 
 @pytest.mark.asyncio
@@ -303,6 +425,45 @@ async def test_process_journal_recording_starts_stt_before_upload_completes(fake
     assert response.ok is True
     assert storage.stt_started_before_upload_completed is True
     assert stt_provider.calls[0].gcs_uri == f"gs://test-bucket/{storage.uploads[0].objectPath}"
+
+
+@pytest.mark.asyncio
+async def test_process_journal_recording_propagates_matched_resolution(fake_db, monkeypatch):
+    from app.services import journal_processing, journal_store, agent_proposals
+
+    monkeypatch.setenv("STILLHERE_AUDIO_BUCKET", "test-bucket")
+    monkeypatch.setattr(journal_processing, "get_database", lambda: fake_db, raising=False)
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    fake_db["assets"].documents.append(
+        {
+            "userId": "owner_a",
+            "id": "asset_existing_house",
+            "title": "Seattle house",
+            "type": "Real Estate",
+            "address": "Seattle",
+            "accessDetails": "Vault PIN 9999",
+            "notes": "Private mortgage note",
+        }
+    )
+    processor = JournalAiDraftProcessor(ai_processor=MatchedAssetAiProcessor())
+
+    response = await process_journal_recording(
+        actor=_actor(),
+        upload_file=_upload(b"real audio content"),
+        duration_ms=5000,
+        mime_type="audio/webm",
+        request_id="req_matched_resolution",
+        stt_provider=FakeSpeechToTextProvider(text="Please keep the house documents safe."),
+        draft_processor=processor,
+        audio_storage=FakeAudioStorage(),
+    )
+
+    proposal = response.proposals[0]
+    assert proposal.resolution == "match"
+    assert proposal.matchedRecordId == "asset_existing_house"
+    assert fake_db["agent_proposals"].documents[0]["resolution"] == "match"
+    assert "Vault PIN 9999" not in str(fake_db["audit_logs"].documents)
 
 
 @pytest.mark.asyncio
