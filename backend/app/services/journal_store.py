@@ -10,6 +10,8 @@ from fastapi import HTTPException, status
 from app.core.config import get_settings
 from app.core.database import get_database
 from app.models.stillhere import (
+    AgentProposalRecord,
+    JournalDecision,
     JournalAnnotation,
     JournalEntryListItem,
     JournalEntryListResponse,
@@ -20,6 +22,7 @@ from app.models.stillhere import (
     JournalSourceMetadata,
     VoiceArtifactRecord,
 )
+from app.services import agent_proposals
 from app.services.voice.storage import build_audio_storage
 
 
@@ -178,10 +181,13 @@ async def save_journal_entry(
     request: JournalSaveRequest,
     *,
     audio_storage: Any | None = None,
-) -> JournalEntryRecord:
+    return_warnings: bool = False,
+) -> JournalEntryRecord | tuple[JournalEntryRecord, list[str]]:
     record = await get_journal_entry_record(user_id, entry_id)
     if record.status != "review_ready":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Journal entry is not ready to save.")
+
+    warnings = await _apply_journal_decisions(user_id, request.decisions)
 
     source = record.source
     if request.retainAudioForVoiceCloneCandidate:
@@ -234,7 +240,10 @@ async def save_journal_entry(
         {"userId": user_id, "id": entry_id},
         {"$set": set_doc, "$unset": {"pendingAudio": ""}},
     )
-    return await get_journal_entry_record(user_id, entry_id)
+    saved = await get_journal_entry_record(user_id, entry_id)
+    if return_warnings:
+        return saved, warnings
+    return saved
 
 
 async def update_annotation_from_proposal_review(
@@ -292,6 +301,102 @@ async def _cleanup_durable_audio(user_id: str, entry_id: str, *, audio_storage: 
         await storage.delete_object(artifact.objectPath, generation=artifact.generation)
     result = await db["voice_artifacts"].delete_many({"userId": user_id, "journalEntryId": entry_id})
     return int(getattr(result, "deleted_count", 0))
+
+
+async def _apply_journal_decisions(user_id: str, decisions: Sequence[JournalDecision]) -> list[str]:
+    warnings: list[str] = []
+    for decision in decisions:
+        warning = await _apply_journal_decision(user_id, decision)
+        if warning:
+            warnings.append(warning)
+    return warnings
+
+
+async def _apply_journal_decision(user_id: str, decision: JournalDecision) -> str | None:
+    db = get_database()
+    document = await db["agent_proposals"].find_one({"userId": user_id, "id": decision.proposalId})
+    if document is None:
+        return f"Proposal {decision.proposalId} was unavailable; skipped decision."
+    proposal = AgentProposalRecord.model_validate(document)
+
+    if decision.action == "ignore":
+        updated = await agent_proposals._set_proposal_status(proposal, "ignored")
+        await update_annotation_from_proposal_review(
+            user_id,
+            updated.sourceRecordId,
+            updated.sourceAnnotationId,
+            updated.id,
+            updated.status,
+            None,
+            None,
+        )
+        return None
+
+    review_payload = decision.editedPayload or proposal.reviewPayload
+    collection_name, setup_item = agent_proposals._validated_setup_item(proposal.proposalType, review_payload)
+    collection = db[collection_name]
+    now = datetime.now(timezone.utc)
+    proposal_status = "edit_confirmed" if decision.editedPayload is not None else "confirmed"
+    setup_record_id = setup_item.id
+    warning: str | None = None
+
+    if decision.action == "update":
+        existing = await collection.find_one({"userId": user_id, "id": decision.targetRecordId})
+        if existing is None:
+            warning = f"Target {decision.targetRecordId} was unavailable; added a new {proposal.proposalType} instead."
+            await _upsert_setup_item(user_id, collection_name, setup_item, now=now)
+        else:
+            setup_record_id = decision.targetRecordId or setup_item.id
+            update_doc = setup_item.model_dump(mode="json", exclude_unset=True)
+            update_doc["id"] = setup_record_id
+            update_doc["userId"] = user_id
+            update_doc["updatedAt"] = now
+            await collection.update_one(
+                {"userId": user_id, "id": setup_record_id},
+                {"$set": update_doc},
+            )
+    else:
+        await _upsert_setup_item(user_id, collection_name, setup_item, now=now)
+
+    duplicate_warnings = await agent_proposals._duplicate_warnings(
+        user_id=user_id,
+        proposal_id=proposal.id,
+        proposal_type=proposal.proposalType,
+        setup_item=setup_item,
+    )
+    updated = await agent_proposals._set_proposal_status(
+        proposal,
+        proposal_status,
+        {
+            "setupCollection": collection_name,
+            "setupRecordId": setup_record_id,
+            "warnings": duplicate_warnings,
+        },
+    )
+    await update_annotation_from_proposal_review(
+        user_id,
+        updated.sourceRecordId,
+        updated.sourceAnnotationId,
+        updated.id,
+        updated.status,
+        setup_record_id,
+        agent_proposals._target_route_for_type(proposal.proposalType),
+    )
+    return warning
+
+
+async def _upsert_setup_item(user_id: str, collection_name: str, setup_item: Any, *, now: datetime) -> None:
+    document = setup_item.model_dump(mode="json")
+    document["userId"] = user_id
+    document["updatedAt"] = now
+    await get_database()[collection_name].update_one(
+        {"userId": user_id, "id": setup_item.id},
+        {
+            "$set": document,
+            "$setOnInsert": {"createdAt": now},
+        },
+        upsert=True,
+    )
 
 
 def _to_response(record: JournalEntryRecord) -> JournalEntryResponse:

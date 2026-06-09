@@ -252,7 +252,12 @@ async def save_journal_entry(
     request: Request,
     actor: ActorContext = Depends(require_owner_actor),
 ) -> JournalSaveResponse:
-    record = await journal_store.save_journal_entry(actor.owner_user_id, entry_id, payload)
+    record, warnings = await journal_store.save_journal_entry(
+        actor.owner_user_id,
+        entry_id,
+        payload,
+        return_warnings=True,
+    )
     await record_audit_event(
         actor=actor,
         action="journal.save",
@@ -262,7 +267,8 @@ async def save_journal_entry(
         payload={
             "journalEntryId": entry_id,
             "proposalCount": len(record.proposalIds),
-            "unresolvedCount": 0,
+            "appliedDecisions": len(payload.decisions),
+            "warningCount": len(warnings),
             "status": record.status,
             "rawTranscriptStored": False,
         },
@@ -271,6 +277,7 @@ async def save_journal_entry(
         ok=True,
         userId=actor.owner_user_id,
         entry=journal_store.public_entry(record),
+        warnings=warnings,
     )
 
 

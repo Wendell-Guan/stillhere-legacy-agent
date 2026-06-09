@@ -343,6 +343,7 @@ async def test_no_proposal_journal_entry_saves_directly(fake_db, monkeypatch):
 @pytest.mark.asyncio
 async def test_journal_save_add_decision_creates_setup_record(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
     fake_db["agent_proposals"].documents.append(
         _proposal_doc(
@@ -374,6 +375,7 @@ async def test_journal_save_add_decision_creates_setup_record(fake_db, monkeypat
 @pytest.mark.asyncio
 async def test_journal_save_update_decision_modifies_existing_record(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_asset"]))
     fake_db["assets"].documents.append(
         {
@@ -418,6 +420,7 @@ async def test_journal_save_update_decision_modifies_existing_record(fake_db, mo
 @pytest.mark.asyncio
 async def test_journal_save_update_missing_target_warns_and_adds(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_asset"]))
     fake_db["agent_proposals"].documents.append(_proposal_doc(proposal_id="proposal_asset"))
 
@@ -445,6 +448,7 @@ async def test_journal_save_update_missing_target_warns_and_adds(fake_db, monkey
 @pytest.mark.asyncio
 async def test_journal_save_ignore_decision_writes_no_setup_record(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
     fake_db["agent_proposals"].documents.append(
         _proposal_doc(
@@ -469,6 +473,7 @@ async def test_journal_save_ignore_decision_writes_no_setup_record(fake_db, monk
 @pytest.mark.asyncio
 async def test_journal_save_without_decisions_writes_no_setup_records(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
     fake_db["agent_proposals"].documents.append(
         _proposal_doc(
