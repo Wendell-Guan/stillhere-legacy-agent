@@ -12,6 +12,7 @@ from app.models.stillhere import (
     AccountDataResetResponse,
     CheckInCreate,
     CheckInRecord,
+    AuditLogRecord,
     RecentCheckInsResponse,
     JournalCancelResponse,
     JournalDeleteResponse,
@@ -20,6 +21,8 @@ from app.models.stillhere import (
     JournalProcessResponse,
     JournalSaveRequest,
     JournalSaveResponse,
+    LivenessCheckResponse,
+    LivenessState,
     PendingProposalListResponse,
     ProposalReviewRequest,
     ProposalReviewResponse,
@@ -33,6 +36,12 @@ from app.services.actors import ActorContext, require_owner_actor
 from app.services.audit import record_audit_event, request_id_from_headers
 from app.services.current_user import get_current_user_id
 from app.services import journal_processing, journal_store
+from app.services.liveness import (
+    evaluate_liveness,
+    load_liveness_state,
+    recent_audit_logs,
+    simulate_missed_checkin,
+)
 from app.services.readiness import build_readiness_report
 from app.services.snapshot_store import load_snapshot, reset_owner_data, save_snapshot
 
@@ -180,6 +189,36 @@ async def get_recent_check_ins(
     docs = await cursor.to_list(length=limit)
     records = [CheckInRecord(**doc) for doc in docs]
     return RecentCheckInsResponse(userId=actor.owner_user_id, records=records)
+
+
+@router.get("/api/liveness/state", response_model=LivenessState)
+async def get_liveness_state(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> LivenessState:
+    return await load_liveness_state(actor.owner_user_id)
+
+
+@router.post("/api/agent/liveness-check", response_model=LivenessCheckResponse)
+async def trigger_liveness_check(
+    actor: ActorContext = Depends(require_owner_actor),
+) -> LivenessCheckResponse:
+    return await evaluate_liveness(actor.owner_user_id)
+
+
+@router.post("/api/agent/simulate-missed-checkin", response_model=LivenessCheckResponse)
+async def trigger_simulate_missed_checkin(
+    payload: SimulateMissedCheckInRequest,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> LivenessCheckResponse:
+    return await simulate_missed_checkin(actor.owner_user_id, days_ago=payload.daysAgo)
+
+
+@router.get("/api/audit/recent", response_model=list[AuditLogRecord])
+async def get_recent_audit_logs(
+    limit: int = 20,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> list[AuditLogRecord]:
+    return await recent_audit_logs(actor.owner_user_id, limit=limit)
 
 
 @router.post("/api/agent/onboarding-turn", response_model=AgentTurnResponse)

@@ -25,11 +25,10 @@ import {
 } from "@/components/AppUI";
 import { useAuth } from "@/components/AuthContext";
 import { ReadinessPanel } from "@/components/ReadinessPanel";
-import { livenessSummary, productDisclaimer } from "@/lib/stillhere-demo-data";
+import { productDisclaimer } from "@/lib/stillhere-demo-data";
 import type {
   AuditLogRecord,
   LivenessState,
-  StillHereData,
 } from "@/lib/stillhere-data";
 import {
   contactLabel,
@@ -43,7 +42,6 @@ import { useBackendReadiness } from "@/lib/stillhere-readiness";
 import {
   connectAndSyncGoogle,
   fetchGoogleSources,
-  type GoogleSourceRow,
 } from "@/lib/google-connect";
 
 function getAccountName(user: FirebaseUser | null) {
@@ -122,7 +120,6 @@ export default function ProfilePage() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [liveness, setLiveness] = useState<LivenessState | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
-  const [googleSources, setGoogleSources] = useState<GoogleSourceRow[]>([]);
   const [googleSyncing, setGoogleSyncing] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [isCheckingLiveness, setIsCheckingLiveness] = useState(false);
@@ -157,17 +154,15 @@ export default function ProfilePage() {
     return () => window.clearTimeout(timer);
   }, [refreshLiveness]);
 
-  useEffect(() => {
-    fetchGoogleSources().then(setGoogleSources).catch(() => {});
-  }, []);
+  const livenessHeadingState =
+    liveness?.state.replaceAll("_", " ") ?? (livenessError ? "unavailable" : "loading");
 
   const handleConnectGoogle = async () => {
     setGoogleSyncing(true);
     setGoogleError(null);
     try {
       await connectAndSyncGoogle();
-      const sources = await fetchGoogleSources();
-      setGoogleSources(sources);
+      await fetchGoogleSources();
     } catch (e: unknown) {
       setGoogleError(e instanceof Error ? e.message : "Google 连接失败");
     } finally {
@@ -350,7 +345,7 @@ export default function ProfilePage() {
               <IconBadge icon={HeartPulse} tone={livenessTone(liveness?.state)} />
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-bold text-[var(--ink)]">
-                  Check-in health is {liveness?.state.replaceAll("_", " ") ?? "loading"}
+                  Check-in health is {livenessHeadingState}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
                   Last check-in: {formatDateTime(liveness?.lastCheckInAt ?? null)}.

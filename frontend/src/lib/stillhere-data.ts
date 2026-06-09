@@ -143,7 +143,11 @@ export type LivenessStateValue =
   | "AT_RISK"
   | "UNRESPONSIVE"
   | "VERIFYING"
-  | "LEGACY_MODE_READY"
+  | "CONFIRMED_UNAVAILABLE"
+  | "LEGACY_EXECUTION_READY"
+  | "EXECUTING"
+  | "ESCALATED"
+  | "ARCHIVED"
   | "PAUSED";
 
 export type LivenessRiskLevel = "none" | "low" | "medium" | "high";

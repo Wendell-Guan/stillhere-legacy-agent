@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from math import floor
+from typing import Any
 from uuid import uuid4
 
 from app.core.database import get_database
@@ -21,6 +22,43 @@ def _agent_doc(document: dict) -> dict:
     cleaned = dict(document)
     cleaned.pop("_id", None)
     return cleaned
+
+
+def _as_string_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+
+    return [item for item in value if isinstance(item, str)]
+
+
+def _public_audit_record(document: dict) -> AuditLogRecord:
+    cleaned = _agent_doc(document)
+    result = cleaned.get("result")
+    if isinstance(result, dict):
+        normalized_result = result
+    else:
+        normalized_result = {
+            "result": result or "",
+            "action": cleaned.get("action") or cleaned.get("eventType") or "audit_event",
+            "route": cleaned.get("route") or "",
+        }
+
+    summary = cleaned.get("summary")
+    if not isinstance(summary, str) or not summary:
+        action = cleaned.get("action") or cleaned.get("eventType") or "audit_event"
+        status = cleaned.get("result") if isinstance(cleaned.get("result"), str) else "recorded"
+        summary = f"StillHere recorded {action}: {status}."
+
+    return AuditLogRecord(
+        id=str(cleaned.get("id") or cleaned.get("requestId") or f"audit_{uuid4().hex}"),
+        userId=str(cleaned.get("userId") or "unknown"),
+        agentName=str(cleaned.get("agentName") or cleaned.get("actorType") or "StillHereAudit"),
+        eventType=str(cleaned.get("eventType") or cleaned.get("action") or "audit_event"),
+        summary=summary,
+        evidence=_as_string_list(cleaned.get("evidence")),
+        result=normalized_result,
+        createdAt=_as_utc(cleaned.get("createdAt")) or datetime.now(timezone.utc),
+    )
 
 
 def _as_utc(value: datetime | str | None) -> datetime | None:
@@ -71,10 +109,7 @@ async def recent_audit_logs(user_id: str, limit: int = 20) -> list[AuditLogRecor
         .sort("createdAt", -1)
         .limit(max(1, min(limit, 100)))
     )
-    return [
-        AuditLogRecord.model_validate(_agent_doc(document))
-        async for document in cursor
-    ]
+    return [_public_audit_record(document) async for document in cursor]
 
 
 async def simulate_missed_checkin(

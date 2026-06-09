@@ -28,6 +28,29 @@ class FakeCursor:
         self._index += 1
         return dict(document)
 
+    def sort(self, key_or_list, direction: int | None = None) -> "FakeCursor":
+        sort_fields = (
+            key_or_list
+            if isinstance(key_or_list, list)
+            else [(key_or_list, direction or 1)]
+        )
+        documents = list(self._documents)
+
+        for key, order in reversed(sort_fields):
+            documents.sort(
+                key=lambda document: document.get(key),
+                reverse=order == -1,
+            )
+
+        return FakeCursor(documents)
+
+    def limit(self, limit: int) -> "FakeCursor":
+        return FakeCursor(self._documents[:limit])
+
+    async def to_list(self, length: int | None = None) -> list[dict]:
+        documents = self._documents if length is None else self._documents[:length]
+        return [dict(document) for document in documents]
+
 
 class FakeDeleteResult:
     def __init__(self, deleted_count: int) -> None:
@@ -39,9 +62,16 @@ class FakeCollection:
         self.documents: list[dict] = []
         self.operations: list[tuple[str, dict]] = []
 
-    def find(self, query: dict) -> FakeCursor:
-        self.operations.append(("find", dict(query)))
-        return FakeCursor([doc for doc in self.documents if _matches(doc, query)])
+    def find(self, query: dict, projection: dict | None = None) -> FakeCursor:
+        if projection is None:
+            self.operations.append(("find", dict(query)))
+        else:
+            self.operations.append(("find", {"query": dict(query), "projection": dict(projection)}))
+        return FakeCursor([
+            _project(doc, projection)
+            for doc in self.documents
+            if _matches(doc, query)
+        ])
 
     def aggregate(self, pipeline: list[dict]) -> FakeCursor:
         self.operations.append(("aggregate", {"pipeline": list(pipeline)}))
@@ -56,11 +86,32 @@ class FakeCollection:
                 documents = [doc for doc in documents if _matches(doc, stage["$match"])]
         return FakeCursor(documents)
 
-    async def find_one(self, query: dict) -> dict | None:
-        self.operations.append(("find_one", dict(query)))
-        for document in self.documents:
+    async def find_one(
+        self,
+        query: dict,
+        projection: dict | None = None,
+        sort: list[tuple[str, int]] | None = None,
+    ) -> dict | None:
+        if projection is None and sort is None:
+            self.operations.append(("find_one", dict(query)))
+        else:
+            self.operations.append(
+                (
+                    "find_one",
+                    {
+                        "query": dict(query),
+                        "projection": dict(projection or {}),
+                        "sort": list(sort or []),
+                    },
+                )
+            )
+        matches = [document for document in self.documents if _matches(document, query)]
+        if sort:
+            matches = FakeCursor(matches).sort(sort)._documents
+
+        for document in matches:
             if _matches(document, query):
-                return dict(document)
+                return _project(document, projection)
         return None
 
     async def insert_one(self, document: dict) -> object:
@@ -94,6 +145,10 @@ class FakeCollection:
         self.documents = [doc for doc in self.documents if not _matches(doc, query)]
         return FakeDeleteResult(before - len(self.documents))
 
+    async def count_documents(self, query: dict) -> int:
+        self.operations.append(("count_documents", dict(query)))
+        return len([doc for doc in self.documents if _matches(doc, query)])
+
 
 class FakeDatabase(defaultdict):
     def __init__(self) -> None:
@@ -119,6 +174,23 @@ def _matches(document: dict, query: dict) -> bool:
     return True
 
 
+def _project(document: dict, projection: dict | None) -> dict:
+    if not projection:
+        return dict(document)
+
+    include_keys = {key for key, enabled in projection.items() if enabled}
+    if include_keys:
+        projected = {key: document[key] for key in include_keys if key in document}
+    else:
+        projected = dict(document)
+
+    for key, enabled in projection.items():
+        if not enabled:
+            projected.pop(key, None)
+
+    return projected
+
+
 @pytest.fixture(autouse=True)
 def clear_settings_cache() -> Iterator[None]:
     from app.core.config import get_settings
@@ -134,7 +206,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
 
     from app.api import routes
     from app.core import database
-    from app.services import actors, audit, journal_processing, journal_store, snapshot_store
+    from app.services import actors, audit, journal_processing, journal_store, liveness, snapshot_store
     from app.services.voice import storage as voice_storage
 
     monkeypatch.setattr(database, "get_database", lambda: db)
@@ -142,6 +214,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
     monkeypatch.setattr(audit, "get_database", lambda: db)
     monkeypatch.setattr(journal_store, "get_database", lambda: db)
     monkeypatch.setattr(journal_processing, "get_database", lambda: db, raising=False)
+    monkeypatch.setattr(liveness, "get_database", lambda: db)
     monkeypatch.setattr(snapshot_store, "get_database", lambda: db)
     monkeypatch.setattr(voice_storage, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(routes, "get_database", lambda: db)
