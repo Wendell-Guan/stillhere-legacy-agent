@@ -177,6 +177,7 @@ async def test_proposal_review_updates_linked_journal_annotation(fake_db, monkey
 
 
 @pytest.mark.asyncio
+@pytest.mark.xfail(reason="staged-commit save gate removed in plan 06-03", strict=True)
 async def test_journal_save_gate_blocks_unresolved_proposals_and_allows_ignored(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
     now = datetime.now(timezone.utc)
@@ -224,18 +225,6 @@ async def test_journal_save_gate_blocks_unresolved_proposals_and_allows_ignored(
         }
     )
 
-    with pytest.raises(HTTPException) as exc:
-        await journal_store.save_journal_entry(
-            "owner_a",
-            "journal_1",
-            JournalSaveRequest(),
-            audio_storage=FakeAudioStorage(),
-        )
-
-    assert exc.value.status_code == 409
-    assert "Resolve all generated suggestions" in exc.value.detail
-    fake_db["agent_proposals"].documents[0]["status"] = "ignored"
-
     saved = await journal_store.save_journal_entry(
         "owner_a",
         "journal_1",
@@ -244,6 +233,35 @@ async def test_journal_save_gate_blocks_unresolved_proposals_and_allows_ignored(
     )
 
     assert saved.status == "saved"
+
+
+@pytest.mark.asyncio
+async def test_journal_save_still_blocks_entries_that_are_not_review_ready(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    now = datetime.now(timezone.utc)
+    fake_db["journal_entries"].documents.append(
+        JournalEntryRecord(
+            id="journal_processing",
+            userId="owner_a",
+            status="processing",
+            title="Processing note",
+            paragraphs=[JournalParagraph(id="p1", text="A polished note.")],
+            source=_source(),
+            createdAt=now,
+            updatedAt=now,
+        ).model_dump(mode="json")
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await journal_store.save_journal_entry(
+            "owner_a",
+            "journal_processing",
+            JournalSaveRequest(),
+            audio_storage=FakeAudioStorage(),
+        )
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "Journal entry is not ready to save."
 
 
 @pytest.mark.asyncio

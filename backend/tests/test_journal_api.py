@@ -15,7 +15,15 @@ RAW_CANARY = "RAW_TRANSCRIPT_CANARY from API upload"
 
 
 class ApiDraftProcessor:
-    async def process_transient_transcript(self, *, owner_id: str, processing_id: str, transient_transcript: str):
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context=None,
+    ):
+        _ = processing_id, owner_context
         assert owner_id == "owner_a"
         assert transient_transcript == RAW_CANARY
         return JournalDraft(
