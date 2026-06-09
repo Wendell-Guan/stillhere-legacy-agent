@@ -148,7 +148,6 @@ export default function LandingPage() {
           className="absolute inset-0 w-full h-full object-cover"
           autoPlay
           muted
-          loop
           playsInline
           src={BG_VIDEO}
         />
