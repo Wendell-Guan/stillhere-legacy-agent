@@ -14,8 +14,10 @@ StillHere's roadmap is now being managed manually to match the team's actual col
 - [x] **Phase 1: UI Foundation and Product Shell** - Build the complete StillHere app surface from the reference frontend and docs. (completed 2026-06-06)
 - [x] **Phase 2: Authenticated Account Isolation and Clean User Data** - Ensure backend writes require verified Firebase identity, remove `demo_user` fallback paths, dedupe demo records, and start real users with blank scoped data. (completed 2026-06-07)
 - [x] **Phase 3: MongoDB MCP Agent Memory and Audit Evidence Chain** - Add a clear MVP evidence path for agent memory and audit activity through MongoDB MCP / Agent Builder, not only direct driver writes. (completed 2026-06-07)
-- [x] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence. (completed 2026-06-08)
+- [x] **Phase 4: Implement real Journal system and replace mock Journal placeholders** - Replace the current mock Journal flow with authenticated, owner-scoped journal creation, draft review, and persistence.
+ (completed 2026-06-08)
 - [ ] **Phase 5: Implement real voice AI onboarding and replace onboarding mock flow** - Replace the current hard-coded onboarding conversation with an authenticated voice-guided AI setup flow that uses shared STT/TTS infrastructure, owner review gates, and backend-backed setup persistence.
+- [ ] **Phase 6: Journal validation UX redesign and processing latency** - Replace mandatory per-entity click-to-validate with agent-side validation against stored records, a non-blocking auto review panel for new/ambiguous items, optional click-to-enrich highlights, atomic commit at save, and reduced/instrumented post-stop latency. (depends on Phase 4; independent of Phase 5)
 
 ## Phase Details
 
@@ -185,10 +187,57 @@ Plans:
 
 - [ ] 05-05-PLAN.md — Real /onboarding/live (streaming + non-blocking TTS + proposal review) + Cloud Run WS config + human verify
 
+### Phase 6: Journal validation UX redesign and processing latency
+
+**Goal:** As a StillHere owner reviewing a journal draft, I want the agent to validate the people, assets, and routines it detected against my existing records and surface only genuinely new or ambiguous ones in a gentle, non-blocking review panel, so that I can save my entry without hunting for hidden controls, optionally enrich an item by tapping it, and not wait an unreasonable time after I stop recording.
+**Mode:** mvp
+**UI hint:** yes
+**Depends on:** Phase 4 (independent of Phase 5 — may execute before or after it)
+**Requirements:** JNL6-LATENCY, JNL6-RESOLVE, JNL6-PII, JNL6-SAVE, JNL6-STAGE, JNL6-PANEL (phase-local tags derived from success criteria)
+**Success Criteria** (what must be TRUE):
+
+  1. Saving a journal entry is never blocked by unreviewed suggestions; the draft saves whenever it is ready (the old "resolve all suggestions before Save" gate is removed).
+  2. The journal AI receives the owner's existing contacts/assets/routines as context and tags each detected entity as `match` (with the existing record id), `new`, or `ambiguous` (with candidate ids); confident matches link silently with no prompt.
+  3. Detected entities remain clickable highlights that open an optional per-entity detail panel for enrichment (e.g. adding a street address to a detected home); tapping is never required to save.
+  4. A dismissible review panel auto-appears only when at least one `new` or `ambiguous` item exists — opening directly to the item's detail when there is one, or an onboarding-style list when there are several — and Save remains available beneath it.
+  5. Add / update / ignore decisions stage client-side and commit atomically when the entry is saved; Retake/cancel discards them with no orphaned records. An "update existing record" proposal kind exists so enrichment of a matched contact/asset/routine is supported.
+  6. No sensitive payloads (access details, account numbers, recovery instructions, seed phrases) are sent to the model as owner context; only identifying fields (names, relationships, asset titles/types/locations, routine titles) are included.
+  7. Post-stop processing latency is reduced and instrumented: the temp-audio GCS upload is off the STT critical path for the synchronous path, and logs record the STT path actually taken (sync vs batch fallback) alongside per-stage elapsed milliseconds (gcs_upload, stt, gemini_draft).
+
+**Locked design decisions (from 2026-06-09 discussion — treat as fixed):**
+
+- Entity resolution is **Gemini-driven**: feed the owner's existing contacts/assets/routines into the journal AI (today it gets empty `owner_context={}`) and let the model classify each detected entity as new/match/ambiguous. Replaces the idea of reusing `agent.py`'s deterministic `_find_matching_contact` as the primary matcher.
+- Enrichment of an existing match is **staged as a pending update-proposal**, not an immediate live patch.
+- Confirmed additions/updates **commit atomically at journal Save**, not at panel-confirm time (reworks today's immediate-apply `reviewAgentProposal` semantics).
+- **Scope:** contacts + assets + routines.
+- **Latency is folded into this phase** (not a separate task).
+
+**Riskiest area:** the save-flow rearchitecture — moving from immediate-apply proposals to staged-decisions-committed-at-Save, plus the new update-existing proposal kind. Plan should sequence this with failing-test scaffolds first.
+
+**Plans:** 4 plans
+
+Plans:
+
+**Wave 1**
+
+- [ ] 06-01-PLAN.md — STT path instrumentation + temp-audio GCS upload off the sync STT critical path
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 06-02-PLAN.md — Gemini-driven resolution: identifying-fields-only owner context + new/match/ambiguous tags through to the frontend type
+
+**Wave 3** *(blocked on Wave 2)*
+
+- [ ] 06-03-PLAN.md — Remove the 409 save gate; staged add/update/ignore decisions committed atomically at Save (update-existing kind)
+
+**Wave 4** *(blocked on Wave 2 + Wave 3)*
+
+- [ ] 06-04-PLAN.md — Save always enabled, auto review panel for new/ambiguous, per-entity detail panel + candidate picker, decisions staged to save payload
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends only on Phase 4 and may run before or after Phase 5)
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -197,6 +246,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5
 | 3. MongoDB MCP Agent Memory and Audit Evidence Chain | 3/3 | Complete   | 2026-06-07 |
 | 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
+| 6. Journal validation UX redesign and processing latency | 0/4 | Planned |  |
 
 ## Backlog
 
