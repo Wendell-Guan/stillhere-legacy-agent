@@ -134,14 +134,27 @@ function Logo({ size = 'md' }: { size?: 'sm' | 'md' }) {
 
 export default function LandingPage() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   const scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
     setMenuOpen(false)
   }
 
+  const navigateTo = (href: string) => (e: React.MouseEvent) => {
+    e.preventDefault()
+    setLeaving(true)
+    setTimeout(() => { window.location.href = href }, 420)
+  }
+
   return (
     <div className="bg-[#080810]" style={{ minHeight: '100dvh' }}>
+      {/* Page-leave overlay */}
+      <div
+        aria-hidden
+        className="fixed inset-0 z-[200] bg-black pointer-events-none transition-opacity duration-[420ms] ease-in"
+        style={{ opacity: leaving ? 1 : 0 }}
+      />
       {/* ─── HERO ─── */}
       <section id="hero" className="relative w-full h-screen overflow-hidden">
         <video
@@ -184,13 +197,13 @@ export default function LandingPage() {
           {/* Desktop CTAs */}
           <div className="hidden md:flex items-center gap-3">
             <a
-              href="/login"
+              href="/login" onClick={navigateTo('/login')}
               className="liquid-glass text-white text-sm font-medium px-4 py-2.5 rounded-full hover:bg-white/5 transition-colors"
             >
               Log in
             </a>
             <a
-              href="/login"
+              href="/login" onClick={navigateTo('/login')}
               className="bg-white text-black text-sm font-medium px-4 py-2.5 rounded-full hover:bg-white/90 transition-colors"
             >
               Begin Now
@@ -240,13 +253,13 @@ export default function LandingPage() {
             ))}
             <div className="flex gap-2 mt-2 pt-3 border-t border-white/10">
               <a
-                href="/login"
+                href="/login" onClick={navigateTo('/login')}
                 className="flex-1 liquid-glass text-white text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/5 transition-colors"
               >
                 Log in
               </a>
               <a
-                href="/login"
+                href="/login" onClick={navigateTo('/login')}
                 className="flex-1 bg-white text-black text-sm font-medium px-4 py-2.5 rounded-full text-center hover:bg-white/90 transition-colors"
               >
                 Begin Now
@@ -271,7 +284,7 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <a
-              href="/login"
+              href="/login" onClick={navigateTo('/login')}
               className="bg-white text-black text-sm sm:text-base font-medium px-6 sm:px-7 py-3 rounded-full hover:bg-white/90 transition-colors"
             >
               Start Today
