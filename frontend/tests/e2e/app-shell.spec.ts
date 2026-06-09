@@ -95,21 +95,18 @@ test.describe("app shell", () => {
     await page.goto("/onboarding/live");
 
     await expect(page.getByRole("heading", { name: "Live Conversation" })).toBeVisible();
-    await expect(page.getByText("Agent is listening")).toBeVisible();
     await expect(page.getByText("Trusted friend")).toBeVisible();
 
-    await page.getByRole("button", { name: "Review what I said" }).click();
+    await page.getByRole("button", { name: "Review what I captured" }).click();
     await expect(page).toHaveURL(/\/onboarding\/live$/);
     const peopleDialog = page.getByRole("dialog", {
       name: "Review the important people in your life",
     });
     await expect(peopleDialog).toBeVisible();
-    await peopleDialog.getByRole("button", { name: "Edit details" }).click();
-    await expect(peopleDialog.getByLabel("Primary label")).toHaveValue("Trusted friend");
     await peopleDialog.getByRole("button", { name: "Keep these people" }).click();
 
     await expect(page.getByText("Blue folder").first()).toBeVisible();
-    await page.getByRole("button", { name: "Review what I said" }).click();
+    await page.getByRole("button", { name: "Review what I captured" }).click();
     const assetsDialog = page.getByRole("dialog", {
       name: "Review your assets and clues",
     });
@@ -137,7 +134,7 @@ test.describe("app shell", () => {
     await page.goto("/onboarding/legacy");
     await page.waitForURL(/\/onboarding\/live\?step=legacy$/);
     await expect(page.getByText("Blue folder").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Review what I said" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review what I captured" })).toBeVisible();
   });
 
   test("onboarding summary edits stay in-place and back returns to live wrap-up", async ({ page }) => {

@@ -6,19 +6,16 @@ import {
   Check,
   ChevronLeft,
   CircleCheck,
-  FileText,
   Flower2,
   Folder,
   Home,
   Image as ImageIcon,
-  Pencil,
   Send,
   Sparkles,
   User,
   Users,
   X,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import {
   agentOnboardingTurn,
   type AgentTurnMessage,
@@ -36,11 +33,6 @@ type ConversationMessage = {
   icon?: "flower" | "sparkles";
 };
 
-type ExtractChip = {
-  label: string;
-  icon: LucideIcon;
-};
-
 type PeopleRow = { label: string; relationship: string; note: string };
 type AssetRow = { label: string; type: string; detail: string };
 
@@ -52,28 +44,20 @@ function now() {
   return new Date().toLocaleTimeString("en", { hour: "numeric", minute: "2-digit" });
 }
 
-function chipsFromSnapshot(s: StillHereData | null): ExtractChip[] {
-  if (!s) return [];
-  const chips: ExtractChip[] = [];
-  const seen = new Set<string>();
-  const addChip = (label: string, icon: LucideIcon) => {
-    const normalized = label.trim().toLowerCase();
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    chips.push({ label, icon });
-  };
-
-  for (const c of s.contacts ?? [])
-    if (c.name)
-      addChip(c.relationship ? `${c.relationship}: ${c.name}` : c.name, User);
-  for (const a of s.assets ?? [])
-    if (a.title || a.documentsLocation)
-      addChip(a.title || a.documentsLocation, a.documentsLocation && !a.title ? Folder : FileText);
-  return chips;
+function hasCapturedData(s: StillHereData | null): boolean {
+  return Boolean(s?.contacts?.length || s?.assets?.length);
 }
+
+// Words that scope a phrase to a single onboarding topic. "No more contacts" or
+// "that's all my assets" should end that section, not the whole conversation, so
+// they must not force the final review. A genuine global finish ("I'm done") has
+// no topic word; review also still triggers via agent readiness or turn count.
+const TOPIC_WORDS =
+  /\b(contacts?|people|persons?|family|families|friends?|names?|relatives?|assets?|property|properties|homes?|house|houses|documents?|papers?|accounts?|bills?|vehicles?|cars?|insurance)\b/;
 
 function isDonePhrase(text: string) {
   const normalized = text.toLowerCase().replace(/[^\w\s']/g, " ").replace(/\s+/g, " ").trim();
+  if (TOPIC_WORDS.test(normalized)) return false;
   return /\b(i'?m done|i am done|done|finished|that'?s all|that is all|nothing else|no more)\b/.test(
     normalized,
   );
@@ -107,10 +91,8 @@ export default function OnboardingLivePage() {
   ]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [chips, setChips] = useState<ExtractChip[]>([]);
   const [step, setStep] = useState<OnboardingStep>("people");
   const [activeSheet, setActiveSheet] = useState<ReviewSheet | null>(null);
-  const [expandedSheet, setExpandedSheet] = useState<ReviewSheet | null>(null);
   const [snapshot, setSnapshot] = useState<StillHereData | null>(null);
   const [readyToReview, setReadyToReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,13 +131,7 @@ export default function OnboardingLivePage() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
 
-  const status = sending
-    ? "Agent is thinking…"
-    : activeSheet
-      ? "Review together"
-      : step === "wrapUp"
-        ? "Wrap-up"
-        : "Agent is listening";
+
 
   const send = async () => {
     const text = input.trim();
@@ -189,8 +165,6 @@ export default function OnboardingLivePage() {
 
       if (res.snapshot) {
         setSnapshot(res.snapshot);
-        const newChips = chipsFromSnapshot(res.snapshot);
-        if (newChips.length) setChips(newChips);
 
         const shouldReview =
           res.readyToReview || userIsDone || userTurnCount >= REVIEW_TURN_THRESHOLD;
@@ -221,12 +195,10 @@ export default function OnboardingLivePage() {
 
   const openSheet = (sheet: ReviewSheet) => {
     setActiveSheet(sheet);
-    setExpandedSheet(null);
   };
 
   const closeSheet = () => {
     setActiveSheet(null);
-    setExpandedSheet(null);
   };
 
   const keepSheet = () => {
@@ -235,13 +207,8 @@ export default function OnboardingLivePage() {
     closeSheet();
   };
 
-  const skipSheet = () => {
-    if (activeSheet === "people") setStep("legacy");
-    else if (activeSheet === "assets" && readyToReview) setStep("wrapUp");
-    closeSheet();
-  };
-
   const isInputVisible = !sending && !activeSheet && step !== "wrapUp";
+  const hasCaptured = hasCapturedData(snapshot);
   const reviewSheetTarget: ReviewSheet = snapshot?.assets?.length ? "assets" : "people";
 
   return (
@@ -258,10 +225,6 @@ export default function OnboardingLivePage() {
           </button>
           <div className="live-title">
             <h1>Live Conversation</h1>
-            <p className="live-status">
-              <span className="live-status-dot" aria-hidden="true" />
-              {status}
-            </p>
           </div>
         </header>
 
@@ -277,8 +240,6 @@ export default function OnboardingLivePage() {
             )}
           </div>
 
-          {chips.length ? <ExtractionPanel chips={chips} /> : null}
-
           {step === "wrapUp" ? (
             <div className="live-wrap-note">
               <span className="live-wrap-icon" aria-hidden="true">
@@ -291,8 +252,8 @@ export default function OnboardingLivePage() {
           ) : null}
         </div>
 
-        {sending ? (
-          <div className="live-dock">
+        <div className="live-dock">
+          {sending ? (
             <div className="live-listening">
               <div className="live-wave" aria-hidden="true">
                 {Array.from({ length: 9 }).map((_, index) => (
@@ -301,9 +262,7 @@ export default function OnboardingLivePage() {
               </div>
               <span className="live-listening-text">Processing your message…</span>
             </div>
-          </div>
-        ) : step === "wrapUp" ? (
-          <div className="live-dock">
+          ) : step === "wrapUp" ? (
             <div className="live-dock-actions">
               <button
                 className="live-secondary-action"
@@ -324,49 +283,50 @@ export default function OnboardingLivePage() {
                 Review my plan
               </button>
             </div>
-          </div>
-        ) : isInputVisible ? (
-          <div className="live-dock">
-            {chips.length > 0 && (
-              <button
-                className="live-footer live-footer-secondary"
-                onClick={() => openSheet(reviewSheetTarget)}
-                type="button"
-              >
-                Review what I captured
-              </button>
-            )}
-            <div className="live-inputbar">
-              <input
-                autoFocus
-                className="live-input"
-                disabled={sending}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-                placeholder="Type your answer…"
-                value={input}
-              />
-              <button
-                aria-label="Send"
-                className="live-send"
-                disabled={sending || !input.trim()}
-                onClick={() => void send()}
-                type="button"
-              >
-                <Send size={20} strokeWidth={2.2} />
-              </button>
-            </div>
-            {error && <p className="live-error">{error}</p>}
-          </div>
-        ) : null}
+          ) : isInputVisible ? (
+            <>
+              {hasCaptured && (
+                <button
+                  className="live-footer-secondary"
+                  onClick={() => openSheet(reviewSheetTarget)}
+                  type="button"
+                >
+                  <Sparkles size={16} strokeWidth={2.2} />
+                  Review what I captured
+                </button>
+              )}
+              <div className="live-inputbar">
+                <input
+                  aria-label="Your message"
+                  className="live-input"
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && send()}
+                  placeholder={
+                    step === "people"
+                      ? "Add names, phones, relationships..."
+                      : "Add home, bank details, documents..."
+                  }
+                  type="text"
+                  value={input}
+                />
+                <button
+                  aria-label="Send message"
+                  className="live-send"
+                  onClick={send}
+                  type="button"
+                >
+                  <Send size={20} strokeWidth={2.2} />
+                </button>
+              </div>
+              {error && <p className="live-error">{error}</p>}
+            </>
+          ) : null}
+        </div>
 
         {activeSheet ? (
           <ReviewBottomSheet
-            expanded={expandedSheet === activeSheet}
             onClose={closeSheet}
-            onEdit={() => setExpandedSheet(activeSheet)}
             onKeep={keepSheet}
-            onSkip={skipSheet}
             peopleRows={peopleRowsFromSnapshot(snapshot)}
             assetRows={assetRowsFromSnapshot(snapshot)}
             sheet={activeSheet}
@@ -397,43 +357,15 @@ function ConversationBubble({ message }: { message: ConversationMessage }) {
   );
 }
 
-function ExtractionPanel({ chips }: { chips: ExtractChip[] }) {
-  return (
-    <div className="live-extract">
-      <p className="live-extract-label">
-        <Sparkles size={17} strokeWidth={2.2} />
-        Extracting key details
-      </p>
-      <div className="live-chips">
-        {chips.map((chip) => {
-          const Icon = chip.icon;
-          return (
-            <span className="live-chip" key={chip.label}>
-              <Icon size={17} strokeWidth={2} />
-              {chip.label}
-            </span>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function ReviewBottomSheet({
-  expanded,
   onClose,
-  onEdit,
   onKeep,
-  onSkip,
   peopleRows,
   assetRows,
   sheet,
 }: {
-  expanded: boolean;
   onClose: () => void;
-  onEdit: () => void;
   onKeep: () => void;
-  onSkip: () => void;
   peopleRows: PeopleRow[];
   assetRows: AssetRow[];
   sheet: ReviewSheet;
@@ -518,22 +450,9 @@ function ReviewBottomSheet({
           ) : (
             <p className="review-subtitle">Nothing captured yet. Keep talking and I&apos;ll fill this in.</p>
           )}
-
-          {expanded && rows.length > 0 ? (
-            <div className="onboarding-detail-fields">
-              <p className="review-subtitle">Edit details directly in the app after setup.</p>
-            </div>
-          ) : null}
         </div>
 
         <div className="onboarding-sheet-actions">
-          <button className="review-later" onClick={onSkip} type="button">
-            Skip for now
-          </button>
-          <button className="onboarding-edit-details" onClick={onEdit} type="button">
-            <Pencil size={17} strokeWidth={2.2} />
-            Edit details
-          </button>
           <button className="review-save" onClick={onKeep} type="button">
             <span className="review-save-icon" aria-hidden="true">
               <Check size={17} strokeWidth={3} />
