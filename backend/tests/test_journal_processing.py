@@ -477,6 +477,7 @@ async def test_journal_ai_draft_processor_bypasses_semantic_validator_false_posi
         owner_id="owner_a",
         processing_id="journal_test",
         transient_transcript="Please note this is not legally binding.",
+        owner_context={},
     )
 
     assert draft.title == "Legal boundary note"

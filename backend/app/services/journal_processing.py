@@ -24,6 +24,7 @@ from app.models.stillhere import (
     JournalTextRange,
     ProposalPayload,
     Routine,
+    StillHereSnapshot,
 )
 from app.services import agent_proposals
 from app.services.actors import ActorContext
@@ -40,6 +41,7 @@ from app.services.journal_store import (
     mark_review_ready,
     public_entry,
 )
+from app.services.snapshot_store import load_snapshot
 from app.services.voice.google_stt import GoogleSpeechToTextProvider
 from app.services.voice.storage import build_audio_storage, temp_object_path
 from app.services.voice.types import SpeechToTextProvider, TranscriptionRequest
@@ -66,6 +68,7 @@ class JournalDraftProcessor(Protocol):
         owner_id: str,
         processing_id: str,
         transient_transcript: str,
+        owner_context: dict,
     ) -> JournalDraft:
         ...
 
@@ -77,8 +80,9 @@ class UnavailableJournalDraftProcessor:
         owner_id: str,
         processing_id: str,
         transient_transcript: str,
+        owner_context: dict,
     ) -> JournalDraft:
-        _ = owner_id, processing_id, transient_transcript
+        _ = owner_id, processing_id, transient_transcript, owner_context
         raise RuntimeError("Journal AI processor is not configured")
 
 
@@ -92,17 +96,24 @@ class JournalAiDraftProcessor:
         owner_id: str,
         processing_id: str,
         transient_transcript: str,
+        owner_context: dict,
     ) -> JournalDraft:
         last_error: Exception | None = None
+        owner_context_ids = _owner_context_ids(owner_context)
         for _attempt in range(2):
             try:
                 result = await self.ai_processor.process_transient_transcript(
                     owner_id=owner_id,
                     processing_id=processing_id,
                     transient_transcript=transient_transcript,
-                    owner_context={},
+                    owner_context=owner_context,
                 )
                 normalize_journal_processing_result(result)
+                validate_journal_processing_result(
+                    transient_transcript,
+                    result,
+                    owner_context_ids=owner_context_ids,
+                )
                 return await _journal_draft_from_ai_result(
                     owner_id=owner_id,
                     journal_entry_id=processing_id,
@@ -201,11 +212,13 @@ async def process_journal_recording(
             raise RuntimeError("empty_transcript")
 
         processor = draft_processor or build_journal_draft_processor()
+        owner_context = _owner_context_from_snapshot(await load_snapshot(user_id))
         _t2 = time.perf_counter()
         draft = await processor.process_transient_transcript(
             owner_id=user_id,
             processing_id=processing_id,
             transient_transcript=transient_transcript,
+            owner_context=owner_context,
         )
         logger.info(
             "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
@@ -285,6 +298,8 @@ def build_journal_draft_processor() -> JournalDraftProcessor:
 def validate_journal_processing_result(
     transient_transcript: str,
     result: JournalProcessingResult,
+    *,
+    owner_context_ids: set[str] = frozenset(),
 ) -> None:
     paragraphs = {paragraph.id: paragraph.text for paragraph in result.paragraphs}
     annotation_ids = {annotation.id for annotation in result.annotations}
@@ -303,6 +318,8 @@ def validate_journal_processing_result(
         "setup record has been created",
     )
     for claim in forbidden_claims:
+        if claim == "legally binding" and "not legally binding" in serialized:
+            continue
         if claim in serialized:
             raise ValueError(f"forbidden journal claim: {claim}")
 
@@ -318,6 +335,12 @@ def validate_journal_processing_result(
             raise ValueError("annotation references a missing proposal draft")
 
     for proposal in result.proposalDrafts:
+        if proposal.resolution == "match" and not proposal.matchedRecordId:
+            raise ValueError("match resolution requires matchedRecordId")
+        if proposal.resolution == "ambiguous" and not proposal.candidateIds:
+            raise ValueError("ambiguous resolution requires candidateIds")
+        if proposal.matchedRecordId and proposal.matchedRecordId not in owner_context_ids:
+            raise ValueError("matchedRecordId not in owner context")
         if proposal.annotationId not in annotation_ids:
             raise ValueError("proposal references a missing annotation")
         if proposal.kind == "routine" and proposal.routine is None:
@@ -443,9 +466,52 @@ def _agent_proposal_from_journal_draft(proposal: JournalAiSetupProposalDraft) ->
         title=proposal.title,
         reviewPayload=payload,
         confidence=proposal.confidence,
+        resolution=proposal.resolution,
+        matchedRecordId=proposal.matchedRecordId,
+        candidateIds=list(proposal.candidateIds),
         similarityHints=[],
         redactionNotes=["Draft created from a reviewed Journal annotation."],
     )
+
+
+def _owner_context_from_snapshot(snapshot: StillHereSnapshot) -> dict[str, list[dict[str, str]]]:
+    return {
+        "contacts": [
+            {
+                "id": contact.id,
+                "name": contact.name,
+                "relationship": contact.relationship,
+            }
+            for contact in snapshot.contacts
+        ],
+        "assets": [
+            {
+                "id": asset.id,
+                "title": asset.title,
+                "type": asset.type,
+                "address": asset.address,
+            }
+            for asset in snapshot.assets
+        ],
+        "routines": [
+            {
+                "id": routine.id,
+                "title": routine.title,
+                "recipient": routine.recipient,
+            }
+            for routine in snapshot.routines
+        ],
+    }
+
+
+def _owner_context_ids(owner_context: dict) -> set[str]:
+    ids: set[str] = set()
+    for collection_name in ("contacts", "assets", "routines"):
+        for item in owner_context.get(collection_name, []):
+            item_id = item.get("id") if isinstance(item, dict) else None
+            if item_id:
+                ids.add(str(item_id))
+    return ids
 
 
 def _validate_mime_type(mime_type: str) -> None:

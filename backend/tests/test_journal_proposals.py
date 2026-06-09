@@ -113,6 +113,7 @@ async def test_journal_ai_draft_creates_source_linked_agent_proposals(fake_db, m
         owner_id="owner_a",
         processing_id="journal_1",
         transient_transcript="owner said a supported but transient transcript",
+        owner_context={},
     )
 
     proposals = fake_db["agent_proposals"].documents
@@ -136,6 +137,7 @@ async def test_proposal_review_updates_linked_journal_annotation(fake_db, monkey
         owner_id="owner_a",
         processing_id="journal_1",
         transient_transcript="transient only",
+        owner_context={},
     )
     now = datetime.now(timezone.utc)
     fake_db["journal_entries"].documents.append(
