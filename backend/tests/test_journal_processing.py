@@ -28,7 +28,15 @@ RAW_CANARY = "RAW_TRANSCRIPT_CANARY call David about the Seattle house"
 
 
 class PolishedDraftProcessor:
-    async def process_transient_transcript(self, *, owner_id: str, processing_id: str, transient_transcript: str):
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context=None,
+    ):
+        _ = owner_context
         assert owner_id == "owner_a"
         assert processing_id.startswith("journal_")
         assert transient_transcript == RAW_CANARY
@@ -46,8 +54,15 @@ class PolishedDraftProcessor:
 
 
 class FailingDraftProcessor:
-    async def process_transient_transcript(self, *, owner_id: str, processing_id: str, transient_transcript: str):
-        _ = owner_id, processing_id, transient_transcript
+    async def process_transient_transcript(
+        self,
+        *,
+        owner_id: str,
+        processing_id: str,
+        transient_transcript: str,
+        owner_context=None,
+    ):
+        _ = owner_id, processing_id, transient_transcript, owner_context
         raise RuntimeError("processor_failed")
 
 
@@ -203,6 +218,23 @@ async def test_processing_failure_deletes_temp_audio_and_marks_failed(fake_db, m
     assert "pendingAudio" not in document
     assert RAW_CANARY not in str(fake_db["journal_entries"].documents)
     assert RAW_CANARY not in str(fake_db["audit_logs"].documents)
+
+
+@pytest.mark.asyncio
+async def test_fake_audio_storage_accepts_caller_supplied_temp_artifact_id():
+    storage = FakeAudioStorage()
+
+    pending = await storage.upload_temp_audio(
+        user_id="owner_a",
+        processing_id="journal_abc",
+        content=b"audio",
+        mime_type="audio/webm",
+        duration_ms=1200,
+        artifact_id="audio_abc",
+    )
+
+    assert pending.tempArtifactId == "audio_abc"
+    assert pending.objectPath.endswith("/audio_abc.webm")
 
 
 @pytest.mark.asyncio

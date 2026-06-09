@@ -36,8 +36,9 @@ class GoogleAudioStorage:
         content: bytes,
         mime_type: str,
         duration_ms: int,
+        artifact_id: str | None = None,
     ) -> JournalPendingAudio:
-        artifact_id = f"audio_{uuid4().hex}"
+        artifact_id = artifact_id or f"audio_{uuid4().hex}"
         object_path = temp_object_path(user_id, processing_id, artifact_id)
         generation = await asyncio.to_thread(self._upload_object, object_path, content, mime_type)
         now = datetime.now(timezone.utc)
@@ -144,13 +145,15 @@ class FakeAudioStorage:
         content: bytes,
         mime_type: str,
         duration_ms: int,
+        artifact_id: str | None = None,
     ) -> JournalPendingAudio:
         if self.fail_upload:
             raise RuntimeError("fake upload failed")
         now = datetime.now(timezone.utc)
+        artifact_id = artifact_id or f"audio_{len(self.uploads) + 1}"
         pending = JournalPendingAudio(
-            tempArtifactId=f"audio_{len(self.uploads) + 1}",
-            objectPath=temp_object_path(user_id, processing_id, f"audio_{len(self.uploads) + 1}"),
+            tempArtifactId=artifact_id,
+            objectPath=temp_object_path(user_id, processing_id, artifact_id),
             generation=str(100 + len(self.uploads)),
             mimeType=mime_type,
             durationMs=duration_ms,
