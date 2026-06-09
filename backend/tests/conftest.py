@@ -206,11 +206,12 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
 
     from app.api import routes
     from app.core import database
-    from app.services import actors, audit, journal_processing, journal_store, liveness, snapshot_store
+    from app.services import actors, activity_monitor, audit, journal_processing, journal_store, liveness, snapshot_store
     from app.services.voice import storage as voice_storage
 
     monkeypatch.setattr(database, "get_database", lambda: db)
     monkeypatch.setattr(actors, "get_database", lambda: db)
+    monkeypatch.setattr(activity_monitor, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(audit, "get_database", lambda: db)
     monkeypatch.setattr(journal_store, "get_database", lambda: db)
     monkeypatch.setattr(journal_processing, "get_database", lambda: db, raising=False)
