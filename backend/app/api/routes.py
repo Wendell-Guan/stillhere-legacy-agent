@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 from uuid import uuid4
+import httpx
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, HTTPException
+
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -187,7 +189,18 @@ async def onboarding_turn(
     snapshot = await load_snapshot(user_id)
     history = [{"role": m.role, "text": m.text} for m in payload.messages]
 
-    reply, added = await run_onboarding_turn(history, snapshot)
+    try:
+        reply, added = await run_onboarding_turn(history, snapshot)
+    except httpx.HTTPStatusError as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Gemini API returned error {e.response.status_code}: {e.response.text}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to process onboarding turn: {str(e)}"
+        )
 
     if added:
         await save_snapshot(user_id, snapshot)
