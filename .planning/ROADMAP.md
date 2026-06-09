@@ -256,36 +256,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 
 Backlog items are tracked separately and may be promoted with `$gsd-review-backlog`.
 
-### Phase 999.1: UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit (BACKLOG)
-
-**Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in Google activity + check-in history panels), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
-**Requirements:** none (backlog item; must_haves derived from the 4 captured items)
-**Plans:** 5 plans in 4 waves
-
-Captured items:
-1. Fix flicker during refresh/switching tabs
-2. Refactor Profile page UI (eliminate extra consent sections, fold in new activity sections)
-3. Language normalization: replace all Chinese characters with English throughout the entire app
-4. Run a full UI audit for the entire project
-
-Plans:
-
-**Wave 1**
-
-- [ ] 999.1-01-PLAN.md — Language normalization: admin page, LANGUAGES constant, language union type + mergeData migration shim
-- [ ] 999.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Google Activity panel + check-in timeline, normalize Profile Google strings
-
-**Wave 2** *(blocked on 999.1-02 — shares profile/page.tsx)*
-
-- [ ] 999.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate) + Profile consumes shared context
-
-**Wave 3** *(blocked on 999.1-01/02/03 — audits final state)*
-
-- [ ] 999.1-04-PLAN.md — 6-pillar UI audit across all routes → scored UI-REVIEW.md + prioritized by-route fix list
-
-**Wave 4** *(blocked on 999.1-04)*
-
-- [ ] 999.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
+_No active backlog items. (Phase 999.1 was promoted to Phase 06.1 on 2026-06-09.)_
 
 ### Phase 03.1: Frontend/backend interface synchronization and readiness contract alignment (INSERTED)
 
@@ -303,3 +274,36 @@ Plans:
 - [x] 03.1-04: Settings and unlock phrase field wiring
 - [x] 03.1-05: Final documentation, contract tests, and E2E verification
 - [x] 03.1-06: UAT gap closure for auth token retest and contact verification UX
+
+### Phase 06.1: UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit (INSERTED)
+
+**Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in Google activity + check-in history panels), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
+**Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
+**Depends on:** Phase 6
+**Status:** Planned (promoted from backlog 999.1 on 2026-06-09)
+**Plans:** 5 plans in 4 waves
+
+Captured items:
+1. Fix flicker during refresh/switching tabs
+2. Refactor Profile page UI (eliminate extra consent sections, fold in new activity sections)
+3. Language normalization: replace all Chinese characters with English throughout the entire app
+4. Run a full UI audit for the entire project
+
+Plans:
+
+**Wave 1**
+
+- [ ] 06.1-01-PLAN.md — Language normalization: admin page, LANGUAGES constant, language union type + mergeData migration shim
+- [ ] 06.1-02-PLAN.md — Profile refactor: remove 2 consent sections, add Google Activity panel + check-in timeline, normalize Profile Google strings
+
+**Wave 2** *(blocked on 06.1-02 — shares profile/page.tsx)*
+
+- [ ] 06.1-03-PLAN.md — Tab-flicker fix: StillHereDataProvider in (main)/layout.tsx (stale-while-revalidate) + Profile consumes shared context
+
+**Wave 3** *(blocked on 06.1-01/02/03 — audits final state)*
+
+- [ ] 06.1-04-PLAN.md — 6-pillar UI audit across all routes → scored UI-REVIEW.md + prioritized by-route fix list
+
+**Wave 4** *(blocked on 06.1-04)*
+
+- [ ] 06.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
