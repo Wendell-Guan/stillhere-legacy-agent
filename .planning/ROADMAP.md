@@ -256,11 +256,17 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 
 Backlog items are tracked separately and may be promoted with `$gsd-review-backlog`.
 
-### Phase 999.1: UI polish — tab flicker fix, Profile page refactor, and full UI audit (BACKLOG)
+### Phase 999.1: UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit (BACKLOG)
 
 **Goal:** [Captured for future planning]
 **Requirements:** TBD
 **Plans:** 0 plans
+
+Captured items:
+1. Fix flicker during refresh/switching tabs
+2. Refactor Profile page UI (eliminate extra consent sections, fold in new activity sections)
+3. Language normalization: replace all Chinese characters with English throughout the entire app
+4. Run a full UI audit for the entire project
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
