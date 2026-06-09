@@ -23,9 +23,6 @@ from app.models.stillhere import (
 from app.services.voice.storage import build_audio_storage
 
 
-FINAL_PROPOSAL_STATUSES = {"confirmed", "edit_confirmed", "ignored"}
-
-
 async def create_processing_entry(user_id: str, *, processing_id: str | None = None) -> JournalEntryRecord:
     db = get_database()
     now = datetime.now(timezone.utc)
@@ -186,13 +183,6 @@ async def save_journal_entry(
     if record.status != "review_ready":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Journal entry is not ready to save.")
 
-    unresolved = await _unresolved_proposal_count(user_id, record.proposalIds)
-    if unresolved:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Resolve all generated suggestions before saving this journal entry.",
-        )
-
     source = record.source
     if request.retainAudioForVoiceCloneCandidate:
         if request.voiceCloneConsentVersion != get_settings().stillhere_voice_consent_version:
@@ -302,18 +292,6 @@ async def _cleanup_durable_audio(user_id: str, entry_id: str, *, audio_storage: 
         await storage.delete_object(artifact.objectPath, generation=artifact.generation)
     result = await db["voice_artifacts"].delete_many({"userId": user_id, "journalEntryId": entry_id})
     return int(getattr(result, "deleted_count", 0))
-
-
-async def _unresolved_proposal_count(user_id: str, proposal_ids: Sequence[str]) -> int:
-    if not proposal_ids:
-        return 0
-    db = get_database()
-    unresolved = 0
-    for proposal_id in proposal_ids:
-        document = await db["agent_proposals"].find_one({"userId": user_id, "id": proposal_id})
-        if document is None or document.get("status") not in FINAL_PROPOSAL_STATUSES:
-            unresolved += 1
-    return unresolved
 
 
 def _to_response(record: JournalEntryRecord) -> JournalEntryResponse:

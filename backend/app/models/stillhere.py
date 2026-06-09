@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient"]
@@ -53,6 +53,7 @@ ProposalStatus = Literal[
 ]
 ProposalReviewAction = Literal["confirm", "edit_confirm", "ignore"]
 ProposalResolution = Literal["new", "match", "ambiguous"]
+JournalDecisionAction = Literal["add", "update", "ignore"]
 JournalEntryStatus = Literal["processing", "review_ready", "saved", "archived", "deleted", "failed"]
 JournalAnnotationType = Literal["asset", "contact", "routine", "hashtag", "entity"]
 JournalAnnotationStatus = Literal[
@@ -405,7 +406,21 @@ class JournalProcessResponse(APIModel):
     proposals: list[AgentProposalRecord] = Field(default_factory=list)
 
 
+class JournalDecision(APIModel):
+    proposalId: str
+    action: JournalDecisionAction
+    editedPayload: ProposalPayload | None = None
+    targetRecordId: str | None = None
+
+    @model_validator(mode="after")
+    def target_required_for_update(self) -> "JournalDecision":
+        if self.action == "update" and not self.targetRecordId:
+            raise ValueError("targetRecordId is required when action is update")
+        return self
+
+
 class JournalSaveRequest(APIModel):
+    decisions: list[JournalDecision] = Field(default_factory=list)
     retainAudioForVoiceCloneCandidate: bool = False
     voiceCloneConsentVersion: str | None = None
 
@@ -414,6 +429,7 @@ class JournalSaveResponse(APIModel):
     ok: bool
     userId: str
     entry: JournalEntryResponse
+    warnings: list[str] = Field(default_factory=list)
 
 
 class JournalCancelResponse(APIModel):

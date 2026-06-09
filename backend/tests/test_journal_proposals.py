@@ -179,7 +179,6 @@ async def test_proposal_review_updates_linked_journal_annotation(fake_db, monkey
 
 
 @pytest.mark.asyncio
-@pytest.mark.xfail(reason="staged-commit save gate removed in plan 06-03", strict=True)
 async def test_journal_save_gate_blocks_unresolved_proposals_and_allows_ignored(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
     now = datetime.now(timezone.utc)
