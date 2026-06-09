@@ -3,10 +3,34 @@
 import { StillHereLogo } from "@/components/StillHereLogo";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { useEffect, useState } from "react";
+import {
+  GoogleAuthProvider,
+  getRedirectResult,
+  signInWithPopup,
+  signInWithRedirect,
+} from "firebase/auth";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
 import { hasCompletedOnboardingForUid } from "@/components/AuthContext";
+
+/** True on any phone / tablet UA — signInWithPopup silently breaks on
+ *  iOS Safari and Android Chrome due to storage-partitioned environments. */
+function isMobileBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPhone|iPad|iPod|Android|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent,
+  );
+}
+
+function buildGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  provider.addScope("https://www.googleapis.com/auth/calendar.readonly");
+  provider.addScope("https://www.googleapis.com/auth/fitness.activity.read");
+  provider.addScope("https://www.googleapis.com/auth/gmail.metadata");
+  provider.addScope("https://www.googleapis.com/auth/drive.metadata.readonly");
+  provider.addScope("https://www.googleapis.com/auth/photoslibrary.readonly");
+  return provider;
+}
 
 function GoogleIcon() {
   return (
@@ -41,6 +65,25 @@ export default function LoginPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSigningIn, setIsSigningIn] = useState(false);
 
+  // After a mobile signInWithRedirect, Firebase lands back here.
+  // getRedirectResult() picks up the pending credential and signs the user in.
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) return;
+
+    getRedirectResult(auth)
+      .then((result) => {
+        if (!result?.user) return; // no pending redirect — normal page load
+        setIsSigningIn(true);
+        router.replace(
+          hasCompletedOnboardingForUid(result.user.uid) ? "/home" : "/onboarding/live",
+        );
+      })
+      .catch((error: unknown) => {
+        console.error("Redirect sign-in result error:", error);
+        setAuthError("Google sign-in failed. Please try again.");
+      });
+  }, [router]);
+
   const handleGoogleSignIn = async () => {
     setAuthError(null);
 
@@ -49,26 +92,32 @@ export default function LoginPage() {
       return;
     }
 
+    const provider = buildGoogleProvider();
+
     try {
       setIsSigningIn(true);
-      const provider = new GoogleAuthProvider();
-      provider.addScope("https://www.googleapis.com/auth/calendar.readonly");
-      provider.addScope("https://www.googleapis.com/auth/fitness.activity.read");
-      provider.addScope("https://www.googleapis.com/auth/gmail.metadata");
-      provider.addScope("https://www.googleapis.com/auth/drive.metadata.readonly");
-      provider.addScope("https://www.googleapis.com/auth/photoslibrary.readonly");
+
+      if (isMobileBrowser()) {
+        // Mobile: signInWithPopup silently fails on iOS Safari / Android Chrome
+        // due to storage partitioning (ITP). Use redirect flow instead;
+        // the result is handled by the getRedirectResult() useEffect above.
+        await signInWithRedirect(auth, provider);
+        // Page navigates away — nothing below this runs.
+        return;
+      }
+
+      // Desktop: popup works fine and returns immediately.
       const credential = await signInWithPopup(auth, provider);
       router.replace(
         hasCompletedOnboardingForUid(credential.user.uid) ? "/home" : "/onboarding/live",
       );
     } catch (error) {
-      console.error("Google sign in failed:", error);
+      console.error("Google sign-in failed:", error);
       setAuthError("Google sign-in failed. Please try again or use email.");
-    } finally {
       setIsSigningIn(false);
     }
   };
-  
+
   return (
     <main className="login-page">
       <section className="login-artboard" aria-label="StillHere welcome sign in">
@@ -104,7 +153,11 @@ export default function LoginPage() {
             <span>{isSigningIn ? "Signing in..." : "Continue with Google"}</span>
           </button>
 
-          <button onClick={() => router.push("/login/email")} className="email-button" type="button">
+          <button
+            className="email-button"
+            onClick={() => router.push("/login/email")}
+            type="button"
+          >
             Sign in with Email
           </button>
 
