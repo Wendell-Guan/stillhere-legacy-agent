@@ -1,6 +1,7 @@
 import pytest
 
 from app.models.stillhere import Asset
+from app.services.journal_ai.prompts import JOURNAL_AGENT_INSTRUCTION
 from app.services.journal_ai.schemas import (
     JournalAiAnnotationDraft,
     JournalAiParagraph,
@@ -89,6 +90,57 @@ def test_journal_ai_output_schema_avoids_vertex_exclusive_minimum():
     schema = JournalProcessingResult.model_json_schema()
 
     assert not _contains_schema_key(schema, "exclusiveMinimum")
+
+
+def test_journal_ai_resolution_fields_have_defaults_and_schema_support():
+    new_proposal = JournalAiSetupProposalDraft(
+        tempId="proposal_asset",
+        kind="asset",
+        title="House documents",
+        annotationId="ann_asset",
+        asset=Asset(id="asset_house_documents", type="Real Estate", title="House documents"),
+    )
+    matched_proposal = JournalAiSetupProposalDraft(
+        tempId="proposal_asset_match",
+        kind="asset",
+        title="House documents",
+        annotationId="ann_asset",
+        resolution="match",
+        matchedRecordId="asset_existing",
+        asset=Asset(id="asset_house_documents", type="Real Estate", title="House documents"),
+    )
+    ambiguous_proposal = JournalAiSetupProposalDraft(
+        tempId="proposal_asset_ambiguous",
+        kind="asset",
+        title="House documents",
+        annotationId="ann_asset",
+        resolution="ambiguous",
+        candidateIds=["asset_house", "asset_cabin"],
+        asset=Asset(id="asset_house_documents", type="Real Estate", title="House documents"),
+    )
+
+    assert new_proposal.resolution == "new"
+    assert new_proposal.matchedRecordId is None
+    assert new_proposal.candidateIds == []
+    assert matched_proposal.resolution == "match"
+    assert matched_proposal.matchedRecordId == "asset_existing"
+    assert ambiguous_proposal.resolution == "ambiguous"
+    assert ambiguous_proposal.candidateIds == ["asset_house", "asset_cabin"]
+
+    schema = JournalProcessingResult.model_json_schema()
+    assert "resolution" in str(schema)
+    assert "matchedRecordId" in str(schema)
+    assert "candidateIds" in str(schema)
+
+
+def test_journal_prompt_instructs_resolution_and_pii_boundary():
+    instruction = JOURNAL_AGENT_INSTRUCTION.lower()
+
+    assert "resolution" in instruction
+    assert "matchedrecordid" in instruction
+    assert "candidateids" in instruction
+    assert "access details" in instruction
+    assert "seed phrases" in instruction
 
 
 def test_routine_eval_requires_full_routine_contract():
