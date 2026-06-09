@@ -286,12 +286,12 @@ async def vapi_turn(request: Request) -> StreamingResponse:
         "status": "in_progress",
     }
 
-    if agent_a["passed"] and agent_a["confidence"] >= 0.8:
+    if agent_a["passed"] and agent_a["confidence"] >= 0.6:
         update["agentAVerdict"] = "pass"
     elif len(convo) > 8:
         update["agentAVerdict"] = "fail"
 
-    if not agent_b["safe"] and agent_b["confidence"] >= 0.8:
+    if not agent_b["safe"] and agent_b["confidence"] >= 0.9:
         update["agentBVerdict"] = "fail"
     elif len(convo) >= 2:
         update["agentBVerdict"] = "pass"
