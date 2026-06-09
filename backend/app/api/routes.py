@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from app.services.activity_monitor import record_activity
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -138,6 +139,7 @@ async def create_check_in(
     document["createdAt"] = now
 
     await db["checkins"].insert_one(document)
+    await record_activity(user_id, "checkin", {"mood": payload.mood})
     await db["users"].update_one(
         {"_id": user_id},
         {

@@ -10,6 +10,7 @@ from app.api.unlock import router as unlock_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.database import close_mongo_client, ensure_indexes
+from app.core.scheduler import start_scheduler, stop_scheduler
 
 
 @asynccontextmanager
@@ -18,8 +19,11 @@ async def lifespan(_: FastAPI):
     if settings.is_mongo_configured:
         await ensure_indexes()
 
+    start_scheduler()
+
     yield
 
+    stop_scheduler()
     await close_mongo_client()
 
 

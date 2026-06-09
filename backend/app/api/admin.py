@@ -245,6 +245,27 @@ async def admin_reset_user_data(
     return {"ok": True, "userId": user_id, "counts": counts}
 
 
+@router.post("/detect-now")
+async def trigger_detection_now(
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Agent 2 detection cycle (useful for demos)."""
+    from app.services.status_detection import run_detection_cycle
+    results = await run_detection_cycle()
+    return {"ok": True, "transitions": results, "count": len(results)}
+
+
+@router.post("/users/{user_id}/detect-now")
+async def trigger_detection_for_user(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Manually trigger Agent 2 for a single user (useful for demos)."""
+    from app.services.status_detection import evaluate_user
+    result = await evaluate_user(user_id)
+    return {"ok": True, "result": result or "no_change"}
+
+
 async def _gather(*coros):
     import asyncio
     return await asyncio.gather(*coros)
