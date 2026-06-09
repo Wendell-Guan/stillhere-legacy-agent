@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Live App](https://img.shields.io/badge/Live%20App-stillhere--ai.vercel.app-a68bf7?style=for-the-badge&logo=vercel&logoColor=white)](https://stillhere-ai.vercel.app)
+[![Live App](https://img.shields.io/badge/🪻%20Live%20App-stillhere--ai.vercel.app-a68bf7?style=for-the-badge&logo=vercel&logoColor=white)](https://stillhere-ai.vercel.app)
 [![Backend API](https://img.shields.io/badge/Backend%20API-Cloud%20Run-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](https://stillhere-backend-576625740548.us-central1.run.app/health)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6aa139?style=for-the-badge)](LICENSE)
 [![Google Cloud Hackathon](https://img.shields.io/badge/Google%20Cloud%20Rapid%20Agent-Hackathon%202026-EA4335?style=for-the-badge&logo=google&logoColor=white)](https://cloud.google.com)
@@ -21,7 +21,7 @@
 
 ---
 
-## The Problem
+## 🪻 The Problem
 
 Every legacy planning tool assumes the hard part is paperwork. It isn't.
 
@@ -31,9 +31,13 @@ No existing system solves this end-to-end. StillHere does.
 
 ---
 
-## System Overview
+## 🪻 The App
 
-<img src="docs/assets/app-mockup.png" alt="StillHere App" width="100%" />
+<img src="docs/assets/product-showcase.png" alt="StillHere App Showcase" width="100%" />
+
+<br/>
+
+<img src="docs/assets/app-mockup.png" alt="StillHere App Screens" width="100%" />
 
 <br/>
 
@@ -49,9 +53,19 @@ User Intent Graph
 └── Safety Gates      → human confirmation required before any execution
 ```
 
+| 🪻 | Feature | Description |
+|----|---------|-------------|
+| 🌿 | **Daily Check-ins** | A warm mood check-in resets your inactivity timer each day |
+| 🎙️ | **Voice Journal** | Speak your memories; Gemini extracts people, wishes, and intentions |
+| 📋 | **Legacy Vault** | Contacts, assets, documents, and last wishes — all in one place |
+| 🤖 | **7 AI Agents** | From status detection to escalation to delivery — fully automated |
+| 📞 | **Voice Calls** | Vapi-powered outbound calls to verify, escalate, and deliver |
+| 💌 | **Email Delivery** | Resend-powered branded legacy emails to your loved ones |
+| 🔐 | **Safe Execution** | Multi-step human verification before any legacy is released |
+
 ---
 
-## Architecture
+## 🪻 Architecture
 
 <img src="docs/assets/architecture.png" alt="StillHere Architecture" width="100%" />
 
@@ -77,7 +91,7 @@ Frontend PWA  ──►  Firebase Auth  ──►  Cloud Run API
 
 ---
 
-## The 7-Agent State Machine
+## 🪻 The 7-Agent State Machine
 
 <img src="docs/assets/demo-flow.png" alt="StillHere Demo Flow" width="100%" />
 
@@ -87,37 +101,37 @@ StillHere implements a **7-agent orchestration layer** on top of Google ADK. Eac
 
 ```
 ACTIVE
-  │  [Agent 2: liveness score drops]
+  │  🪻 Agent 2: liveness score drops
   ▼
 CHECKIN_MISSED ──► L2: Email reminder (48h cooldown)
-  │  [Agent 2: sustained inactivity]
+  │  🪻 Agent 2: sustained inactivity
   ▼
 AT_RISK ──────────► L3: Email + phone call to owner
-  │  [Agent 2: no response]
+  │  🪻 Agent 2: no response
   ▼
 UNRESPONSIVE ─────► L4: Email + call to emergency contact
-  │  [Agent 2: threshold crossed]
+  │  🪻 Agent 2: threshold crossed
   ▼
 VERIFYING ────────► L5: Agent 6 calls all death_verifier contacts via Vapi
-  │  [Agent 6: confirmation ≥ 0.7]
+  │  🪻 Agent 6: confirmation ≥ 0.7
   ▼
 CONFIRMED_UNAVAILABLE ──► Agent 3 + Agent 4 triggered in parallel
-  │  [Agent 3: Open Sesame — voice verification passed]
+  │  🪻 Agent 3: Open Sesame voice verification passed
   ▼
-LEGACY_EXECUTION_READY ──► Legacy tasks unlocked, delivered, archived
+LEGACY_EXECUTION_READY ──► Legacy tasks unlocked, delivered, archived 🪻
 ```
 
 | # | Agent | Trigger | Technology |
 |---|-------|---------|------------|
-| **1** | **Onboarding Agent** | New user signup | Google ADK · Gemini · Vapi live conversation |
-| **2** | **Status Detection** | Scheduler (hourly) | ADK `LlmAgent` · MongoDB MCP · custom tool closure |
-| **3** | **Open Sesame** | `CONFIRMED_UNAVAILABLE` | Dual Gemini agents · Vapi webhook · coercion detection |
-| **4** | **Legacy Delivery** | Agent 3 pass | Resend · HTML templates · per-contact delivery methods |
-| **5** | **Activity Monitor** | Every API request | FastAPI middleware · login/pageview signals |
-| **6** | **Human Escalation** | `VERIFYING` state | ADK · Vapi outbound · SSE streaming · motor fallback |
-| **7** | **Budget Monitor** | Daily scheduler | ADK · GCP Monitoring API · Vapi cost API · Gemini decision |
+| **1** | 🪻 **Onboarding Agent** | New user signup | Google ADK · Gemini · Vapi live conversation |
+| **2** | 🔍 **Status Detection** | Scheduler (hourly) | ADK `LlmAgent` · MongoDB MCP · custom tool closure |
+| **3** | 🔐 **Open Sesame** | `CONFIRMED_UNAVAILABLE` | Dual Gemini agents · Vapi webhook · coercion detection |
+| **4** | 💌 **Legacy Delivery** | Agent 3 pass | Resend · HTML templates · per-contact delivery methods |
+| **5** | 👁️ **Activity Monitor** | Every API request | FastAPI middleware · login/pageview signals |
+| **6** | 📞 **Human Escalation** | `VERIFYING` state | ADK · Vapi outbound · SSE streaming · motor fallback |
+| **7** | 💰 **Budget Monitor** | Daily scheduler | ADK · GCP Monitoring API · Vapi cost API · Gemini decision |
 
-### MCP Tool Pattern
+### 🪻 MCP Tool Pattern
 
 Every Gemini agent reads MongoDB through the official MCP Server — Gemini sees collections as tools, issues `find` and `aggregate` calls, and reasons over live data without pre-computed summaries:
 
@@ -134,32 +148,32 @@ async with mongo_mcp() as mcp:
 
 ---
 
-## Signal Sources
+## 🪻 Signal Sources
 
 Agent 2 doesn't rely on a single signal. It aggregates across multiple dimensions before deciding to escalate:
 
-- **Daily check-ins** — explicit mood-based heartbeat
-- **Voice journal activity** — passive engagement signal  
-- **App logins & page views** — middleware-tracked session events
-- **Google signals** — Calendar, Gmail, Drive, Fit, Photos (OAuth-connected)
+- 🪻 **Daily check-ins** — explicit mood-based heartbeat
+- 🎙️ **Voice journal activity** — passive engagement signal
+- 📱 **App logins & page views** — middleware-tracked session events
+- 🔗 **Google signals** — Calendar, Gmail, Drive, Fit, Photos (OAuth-connected)
 
 Only when all signals go dark — across all sources, across the configured threshold — does the state machine advance.
 
 ---
 
-## Safety Design
+## 🪻 Safety Design
 
 StillHere is built around the principle that **false positives are catastrophic**. Every escalation gate includes deliberate friction:
 
-- **Cooldown windows** — L2 (48h), L3/L4 (72h) — no alert spam
-- **Multi-source liveness scoring** — one missed check-in never triggers escalation
-- **Human confirmation gate** — Agent 6 requires ≥ 0.7 confidence from a live phone conversation before advancing state
-- **Dual-agent verification** — Agent 3 runs identity verification (Agent A) and coercion/injection detection (Agent B) in parallel before any legacy unlock
-- **Audit trail** — every state transition, agent decision, and tool call is logged to `audit_logs` with evidence arrays
+- 🪻 **Cooldown windows** — L2 (48h), L3/L4 (72h) — no alert spam
+- 🔍 **Multi-source liveness scoring** — one missed check-in never triggers escalation
+- 📞 **Human confirmation gate** — Agent 6 requires ≥ 0.7 confidence from a live phone conversation before advancing state
+- 🔐 **Dual-agent verification** — Agent 3 runs identity verification (Agent A) and coercion/injection detection (Agent B) in parallel before any legacy unlock
+- 📋 **Audit trail** — every state transition, agent decision, and tool call is logged to `audit_logs` with evidence arrays
 
 ---
 
-## Tech Stack
+## 🪻 Tech Stack
 
 <div align="center">
 
@@ -193,16 +207,16 @@ StillHere is built around the principle that **false positives are catastrophic*
 
 ---
 
-## Live Deployment
+## 🪻 Live Deployment
 
 | | URL |
 |-|-----|
-| 🌐 **Frontend** | [stillhere-ai.vercel.app](https://stillhere-ai.vercel.app) |
+| 🪻 **Frontend** | [stillhere-ai.vercel.app](https://stillhere-ai.vercel.app) |
 | ⚙️ **Backend** | [stillhere-backend-576625740548.us-central1.run.app](https://stillhere-backend-576625740548.us-central1.run.app/health) |
 
 ---
 
-## Quick Start
+## 🪻 Quick Start
 
 ```bash
 git clone https://github.com/Wendell-Guan/StillHere.git && cd StillHere
@@ -224,7 +238,7 @@ npm install && npm run dev
 
 ---
 
-## Project Structure
+## 🪻 Project Structure
 
 ```
 StillHere/
@@ -244,23 +258,23 @@ StillHere/
 │   ├── onboarding/                   # Voice-first setup conversation
 │   ├── admin/                        # State control dashboard
 │   └── renew/                        # Subscription renewal page
-├── docs/assets/                      # Design assets
+├── docs/assets/                      # 🪻 Design assets
 └── LICENSE                           # MIT
 ```
 
 ---
 
-## Hackathon Compliance
+## 🪻 Hackathon Compliance
 
 Built for the **Google Cloud Rapid Agent Hackathon 2026**.
 
-- ✅ **Google ADK 2.2** — `LlmAgent` + `McpToolset` + `StdioConnectionParams` (new API)
-- ✅ **MongoDB MCP Server** — `mongodb-mcp-server` npm integrated into all 4 Gemini agents
-- ✅ **Gemini 2.0 Flash** — reasoning, extraction, and decision-making across all agents
-- ✅ **Google Cloud Run** — containerized backend with auto-scaling
-- ✅ **Google Cloud Scheduler** — hourly liveness detection + daily budget monitoring
-- ✅ **Firebase Auth** — production-grade authentication
-- ✅ **MIT License** — OSI-approved open source
+- 🪻 **Google ADK 2.2** — `LlmAgent` + `McpToolset` + `StdioConnectionParams` (new API)
+- 🪻 **MongoDB MCP Server** — `mongodb-mcp-server` npm integrated into all 4 Gemini agents
+- 🪻 **Gemini 2.0 Flash** — reasoning, extraction, and decision-making across all agents
+- 🪻 **Google Cloud Run** — containerized backend with auto-scaling
+- 🪻 **Google Cloud Scheduler** — hourly liveness detection + daily budget monitoring
+- 🪻 **Firebase Auth** — production-grade authentication
+- 🪻 **MIT License** — OSI-approved open source
 
 ---
 
@@ -270,7 +284,7 @@ Built for the **Google Cloud Rapid Agent Hackathon 2026**.
 
 <br/>
 
-*The people you love deserve more than a document.*
+*The people you love deserve more than a document.* 🪻
 *They deserve to still hear from you.*
 
 </div>
