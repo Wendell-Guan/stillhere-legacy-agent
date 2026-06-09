@@ -230,14 +230,16 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
 
     logger.info("Agent 2: %s  %s → %s  (%.0f%%)", user_id, current_state, new_state, confidence * 100)
 
-    # Trigger Agent 3 if we just reached CONFIRMED_UNAVAILABLE
+    # Trigger Agent 3 + Agent 4 if we just reached CONFIRMED_UNAVAILABLE
     if new_state == "CONFIRMED_UNAVAILABLE" and current_state != "CONFIRMED_UNAVAILABLE":
         try:
             from app.api.unlock import create_unlock_sessions_for_user
+            from app.services.email_agent import send_legacy_emails_for_user
             asyncio.create_task(create_unlock_sessions_for_user(user_id))
-            logger.info("Agent 3 triggered for %s", user_id)
+            asyncio.create_task(send_legacy_emails_for_user(user_id))
+            logger.info("Agent 3 + 4 triggered for %s", user_id)
         except Exception as exc:
-            logger.warning("Failed to trigger Agent 3 for %s: %s", user_id, exc)
+            logger.warning("Failed to trigger agents for %s: %s", user_id, exc)
 
     return {"userId": user_id, "previousState": current_state, "newState": new_state, "reason": reason}
 

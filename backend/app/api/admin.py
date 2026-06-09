@@ -129,14 +129,16 @@ async def set_liveness_state(
         "createdAt": now,
     })
 
-    # Trigger Agent 3 when state transitions to CONFIRMED_UNAVAILABLE
+    # Trigger Agent 3 + Agent 4 when state transitions to CONFIRMED_UNAVAILABLE
     if payload.state == "CONFIRMED_UNAVAILABLE" and previous_state != "CONFIRMED_UNAVAILABLE":
         try:
             from app.api.unlock import create_unlock_sessions_for_user
+            from app.services.email_agent import send_legacy_emails_for_user
             import asyncio
             asyncio.create_task(create_unlock_sessions_for_user(user_id))
+            asyncio.create_task(send_legacy_emails_for_user(user_id))
         except Exception:
-            pass  # Non-blocking: don't fail the admin action if unlock init fails
+            pass  # Non-blocking: don't fail the admin action if delivery fails
 
     return SetLivenessStateResponse(
         ok=True,

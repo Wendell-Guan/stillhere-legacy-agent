@@ -87,6 +87,8 @@ class Settings(BaseModel):
     vapi_phone_number_id: str = Field(default_factory=lambda: os.getenv("VAPI_PHONE_NUMBER_ID", ""))
     vapi_assistant_id: str = Field(default_factory=lambda: os.getenv("VAPI_ASSISTANT_ID", ""))
     vapi_webhook_secret: str = Field(default_factory=lambda: os.getenv("VAPI_WEBHOOK_SECRET", ""))
+    resend_api_key: str = Field(default_factory=lambda: os.getenv("RESEND_API_KEY", ""))
+    resend_from_email: str = Field(default_factory=lambda: os.getenv("RESEND_FROM_EMAIL", "StillHere <onboarding@resend.dev>"))
 
     @property
     def is_mongo_configured(self) -> bool:
