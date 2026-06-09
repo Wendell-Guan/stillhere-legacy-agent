@@ -82,21 +82,26 @@ def _routine_proposal(user_id: str = "owner_a", proposal_id: str = "proposal_rou
 
 
 @pytest.mark.asyncio
-async def test_pending_proposal_list_is_owner_scoped(fake_db, monkeypatch):
+async def test_pending_proposal_list_includes_recoverable_validation_failures(fake_db, monkeypatch):
     monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
     ignored = _contact_proposal("owner_a", "proposal_ignored")
     ignored["status"] = "ignored"
+    failed = _contact_proposal("owner_a", "proposal_failed")
+    failed["status"] = "validation_failed"
+    failed["validationReason"] = agent_proposals.SAFE_VALIDATION_REASON
     fake_db["agent_proposals"].documents.extend(
         [
             _contact_proposal("owner_a", "proposal_owner_a"),
             _contact_proposal("owner_b", "proposal_owner_b"),
             ignored,
+            failed,
         ]
     )
 
     proposals = await agent_proposals.list_pending_proposals("owner_a")
 
-    assert [proposal.id for proposal in proposals] == ["proposal_owner_a"]
+    assert [proposal.id for proposal in proposals] == ["proposal_owner_a", "proposal_failed"]
+    assert proposals[1].validationReason == agent_proposals.SAFE_VALIDATION_REASON
 
 
 @pytest.mark.asyncio
@@ -251,4 +256,46 @@ async def test_invalid_payload_sets_validation_failed_and_writes_no_setup(fake_d
 
     assert response.ok is False
     assert response.status == "validation_failed"
+    assert response.warnings == [agent_proposals.SAFE_VALIDATION_REASON]
+    assert response.proposal is not None
+    assert response.proposal.validationReason == agent_proposals.SAFE_VALIDATION_REASON
+    assert (
+        fake_db["agent_proposals"].documents[0]["validationReason"]
+        == agent_proposals.SAFE_VALIDATION_REASON
+    )
     assert fake_db["contacts"].documents == []
+
+
+@pytest.mark.asyncio
+async def test_validation_failed_proposal_can_be_edited_and_confirmed(fake_db, monkeypatch):
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    proposal = _contact_proposal()
+    proposal["status"] = "validation_failed"
+    proposal["validationReason"] = agent_proposals.SAFE_VALIDATION_REASON
+    proposal["reviewPayload"] = {
+        "routine": Routine(id="routine_wrong", title="Wrong").model_dump(mode="json")
+    }
+    fake_db["agent_proposals"].documents.append(proposal)
+
+    response = await agent_proposals.review_agent_proposal(
+        actor=_owner_actor(),
+        proposal_id="proposal_contact",
+        request=ProposalReviewRequest(
+            action="edit_confirm",
+            editedPayload=ProposalPayload(
+                contact=Contact(
+                    id="contact_fixed",
+                    name="Fixed contact",
+                    relationship="Sibling",
+                )
+            ),
+        ),
+        request_id="req_retry",
+    )
+
+    assert response.ok is True
+    assert response.status == "edit_confirmed"
+    assert response.proposal is not None
+    assert response.proposal.validationReason is None
+    assert "validationReason" not in fake_db["agent_proposals"].documents[0]
+    assert fake_db["contacts"].documents[0]["id"] == "contact_fixed"

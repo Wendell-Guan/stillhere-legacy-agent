@@ -12,6 +12,7 @@ import {
 } from "@/components/AppUI";
 import {
   cancelJournalEntry,
+  fetchAgentProposals,
   processJournalRecording,
   saveJournalEntry,
   stillHereErrorMessage,
@@ -267,6 +268,23 @@ export default function NewJournalEntryPage() {
     }
   };
 
+  const refreshActionableProposalsForEntry = async (entryId: string) => {
+    const proposalResponse = await fetchAgentProposals();
+    const scoped = proposalResponse.proposals.filter(
+      (proposal) => proposal.sourceRecordId === entryId,
+    );
+    const scopedById = new Map(scoped.map((proposal) => [proposal.id, proposal]));
+    setProposals((current) => {
+      const merged = current.map((proposal) => scopedById.get(proposal.id) ?? proposal);
+      const knownIds = new Set(merged.map((proposal) => proposal.id));
+      return [
+        ...merged,
+        ...scoped.filter((proposal) => !knownIds.has(proposal.id)),
+      ];
+    });
+    return scoped;
+  };
+
   const handleSave = async () => {
     if (!entry || !canSave) {
       return;
@@ -282,7 +300,29 @@ export default function NewJournalEntryPage() {
       router.push("/journal");
     } catch (error) {
       setFlowState("review_ready");
-      setErrorMessage(stillHereErrorMessage(error));
+      setErrorMessage(
+        stillHereErrorMessage(error) ||
+          "Review the highlighted suggestion, save your edits, or ignore it before saving.",
+      );
+      try {
+        const refreshed = await refreshActionableProposalsForEntry(entry.id);
+        const validationFailed = refreshed.filter(
+          (proposal) => proposal.status === "validation_failed",
+        );
+        if (validationFailed.length > 0) {
+          setStagedDecisions((current) => {
+            const next = { ...current };
+            for (const proposal of validationFailed) {
+              delete next[proposal.id];
+            }
+            return next;
+          });
+          setActiveProposalId(validationFailed[0]?.id ?? null);
+          setIsReviewSheetOpen(true);
+        }
+      } catch {
+        // Keep the original save error visible if proposal refresh fails.
+      }
     }
   };
 
@@ -723,7 +763,9 @@ function ProposalDetailPanel({
   const primaryAction =
     proposal.resolution === "new" || !targetRecordId ? "add" : "update";
   const primaryLabel =
-    primaryAction === "add"
+    proposal.status === "validation_failed"
+      ? "Save corrected suggestion"
+      : primaryAction === "add"
       ? `Add ${proposalNoun(proposal)}`
       : `Update ${candidateDisplayName(targetRecordId, proposal)}`;
 
@@ -739,6 +781,13 @@ function ProposalDetailPanel({
         <span>{proposalResolutionLabel(proposal)}</span>
         {decision ? <strong>{decisionLabel(decision)}</strong> : null}
       </div>
+
+      {proposal.status === "validation_failed" ? (
+        <p className="mb-4 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+          {proposal.validationReason ||
+            "This suggestion needs edits before it can be saved."}
+        </p>
+      ) : null}
 
       {proposal.proposalType === "routine" ? (
         <RoutineFields routine={routine} setRoutine={setRoutine} />
@@ -803,9 +852,11 @@ function ProposalDetailPanel({
         >
           Ignore suggestion
         </AppButton>
-        <AppButton onClick={onKeep} variant="ghost">
-          Keep as journal note
-        </AppButton>
+        {proposal.status !== "validation_failed" ? (
+          <AppButton onClick={onKeep} variant="ghost">
+            Keep as journal note
+          </AppButton>
+        ) : null}
       </div>
     </div>
   );
@@ -926,6 +977,12 @@ function SelectField({
 }
 
 function proposalNeedsReview(proposal: AgentProposal) {
+  if (proposal.status === "validation_failed") {
+    return true;
+  }
+  if (proposal.status !== "pending") {
+    return false;
+  }
   return proposal.resolution === "new" || proposal.resolution === "ambiguous";
 }
 
@@ -940,6 +997,9 @@ function proposalNoun(proposal: AgentProposal) {
 }
 
 function proposalResolutionLabel(proposal: AgentProposal) {
+  if (proposal.status === "validation_failed") {
+    return "Needs edits";
+  }
   if (proposal.resolution === "match") {
     const target = proposal.matchedRecordId
       ? candidateDisplayName(proposal.matchedRecordId, proposal)

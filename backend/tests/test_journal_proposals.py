@@ -373,6 +373,72 @@ async def test_journal_save_add_decision_creates_setup_record(fake_db, monkeypat
 
 
 @pytest.mark.asyncio
+async def test_journal_save_invalid_decision_marks_proposal_recoverable(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
+    fake_db["agent_proposals"].documents.append(
+        _proposal_doc(
+            proposal_id="proposal_contact",
+            proposal_type="contact",
+            review_payload={"contact": {"id": "contact_taylor", "name": "Taylor"}},
+        )
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await journal_store.save_journal_entry(
+            "owner_a",
+            "journal_1",
+            JournalSaveRequest(
+                decisions=[
+                    {
+                        "proposalId": "proposal_contact",
+                        "action": "add",
+                        "editedPayload": {
+                            "routine": {"id": "routine_wrong", "title": "Wrong"}
+                        },
+                    }
+                ]
+            ),
+            audio_storage=FakeAudioStorage(),
+        )
+
+    assert exc.value.status_code == 409
+    assert "Review the highlighted suggestion" in exc.value.detail
+    assert fake_db["journal_entries"].documents[0]["status"] == "review_ready"
+    assert fake_db["contacts"].documents == []
+    proposal = fake_db["agent_proposals"].documents[0]
+    assert proposal["status"] == "validation_failed"
+    assert proposal["validationReason"] == agent_proposals.SAFE_VALIDATION_REASON
+
+    saved = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(
+            decisions=[
+                {
+                    "proposalId": "proposal_contact",
+                    "action": "add",
+                    "editedPayload": {
+                        "contact": {
+                            "id": "contact_taylor",
+                            "name": "Taylor",
+                            "relationship": "Sibling",
+                        }
+                    },
+                }
+            ]
+        ),
+        audio_storage=FakeAudioStorage(),
+    )
+
+    assert saved.status == "saved"
+    assert fake_db["contacts"].documents[0]["id"] == "contact_taylor"
+    assert fake_db["agent_proposals"].documents[0]["status"] == "edit_confirmed"
+    assert "validationReason" not in fake_db["agent_proposals"].documents[0]
+
+
+@pytest.mark.asyncio
 async def test_journal_save_update_decision_modifies_existing_record(fake_db, monkeypatch):
     monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
     monkeypatch.setattr(agent_proposals, "get_database", lambda: fake_db)

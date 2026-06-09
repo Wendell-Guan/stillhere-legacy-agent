@@ -28,6 +28,10 @@ from app.services.actors import ActorContext
 from app.services.audit import record_audit_event
 
 
+ACTIONABLE_PROPOSAL_STATUSES = {"pending", "validation_failed"}
+SAFE_VALIDATION_REASON = "Proposal payload failed backend validation."
+
+
 async def persist_agent_proposals(
     user_id: str,
     extraction: TranscriptExtraction | list[AgentProposalDraft],
@@ -75,7 +79,9 @@ async def persist_agent_proposals(
 
 async def list_pending_proposals(user_id: str) -> list[AgentProposalRecord]:
     db = get_database()
-    cursor = db["agent_proposals"].find({"userId": user_id, "status": "pending"})
+    cursor = db["agent_proposals"].find(
+        {"userId": user_id, "status": {"$in": list(ACTIONABLE_PROPOSAL_STATUSES)}}
+    )
     return [
         AgentProposalRecord.model_validate(document)
         async for document in _aiter(cursor)
@@ -216,7 +222,7 @@ async def _validation_failed_response(
     updated = await _set_proposal_status(
         proposal,
         "validation_failed",
-        {"validationReason": "proposal payload failed backend validation"},
+        {"validationReason": SAFE_VALIDATION_REASON},
     )
     await _sync_journal_annotation_from_review(
         user_id=actor.owner_user_id,
@@ -230,14 +236,14 @@ async def _validation_failed_response(
         request_id=request_id,
         proposal=updated,
         result="validation_failed",
-        reason="proposal payload failed backend validation",
+        reason=SAFE_VALIDATION_REASON,
     )
     return ProposalReviewResponse(
         ok=False,
         userId=actor.owner_user_id,
         proposalId=proposal.id,
         status="validation_failed",
-        warnings=["Proposal payload failed backend validation."],
+        warnings=[SAFE_VALIDATION_REASON],
         proposal=updated,
     )
 
@@ -252,12 +258,17 @@ async def _set_proposal_status(
     update_doc: dict[str, Any] = {"status": new_status, "updatedAt": now}
     if extra_fields:
         update_doc.update(extra_fields)
+    update_operation: dict[str, Any] = {"$set": update_doc}
+    if new_status != "validation_failed":
+        update_operation["$unset"] = {"validationReason": ""}
     await db["agent_proposals"].update_one(
         {"userId": proposal.userId, "id": proposal.id},
-        {"$set": update_doc},
+        update_operation,
     )
     payload = proposal.model_dump(mode="json")
     payload.update(update_doc)
+    if new_status != "validation_failed":
+        payload.pop("validationReason", None)
     return AgentProposalRecord.model_validate(payload)
 
 

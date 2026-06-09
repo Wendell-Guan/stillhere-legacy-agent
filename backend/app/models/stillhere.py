@@ -306,6 +306,7 @@ class AgentProposalRecord(AgentProposalDraft):
     sourceRecordId: str | None = None
     sourceAnnotationId: str | None = None
     sourceExcerpt: str | None = None
+    validationReason: str | None = None
 
 
 class JournalParagraph(APIModel):

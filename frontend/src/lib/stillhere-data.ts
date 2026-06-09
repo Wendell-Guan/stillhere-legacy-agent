@@ -363,6 +363,7 @@ export type AgentProposal = {
   status: "pending" | "shown" | "confirmed" | "edit_confirmed" | "ignored" | "validation_failed";
   sourceRecordId?: string | null;
   sourceAnnotationId?: string | null;
+  validationReason?: string | null;
 };
 
 export type ProposalReviewRequest = {

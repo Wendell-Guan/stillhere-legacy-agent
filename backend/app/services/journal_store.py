@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 
 from app.core.config import get_settings
 from app.core.database import get_database
@@ -187,6 +188,7 @@ async def save_journal_entry(
     if record.status != "review_ready":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Journal entry is not ready to save.")
 
+    await _validate_journal_decisions(user_id, request.decisions)
     warnings = await _apply_journal_decisions(user_id, request.decisions)
 
     source = record.source
@@ -312,12 +314,29 @@ async def _apply_journal_decisions(user_id: str, decisions: Sequence[JournalDeci
     return warnings
 
 
+async def _validate_journal_decisions(user_id: str, decisions: Sequence[JournalDecision]) -> None:
+    for decision in decisions:
+        if decision.action == "ignore":
+            continue
+        proposal = await _load_decision_proposal(user_id, decision.proposalId)
+        if proposal is None:
+            continue
+        review_payload = decision.editedPayload or proposal.reviewPayload
+        try:
+            agent_proposals._validated_setup_item(proposal.proposalType, review_payload)
+        except (ValueError, ValidationError) as exc:
+            await _mark_decision_validation_failed(user_id, proposal)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Review the highlighted suggestion, save your edits, or ignore it before saving.",
+            ) from exc
+
+
 async def _apply_journal_decision(user_id: str, decision: JournalDecision) -> str | None:
     db = get_database()
-    document = await db["agent_proposals"].find_one({"userId": user_id, "id": decision.proposalId})
-    if document is None:
+    proposal = await _load_decision_proposal(user_id, decision.proposalId)
+    if proposal is None:
         return f"Proposal {decision.proposalId} was unavailable; skipped decision."
-    proposal = AgentProposalRecord.model_validate(document)
 
     if decision.action == "ignore":
         updated = await agent_proposals._set_proposal_status(proposal, "ignored")
@@ -383,6 +402,30 @@ async def _apply_journal_decision(user_id: str, decision: JournalDecision) -> st
         agent_proposals._target_route_for_type(proposal.proposalType),
     )
     return warning
+
+
+async def _load_decision_proposal(user_id: str, proposal_id: str) -> AgentProposalRecord | None:
+    document = await get_database()["agent_proposals"].find_one({"userId": user_id, "id": proposal_id})
+    if document is None:
+        return None
+    return AgentProposalRecord.model_validate(document)
+
+
+async def _mark_decision_validation_failed(user_id: str, proposal: AgentProposalRecord) -> None:
+    updated = await agent_proposals._set_proposal_status(
+        proposal,
+        "validation_failed",
+        {"validationReason": agent_proposals.SAFE_VALIDATION_REASON},
+    )
+    await update_annotation_from_proposal_review(
+        user_id,
+        updated.sourceRecordId,
+        updated.sourceAnnotationId,
+        updated.id,
+        updated.status,
+        None,
+        None,
+    )
 
 
 async def _upsert_setup_item(user_id: str, collection_name: str, setup_item: Any, *, now: datetime) -> None:
