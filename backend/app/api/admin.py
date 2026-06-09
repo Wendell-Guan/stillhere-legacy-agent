@@ -129,6 +129,15 @@ async def set_liveness_state(
         "createdAt": now,
     })
 
+    # Trigger Agent 3 when state transitions to CONFIRMED_UNAVAILABLE
+    if payload.state == "CONFIRMED_UNAVAILABLE" and previous_state != "CONFIRMED_UNAVAILABLE":
+        try:
+            from app.api.unlock import create_unlock_sessions_for_user
+            import asyncio
+            asyncio.create_task(create_unlock_sessions_for_user(user_id))
+        except Exception:
+            pass  # Non-blocking: don't fail the admin action if unlock init fails
+
     return SetLivenessStateResponse(
         ok=True,
         userId=user_id,

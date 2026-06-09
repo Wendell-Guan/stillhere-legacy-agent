@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin import router as admin_router
 from app.api.google import router as google_router
 from app.api.intake import router as intake_router
+from app.api.unlock import router as unlock_router
 from app.api.routes import router
 from app.core.config import get_settings
 from app.core.database import close_mongo_client, ensure_indexes
@@ -43,6 +44,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router)
     app.include_router(google_router)
     app.include_router(intake_router)
+    app.include_router(unlock_router)
     return app
 
 
