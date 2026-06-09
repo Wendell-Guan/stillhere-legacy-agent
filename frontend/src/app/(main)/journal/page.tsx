@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Phone, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, Phone, Plus, Trash2, X } from "lucide-react";
 import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
@@ -262,36 +262,42 @@ export default function JournalPage() {
 
                 <label className="block text-sm font-semibold text-[var(--ink)]">
                   Who to call
-                  <select
-                    className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
-                    value={leaveCallForm.contactId}
-                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, contactId: e.target.value }))}
-                  >
-                    <option value="">— select a contact —</option>
-                    {data.contacts.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name || "Unnamed"}{c.relationship ? ` (${c.relationship})` : ""}</option>
-                    ))}
-                  </select>
+                  <div className="relative mt-2">
+                    <select
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      value={leaveCallForm.contactId}
+                      onChange={(e) => setLeaveCallForm((f) => ({ ...f, contactId: e.target.value }))}
+                    >
+                      <option value="">— select a contact —</option>
+                      {data.contacts.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name || "Unnamed"}{c.relationship ? ` (${c.relationship})` : ""}</option>
+                      ))}
+                    </select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
+                  </div>
                 </label>
 
                 <label className="block text-sm font-semibold text-[var(--ink)]">
                   When to deliver
-                  <select
-                    className="mt-2 w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
-                    value={leaveCallForm.when}
-                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, when: e.target.value }))}
-                  >
-                    <option value="Immediate after verification">Right away</option>
-                    <option value="1 day after verification">1 day after</option>
-                    <option value="7 days after verification">1 week after</option>
-                    <option value="30 days after verification">1 month after</option>
-                  </select>
+                  <div className="relative mt-2">
+                    <select
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      value={leaveCallForm.when}
+                      onChange={(e) => setLeaveCallForm((f) => ({ ...f, when: e.target.value }))}
+                    >
+                      <option value="Immediate after verification">Right away</option>
+                      <option value="1 day after verification">1 day after</option>
+                      <option value="7 days after verification">1 week after</option>
+                      <option value="30 days after verification">1 month after</option>
+                    </select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
+                  </div>
                 </label>
 
                 <label className="block text-sm font-semibold text-[var(--ink)]">
                   What to say
                   <textarea
-                    className="mt-2 min-h-[100px] w-full rounded-xl border border-[var(--app-line)] px-3 py-2 text-sm"
+                    className="mt-2 min-h-[100px] w-full resize-none rounded-2xl border border-[var(--app-line)] bg-white px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
                     placeholder="Write your message here…"
                     value={leaveCallForm.message}
                     onChange={(e) => setLeaveCallForm((f) => ({ ...f, message: e.target.value }))}
