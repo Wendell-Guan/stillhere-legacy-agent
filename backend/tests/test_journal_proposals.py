@@ -5,6 +5,7 @@ from fastapi import HTTPException
 
 from app.models.stillhere import (
     Asset,
+    Contact,
     JournalAnnotation,
     JournalEntryRecord,
     JournalParagraph,
@@ -102,6 +103,53 @@ def _source() -> JournalSourceMetadata:
         promptVersion="phase04.test",
         redactionPolicyVersion="redaction.v1",
     )
+
+
+def _proposal_doc(
+    *,
+    proposal_id: str,
+    user_id: str = "owner_a",
+    proposal_type: str = "asset",
+    review_payload: dict | None = None,
+    now: datetime | None = None,
+) -> dict:
+    now = now or datetime.now(timezone.utc)
+    return {
+        "id": proposal_id,
+        "userId": user_id,
+        "source": "voice_journal",
+        "visibility": "owner_private",
+        "proposalType": proposal_type,
+        "title": "Generated setup",
+        "reviewPayload": review_payload
+        or {"asset": {"id": "asset_generated", "title": "House", "type": "Real Estate"}},
+        "confidence": 0.8,
+        "similarityHints": [],
+        "redactionNotes": [],
+        "status": "pending",
+        "schemaVersion": "agent_proposal.v1",
+        "redactionPolicyVersion": "redaction.v1",
+        "createdAt": now,
+        "updatedAt": now,
+        "sourceRecordId": "journal_1",
+        "sourceAnnotationId": "ann_asset",
+    }
+
+
+def _journal_doc_with_proposals(proposal_ids: list[str], *, status: str = "review_ready") -> dict:
+    now = datetime.now(timezone.utc)
+    return JournalEntryRecord(
+        id="journal_1",
+        userId="owner_a",
+        status=status,
+        title="Proposal bearing note",
+        paragraphs=[JournalParagraph(id="p1", text="A polished note.")],
+        annotations=[],
+        source=_source(),
+        proposalIds=proposal_ids,
+        createdAt=now,
+        updatedAt=now,
+    ).model_dump(mode="json")
 
 
 @pytest.mark.asyncio
@@ -290,3 +338,153 @@ async def test_no_proposal_journal_entry_saves_directly(fake_db, monkeypatch):
     )
 
     assert saved.status == "saved"
+
+
+@pytest.mark.asyncio
+async def test_journal_save_add_decision_creates_setup_record(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
+    fake_db["agent_proposals"].documents.append(
+        _proposal_doc(
+            proposal_id="proposal_contact",
+            proposal_type="contact",
+            review_payload={
+                "contact": {
+                    "id": "contact_taylor",
+                    "name": "Taylor",
+                    "relationship": "Sibling",
+                }
+            },
+        )
+    )
+
+    saved = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(decisions=[{"proposalId": "proposal_contact", "action": "add"}]),
+        audio_storage=FakeAudioStorage(),
+    )
+
+    assert saved.status == "saved"
+    assert fake_db["contacts"].documents[0]["id"] == "contact_taylor"
+    assert fake_db["contacts"].documents[0]["name"] == "Taylor"
+    assert fake_db["agent_proposals"].documents[0]["status"] == "confirmed"
+
+
+@pytest.mark.asyncio
+async def test_journal_save_update_decision_modifies_existing_record(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_asset"]))
+    fake_db["assets"].documents.append(
+        {
+            "userId": "owner_a",
+            "id": "asset_existing",
+            "title": "Old title",
+            "type": "Real Estate",
+            "address": "Old address",
+        }
+    )
+    fake_db["agent_proposals"].documents.append(_proposal_doc(proposal_id="proposal_asset"))
+
+    saved = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(
+            decisions=[
+                {
+                    "proposalId": "proposal_asset",
+                    "action": "update",
+                    "targetRecordId": "asset_existing",
+                    "editedPayload": {
+                        "asset": {
+                            "id": "asset_existing",
+                            "title": "Updated house",
+                            "type": "Real Estate",
+                            "address": "Seattle",
+                        }
+                    },
+                }
+            ]
+        ),
+        audio_storage=FakeAudioStorage(),
+    )
+
+    assert saved.status == "saved"
+    assert fake_db["assets"].documents[0]["title"] == "Updated house"
+    assert fake_db["assets"].documents[0]["address"] == "Seattle"
+    assert fake_db["agent_proposals"].documents[0]["status"] == "edit_confirmed"
+
+
+@pytest.mark.asyncio
+async def test_journal_save_update_missing_target_warns_and_adds(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_asset"]))
+    fake_db["agent_proposals"].documents.append(_proposal_doc(proposal_id="proposal_asset"))
+
+    saved, warnings = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(
+            decisions=[
+                {
+                    "proposalId": "proposal_asset",
+                    "action": "update",
+                    "targetRecordId": "asset_missing",
+                }
+            ]
+        ),
+        audio_storage=FakeAudioStorage(),
+        return_warnings=True,
+    )
+
+    assert saved.status == "saved"
+    assert warnings == ["Target asset_missing was unavailable; added a new asset instead."]
+    assert fake_db["assets"].documents[0]["id"] == "asset_generated"
+
+
+@pytest.mark.asyncio
+async def test_journal_save_ignore_decision_writes_no_setup_record(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
+    fake_db["agent_proposals"].documents.append(
+        _proposal_doc(
+            proposal_id="proposal_contact",
+            proposal_type="contact",
+            review_payload={"contact": {"id": "contact_taylor", "name": "Taylor"}},
+        )
+    )
+
+    saved = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(decisions=[{"proposalId": "proposal_contact", "action": "ignore"}]),
+        audio_storage=FakeAudioStorage(),
+    )
+
+    assert saved.status == "saved"
+    assert fake_db["agent_proposals"].documents[0]["status"] == "ignored"
+    assert fake_db["contacts"].documents == []
+
+
+@pytest.mark.asyncio
+async def test_journal_save_without_decisions_writes_no_setup_records(fake_db, monkeypatch):
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+    fake_db["journal_entries"].documents.append(_journal_doc_with_proposals(["proposal_contact"]))
+    fake_db["agent_proposals"].documents.append(
+        _proposal_doc(
+            proposal_id="proposal_contact",
+            proposal_type="contact",
+            review_payload={"contact": {"id": "contact_taylor", "name": "Taylor"}},
+        )
+    )
+
+    saved = await journal_store.save_journal_entry(
+        "owner_a",
+        "journal_1",
+        JournalSaveRequest(),
+        audio_storage=FakeAudioStorage(),
+    )
+
+    assert saved.status == "saved"
+    assert fake_db["contacts"].documents == []
+    assert fake_db["agent_proposals"].documents[0]["status"] == "pending"
