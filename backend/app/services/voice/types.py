@@ -11,6 +11,7 @@ class TranscriptionRequest:
     language_codes: list[str]
     model: str
     timeout_seconds: int
+    content: bytes | None = None
 
 
 @dataclass(frozen=True)

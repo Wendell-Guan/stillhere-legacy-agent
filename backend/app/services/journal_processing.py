@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 from uuid import uuid4
+
+logger = logging.getLogger("app.services.journal_processing")
 
 from fastapi import HTTPException, UploadFile, status
 
@@ -133,6 +137,7 @@ async def process_journal_recording(
     pending_audio = None
     try:
         storage = audio_storage or build_audio_storage()
+        _t0 = time.perf_counter()
         pending_audio = await storage.upload_temp_audio(
             user_id=user_id,
             processing_id=processing_id,
@@ -140,8 +145,15 @@ async def process_journal_recording(
             mime_type=normalized_mime,
             duration_ms=duration_ms,
         )
+        logger.info(
+            "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
+            "gcs_upload",
+            processing_id,
+            (time.perf_counter() - _t0) * 1000,
+        )
         await attach_pending_audio(user_id, entry.id, pending_audio)
         provider = stt_provider or build_stt_provider()
+        _t1 = time.perf_counter()
         transcript = await provider.transcribe_gcs_audio(
             TranscriptionRequest(
                 gcs_uri=_gcs_uri_for_pending_audio(storage, pending_audio.objectPath),
@@ -149,17 +161,31 @@ async def process_journal_recording(
                 language_codes=settings.stillhere_speech_language_codes,
                 model=getattr(provider, "model", settings.stillhere_speech_model),
                 timeout_seconds=settings.journal_stt_timeout_seconds,
+                content=content,
             )
+        )
+        logger.info(
+            "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
+            "stt",
+            processing_id,
+            (time.perf_counter() - _t1) * 1000,
         )
         transient_transcript = transcript.text.strip()
         if not transient_transcript:
             raise RuntimeError("empty_transcript")
 
         processor = draft_processor or build_journal_draft_processor()
+        _t2 = time.perf_counter()
         draft = await processor.process_transient_transcript(
             owner_id=user_id,
             processing_id=processing_id,
             transient_transcript=transient_transcript,
+        )
+        logger.info(
+            "journal_stage stage=%s processing_id=%s elapsed_ms=%.1f",
+            "gemini_draft",
+            processing_id,
+            (time.perf_counter() - _t2) * 1000,
         )
         source = JournalSourceMetadata(
             sttProvider=transcript.provider,
