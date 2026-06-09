@@ -182,6 +182,7 @@ class ProfileSettings(APIModel):
     secretPassphrase: str = ""
     billingApiQuotaStatus: QuotaStatus = "Active"
     voiceCloneConsent: bool = False
+    ownerPhone: str = ""   # user's own phone for L3 reminder call
 
 
 class StillHereSnapshot(APIModel):

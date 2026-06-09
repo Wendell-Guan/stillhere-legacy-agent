@@ -8,6 +8,7 @@ import {
   CreditCard,
   Globe,
   Mic,
+  Phone,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -216,6 +217,28 @@ export default function SettingsPage() {
                 )}
               />
             </button>
+          </div>
+        </AppCard>
+
+        <AppCard>
+          <div className="flex items-start gap-4">
+            <IconBadge icon={Phone} tone="warning" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] font-extrabold leading-5 text-[var(--ink)]">
+                Your phone number
+              </h2>
+              <p className="mt-1 text-[13.5px] leading-5 text-[#6f6880]">
+                StillHere will call you here if you miss check-ins (L3 reminder).
+              </p>
+              <input
+                className="mt-3 w-full rounded-xl border border-[var(--app-line)] bg-white px-3 py-2 text-[15px] text-[var(--ink)] placeholder:text-[#bbb] focus:outline-none focus:ring-2 focus:ring-purple-200"
+                inputMode="tel"
+                placeholder="+1 (555) 000-0000"
+                type="tel"
+                value={settings.ownerPhone ?? ""}
+                onChange={(e) => updateSettings({ ownerPhone: e.target.value })}
+              />
+            </div>
           </div>
         </AppCard>
 

@@ -97,6 +97,7 @@ export const PROFILE_SETTINGS_FIELDS = [
   "secretPassphrase",
   "billingApiQuotaStatus",
   "voiceCloneConsent",
+  "ownerPhone",
 ] as const satisfies readonly (keyof ProfileSettings)[];
 
 export const SNAPSHOT_FIELD_CONTRACT = {
@@ -181,6 +182,7 @@ export const EDITABLE_PROFILE_SETTINGS_FIELDS = [
   "emergencyVerifyAfterDays",
   "voiceCloneConsent",
   "secretPassphrase",
+  "ownerPhone",
 ] as const satisfies readonly (keyof ProfileSettings)[];
 
 export const PROFILE_SETTINGS_STATUS_FIELDS = [

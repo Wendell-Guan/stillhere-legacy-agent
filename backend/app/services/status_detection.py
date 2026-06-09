@@ -230,6 +230,37 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
 
     logger.info("Agent 2: %s  %s → %s  (%.0f%%)", user_id, current_state, new_state, confidence * 100)
 
+    # L2: CHECKIN_MISSED → gentle email to owner
+    _escalated_states = ("CHECKIN_MISSED", "AT_RISK", "UNRESPONSIVE", "VERIFYING",
+                         "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY")
+    if new_state == "CHECKIN_MISSED" and current_state not in _escalated_states:
+        try:
+            from app.services.reminder_agent import send_l2_reminder
+            asyncio.create_task(send_l2_reminder(user_id))
+            logger.info("L2 email reminder queued for %s", user_id)
+        except Exception as exc:
+            logger.warning("L2 reminder failed for %s: %s", user_id, exc)
+
+    # L3: AT_RISK → call + email the owner
+    if new_state == "AT_RISK" and current_state not in ("AT_RISK", "UNRESPONSIVE", "VERIFYING",
+                                                          "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY"):
+        try:
+            from app.services.reminder_agent import send_l3_reminder
+            asyncio.create_task(send_l3_reminder(user_id))
+            logger.info("L3 call+email reminder queued for %s", user_id)
+        except Exception as exc:
+            logger.warning("L3 reminder failed for %s: %s", user_id, exc)
+
+    # L4: UNRESPONSIVE → contact emergency_contact
+    if new_state == "UNRESPONSIVE" and current_state not in ("UNRESPONSIVE", "VERIFYING",
+                                                               "CONFIRMED_UNAVAILABLE", "LEGACY_EXECUTION_READY"):
+        try:
+            from app.services.reminder_agent import send_l4_reminder
+            asyncio.create_task(send_l4_reminder(user_id))
+            logger.info("L4 emergency contact reminder queued for %s", user_id)
+        except Exception as exc:
+            logger.warning("L4 reminder failed for %s: %s", user_id, exc)
+
     # Trigger Human Escalation Agent when we just entered VERIFYING
     if new_state == "VERIFYING" and current_state != "VERIFYING":
         try:

@@ -109,6 +109,7 @@ export type ProfileSettings = {
   secretPassphrase: string;
   billingApiQuotaStatus: "Active" | "Needs setup" | "Paused";
   voiceCloneConsent: boolean;
+  ownerPhone: string;
 };
 
 export type StillHereData = {
@@ -388,6 +389,7 @@ export function createBlankProfileSettings(): ProfileSettings {
     secretPassphrase: "",
     billingApiQuotaStatus: "Active",
     voiceCloneConsent: false,
+    ownerPhone: "",
   };
 }
 
