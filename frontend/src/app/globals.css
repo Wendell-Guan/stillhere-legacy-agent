@@ -4386,3 +4386,75 @@ button {
 body {
   animation: page-enter 0.35s ease-out both;
 }
+
+/* ── Desktop: show login as a centered phone-sized card ── */
+@media (min-width: 561px) {
+  .login-page {
+    background: #fbf1e7;
+    align-items: center;
+  }
+
+  .login-artboard {
+    max-width: 430px;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 640px;
+    background-position: center top;
+    box-shadow: 0 0 80px rgba(69, 45, 26, 0.18);
+  }
+
+  .stillhere-logo {
+    top: 18.4%;
+    height: 48px;
+    width: 54px;
+  }
+
+  .brand-title {
+    top: 28.2%;
+    font-size: 52px;
+  }
+
+  .welcome-copy {
+    top: 41.4%;
+    width: min(84%, 360px);
+  }
+
+  .welcome-copy h2 {
+    font-size: 40px;
+    white-space: normal;
+  }
+
+  .welcome-copy p {
+    font-size: 18px;
+    margin-top: 16px;
+  }
+
+  .login-actions {
+    top: 62.4%;
+    width: min(82%, 360px);
+  }
+
+  .google-button,
+  .email-button {
+    font-size: 17px;
+    height: 60px;
+  }
+
+  .google-icon {
+    height: 32px;
+    width: 32px;
+  }
+
+  .google-button {
+    gap: 16px;
+  }
+
+  .email-button {
+    margin-top: 16px;
+  }
+
+  .forgot-link {
+    font-size: 14px;
+  }
+}
