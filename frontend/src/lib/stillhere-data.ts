@@ -23,7 +23,11 @@ export type StillHereSyncStatus =
 export type ContactRole =
   | "family_member"
   | "emergency_contact"
-  | "legacy_recipient";
+  | "legacy_recipient"
+  | "death_verifier";
+
+export type DeliveryMethod = "phone" | "email";
+export type ExecutorRole = "executor" | "lawyer" | "";
 
 export type Contact = {
   id: string;
@@ -34,6 +38,8 @@ export type Contact = {
   email: string;
   whatsapp: string;
   roles: ContactRole[];
+  deliveryMethods?: DeliveryMethod[];
+  executorRole?: ExecutorRole;
   verified: boolean;
 };
 
@@ -103,6 +109,7 @@ export type ProfileSettings = {
   secretPassphrase: string;
   billingApiQuotaStatus: "Active" | "Needs setup" | "Paused";
   voiceCloneConsent: boolean;
+  ownerPhone: string;
 };
 
 export type StillHereData = {
@@ -400,6 +407,7 @@ export function createBlankProfileSettings(): ProfileSettings {
     secretPassphrase: "",
     billingApiQuotaStatus: "Active",
     voiceCloneConsent: false,
+    ownerPhone: "",
   };
 }
 
@@ -473,10 +481,28 @@ export async function apiRequest<T>(path: string, init?: ApiRequestOptions): Pro
     }
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  let response = await fetch(`${API_BASE_URL}${path}`, {
     ...requestInit,
     headers,
   });
+
+  // If 401, try to force-refresh the Firebase token once and retry
+  if (response.status === 401 && typeof window !== "undefined" && !authToken) {
+    try {
+      const { auth } = await import("@/lib/firebase");
+      const freshToken = await auth?.currentUser?.getIdToken(true);
+      if (freshToken) {
+        sessionStorage.setItem("firebase_id_token", freshToken);
+        headers.set("Authorization", `Bearer ${freshToken}`);
+        response = await fetch(`${API_BASE_URL}${path}`, {
+          ...requestInit,
+          headers,
+        });
+      }
+    } catch {
+      // refresh failed — fall through to error handling below
+    }
+  }
 
   if (!response.ok) {
     let detail = "";
@@ -910,6 +936,8 @@ export function useStillHereData() {
             email: "",
             whatsapp: "",
             roles: ["family_member"],
+            deliveryMethods: ["phone"],
+            executorRole: "",
             verified: false,
           },
         ],

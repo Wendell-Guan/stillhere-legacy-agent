@@ -4,6 +4,7 @@ import httpx
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, HTTPException
 
+from app.services.activity_monitor import record_activity
 
 from app.core.config import get_settings
 from app.core.database import get_database, ping_database
@@ -150,6 +151,7 @@ async def create_check_in(
     document["createdAt"] = now
 
     await db["checkins"].insert_one(document)
+    await record_activity(user_id, "checkin", {"mood": payload.mood})
     await db["users"].update_one(
         {"_id": user_id},
         {
@@ -429,3 +431,25 @@ async def review_agent_proposal(
         request=payload,
         request_id=request_id_from_headers(request.headers),
     )
+
+
+# ── Agent 5: Activity beacon ──────────────────────────────────────────────────
+
+class ActivityPingRequest(APIModel):
+    eventType: str = "app_activity"   # "login" | "page_view" | "app_activity"
+    page: str = ""
+
+@router.post("/api/activity/ping")
+async def activity_ping(
+    payload: ActivityPingRequest,
+    actor: ActorContext = Depends(require_owner_actor),
+) -> dict:
+    """Lightweight beacon called by the frontend on login and page navigation."""
+    throttle = payload.eventType == "app_activity"
+    recorded = await record_activity(
+        actor.owner_user_id,
+        payload.eventType,
+        {"page": payload.page} if payload.page else {},
+        throttle=throttle,
+    )
+    return {"ok": True, "recorded": recorded}

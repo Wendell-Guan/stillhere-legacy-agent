@@ -1671,8 +1671,9 @@ button {
 
 .live-dock-actions {
   display: grid;
-  gap: 12px;
-  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
 }
 
 .live-primary-action,
@@ -1682,12 +1683,13 @@ button {
   cursor: pointer;
   display: inline-flex;
   font-family: var(--font-display), Georgia, serif;
-  font-size: 18px;
-  gap: 9px;
+  font-size: 15px;
+  gap: 6px;
   justify-content: center;
-  min-height: 56px;
-  padding: 14px 12px;
+  min-height: 52px;
+  padding: 12px 8px;
   white-space: nowrap;
+  width: 100%;
 }
 
 .live-primary-action {
@@ -4537,4 +4539,119 @@ button {
   padding: 6px;
   position: relative;
   z-index: 1;
+}
+
+/* ── Landing page: liquid-glass effect ── */
+.liquid-glass {
+  background: rgba(255, 255, 255, 0.01);
+  background-blend-mode: luminosity;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: none;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(255, 255, 255, 0.15) 20%,
+    rgba(255, 255, 255, 0) 40%,
+    rgba(255, 255, 255, 0) 60%,
+    rgba(255, 255, 255, 0.15) 80%,
+    rgba(255, 255, 255, 0.45) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ── Page enter fade-in (fires on every hard navigation) ── */
+@keyframes page-enter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+body {
+  animation: page-enter 0.35s ease-out both;
+}
+
+/* ── Desktop: show login as a centered phone-sized card ── */
+@media (min-width: 561px) {
+  .login-page {
+    background: #fbf1e7;
+    align-items: center;
+  }
+
+  .login-artboard {
+    max-width: 430px;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 640px;
+    background-position: center top;
+    box-shadow: 0 0 80px rgba(69, 45, 26, 0.18);
+  }
+
+  .stillhere-logo {
+    top: 18.4%;
+    height: 48px;
+    width: 54px;
+  }
+
+  .brand-title {
+    top: 28.2%;
+    font-size: 52px;
+  }
+
+  .welcome-copy {
+    top: 41.4%;
+    width: min(84%, 360px);
+  }
+
+  .welcome-copy h2 {
+    font-size: 40px;
+    white-space: normal;
+  }
+
+  .welcome-copy p {
+    font-size: 18px;
+    margin-top: 16px;
+  }
+
+  .login-actions {
+    top: 62.4%;
+    width: min(82%, 360px);
+  }
+
+  .google-button,
+  .email-button {
+    font-size: 17px;
+    height: 60px;
+  }
+
+  .google-icon {
+    height: 32px;
+    width: 32px;
+  }
+
+  .google-button {
+    gap: 16px;
+  }
+
+  .email-button {
+    margin-top: 16px;
+  }
+
+  .forgot-link {
+    font-size: 14px;
+  }
 }

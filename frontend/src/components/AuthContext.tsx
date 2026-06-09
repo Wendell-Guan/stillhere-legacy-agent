@@ -82,15 +82,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
+    // Helper to refresh and store the token
+    const refreshToken = async (currentUser: User) => {
+      const idToken = await currentUser.getIdToken(true);
+      setToken(idToken);
+      sessionStorage.setItem("firebase_id_token", idToken);
+      sessionStorage.setItem("firebase_uid", currentUser.uid);
+      return idToken;
+    };
+
+    let refreshInterval: ReturnType<typeof setInterval> | null = null;
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      // Clear any previous refresh timer
+      if (refreshInterval) clearInterval(refreshInterval);
+
       if (currentUser) {
         setUser(currentUser);
         try {
-          const idToken = await currentUser.getIdToken(true);
-          setToken(idToken);
-          // Keep token updated in sessionStorage for easier non-hook sync
-          sessionStorage.setItem("firebase_id_token", idToken);
-          sessionStorage.setItem("firebase_uid", currentUser.uid);
+          const idToken = await refreshToken(currentUser);
+          // Agent 5: record login event (fire-and-forget)
+          fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? ""}/api/activity/ping`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+            body: JSON.stringify({ eventType: "login", page: window.location.pathname }),
+          }).catch(() => {});
+
+          // Firebase tokens expire after 60 min — refresh every 50 min proactively
+          refreshInterval = setInterval(async () => {
+            try {
+              await refreshToken(currentUser);
+            } catch {
+              // If refresh fails the user will get a 401 on next request
+            }
+          }, 50 * 60 * 1000);
         } catch (error) {
           console.error("Error getting user ID token:", error);
           setToken(null);
@@ -106,7 +131,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (refreshInterval) clearInterval(refreshInterval);
+    };
   }, []);
 
   useEffect(() => {

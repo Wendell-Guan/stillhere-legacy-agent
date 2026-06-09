@@ -164,7 +164,7 @@ export default function ProfilePage() {
       await connectAndSyncGoogle();
       await fetchGoogleSources();
     } catch (e: unknown) {
-      setGoogleError(e instanceof Error ? e.message : "Google 连接失败");
+      setGoogleError(e instanceof Error ? e.message : "Google connection failed.");
     } finally {
       setGoogleSyncing(false);
     }
@@ -276,12 +276,12 @@ export default function ProfilePage() {
         <div className="flex items-center gap-3">
           <span className="text-base">🔗</span>
           <div>
-            <p className="text-sm font-semibold text-[var(--ink)]">授权 Google 活跃信号采集</p>
+            <p className="text-sm font-semibold text-[var(--ink)]">Connect Google Activity</p>
             <p className="text-xs text-[var(--muted)]">Calendar · Fit · Gmail · Drive · Photos</p>
           </div>
         </div>
         <span className="text-xs font-bold text-[var(--accent)]">
-          {googleSyncing ? "同步中…" : "授权 →"}
+          {googleSyncing ? "Syncing…" : "Connect →"}
         </span>
       </button>
 

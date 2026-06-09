@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { BookOpen, Home, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -19,6 +20,20 @@ const navItems: NavItem[] = [
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const lastPinged = useRef<string>("");
+
+  // Agent 5: ping backend on every page navigation (throttled server-side)
+  useEffect(() => {
+    if (lastPinged.current === pathname) return;
+    lastPinged.current = pathname ?? "";
+    const token = sessionStorage.getItem("firebase_id_token") ?? "";
+    if (!token) return;
+    fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? ""}/api/activity/ping`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ eventType: "page_view", page: pathname }),
+    }).catch(() => {});
+  }, [pathname]);
 
   return (
     <div className="app-viewport">

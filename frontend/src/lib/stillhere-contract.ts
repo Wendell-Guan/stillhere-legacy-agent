@@ -97,6 +97,7 @@ export const PROFILE_SETTINGS_FIELDS = [
   "secretPassphrase",
   "billingApiQuotaStatus",
   "voiceCloneConsent",
+  "ownerPhone",
 ] as const satisfies readonly (keyof ProfileSettings)[];
 
 export const SNAPSHOT_FIELD_CONTRACT = {
@@ -114,7 +115,11 @@ export const CONTACT_ROLES = [
   "family_member",
   "emergency_contact",
   "legacy_recipient",
+  "death_verifier",
 ] as const;
+
+export const DELIVERY_METHODS = ["phone", "email"] as const;
+export const EXECUTOR_ROLES = ["", "executor", "lawyer"] as const;
 
 export const ASSET_TYPES = [
   "Real Estate",
@@ -177,6 +182,7 @@ export const EDITABLE_PROFILE_SETTINGS_FIELDS = [
   "emergencyVerifyAfterDays",
   "voiceCloneConsent",
   "secretPassphrase",
+  "ownerPhone",
 ] as const satisfies readonly (keyof ProfileSettings)[];
 
 export const PROFILE_SETTINGS_STATUS_FIELDS = [
