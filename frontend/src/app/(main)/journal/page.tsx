@@ -122,20 +122,20 @@ export default function JournalPage() {
       <CheckInStreak records={checkIns} />
 
       {/* Quick action: leave a call for someone */}
-      <div className="px-4 pt-2 pb-1">
+      <div className="px-4 pt-2 pb-4">
         <button
-          className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-purple-50 px-4 py-3 text-left transition hover:bg-purple-100"
+          className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-white px-4 py-3 text-left shadow-sm transition hover:border-purple-200 hover:bg-purple-50/40"
           onClick={() => { setLeaveCallSaved(false); setShowLeaveCall(true); }}
           type="button"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600">
             <Phone size={16} />
           </span>
           <div>
-            <p className="text-sm font-bold text-purple-900">Leave a call for someone</p>
-            <p className="text-xs text-purple-600">After you're gone, StillHere will call them for you</p>
+            <p className="text-sm font-semibold text-[var(--ink)]">Leave a call for someone</p>
+            <p className="text-xs text-[var(--muted)]">After you're gone, StillHere will call them for you</p>
           </div>
-          <Plus className="ml-auto text-purple-400" size={18} />
+          <Plus className="ml-auto shrink-0 text-purple-300" size={18} />
         </button>
       </div>
 
