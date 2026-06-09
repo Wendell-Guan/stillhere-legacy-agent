@@ -249,12 +249,13 @@ export default function LandingPage() {
             className="text-white text-4xl sm:text-5xl lg:text-6xl font-medium leading-tight tracking-tight mb-4"
             style={{ fontFamily: 'var(--font-display), Georgia, serif' }}
           >
-            Live Better, Feel Whole Every Day
+            Your intentions, honored.
+            <br />Your legacy, delivered.
           </h1>
           <p className="text-white/60 text-sm leading-relaxed mb-7 max-w-md">
-            Take charge of how you feel with a companion built for your journey—build
-            routines, follow your growth, and unlock tailored insights for a steadier,
-            more vibrant life each day.
+            StillHere encodes what matters most to you as pre-authorized tasks — then
+            guards them with AI agents, state-driven verification, and human approval
+            gates until the moment they're truly needed.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <a
