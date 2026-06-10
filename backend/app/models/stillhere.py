@@ -136,6 +136,9 @@ class Routine(APIModel):
     channel: RoutineChannel = "Voice Call"
     actionMessage: str = ""
     useVoiceClone: bool = False
+    # Owner's own recorded voice message (base64 data URL); played to the
+    # recipient instead of TTS when present.
+    voiceNoteDataUrl: str = ""
     status: RoutineStatus = "Draft"
 
 

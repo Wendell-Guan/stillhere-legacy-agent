@@ -97,6 +97,7 @@ export type Routine = {
   channel: "Voice Call" | "WhatsApp" | "SMS" | "Email";
   actionMessage: string;
   useVoiceClone: boolean;
+  voiceNoteDataUrl?: string;
   status: "Active" | "Paused" | "Draft";
 };
 

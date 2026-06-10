@@ -2,14 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Flower2, Mic, Pause, Phone, Play, Plus, Square, Trash2, X } from "lucide-react";
 import { AppButton, AppFab, AppHeader, AppScreen } from "@/components/AppUI";
 import {
   deleteJournalEntry,
   fetchJournalEntries,
   fetchRecentCheckIns,
   stillHereErrorMessage,
+  useStillHereData,
   type CheckInMood,
   type CheckInRecord,
   type JournalEntryListItem,
@@ -68,6 +69,22 @@ function readJournalListCache() {
   return journalListCache?.ownerKey === ownerKey ? journalListCache : null;
 }
 
+type LeaveCallForm = { contactId: string; message: string; when: string };
+type VoiceNoteState = "idle" | "recording" | "ready";
+
+const MAX_VOICE_NOTE_SECONDS = 90;
+
+function voiceNoteMimeType() {
+  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate)) ?? "";
+}
+
+function formatVoiceSeconds(total: number) {
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 export default function JournalPage() {
   const [entries, setEntries] = useState<JournalEntryListItem[]>(
     () => readJournalListCache()?.entries ?? [],
@@ -79,6 +96,121 @@ export default function JournalPage() {
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<JournalEntryListItem | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [showLeaveCall, setShowLeaveCall] = useState(false);
+  const [leaveCallForm, setLeaveCallForm] = useState<LeaveCallForm>({ contactId: "", message: "", when: "Immediate after verification" });
+  const [leaveCallSaved, setLeaveCallSaved] = useState(false);
+  const { addRoutine, data } = useStillHereData();
+
+  // Voice note recording for the leave-a-call modal
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<BlobPart[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [voiceState, setVoiceState] = useState<VoiceNoteState>("idle");
+  const [voiceSeconds, setVoiceSeconds] = useState(0);
+  const [voiceDataUrl, setVoiceDataUrl] = useState<string | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voicePlaying, setVoicePlaying] = useState(false);
+
+  const stopVoiceStream = () => {
+    voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
+    voiceStreamRef.current = null;
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+  };
+
+  const resetVoiceNote = () => {
+    if (voiceRecorderRef.current?.state === "recording") {
+      voiceRecorderRef.current.onstop = null;
+      voiceRecorderRef.current.stop();
+    }
+    stopVoiceStream();
+    voiceAudioRef.current?.pause();
+    setVoiceState("idle");
+    setVoiceSeconds(0);
+    setVoiceDataUrl(null);
+    setVoiceError(null);
+    setVoicePlaying(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopVoiceStream();
+    };
+  }, []);
+
+  const startVoiceRecording = async () => {
+    setVoiceError(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceError("Voice recording is not available in this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = voiceNoteMimeType();
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      voiceChunksRef.current = [];
+      voiceStreamRef.current = stream;
+      voiceRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          voiceChunksRef.current.push(event.data);
+        }
+      };
+      recorder.onstop = () => {
+        stopVoiceStream();
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || mimeType || "audio/webm",
+        });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          setVoiceDataUrl(typeof reader.result === "string" ? reader.result : null);
+          setVoiceState("ready");
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start(1000);
+      setVoiceSeconds(0);
+      setVoiceState("recording");
+      voiceTimerRef.current = window.setInterval(() => {
+        setVoiceSeconds((current) => {
+          const next = current + 1;
+          if (next >= MAX_VOICE_NOTE_SECONDS) {
+            stopVoiceRecording();
+          }
+          return next;
+        });
+      }, 1000);
+    } catch {
+      setVoiceError("StillHere couldn't access your microphone. Please check permissions.");
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    if (voiceRecorderRef.current?.state === "recording") {
+      voiceRecorderRef.current.requestData();
+      voiceRecorderRef.current.stop();
+    }
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+  };
+
+  const toggleVoicePlayback = () => {
+    const audio = voiceAudioRef.current;
+    if (!audio) return;
+    if (voicePlaying) {
+      audio.pause();
+      setVoicePlaying(false);
+    } else {
+      void audio.play();
+      setVoicePlaying(true);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -149,6 +281,24 @@ export default function JournalPage() {
       />
 
       <CheckInStreak records={checkIns} />
+
+      {/* Quick action: leave a call for someone */}
+      <div className="px-4 pt-2 pb-4">
+        <button
+          className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-white px-4 py-3 text-left shadow-sm transition hover:border-purple-200 hover:bg-purple-50/40"
+          onClick={() => { setLeaveCallSaved(false); resetVoiceNote(); setShowLeaveCall(true); }}
+          type="button"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-600">
+            <Phone size={16} />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-[var(--ink)]">Leave a call for someone</p>
+            <p className="text-xs text-[var(--muted)]">After you're gone, StillHere will call them for you</p>
+          </div>
+          <Plus className="ml-auto shrink-0 text-purple-300" size={18} />
+        </button>
+      </div>
 
       <div className="journal-list">
         {loading ? (
@@ -250,6 +400,188 @@ export default function JournalPage() {
       ) : null}
 
       <AppFab href="/journal/new" icon={Plus} label="Create journal entry" />
+
+      {/* Leave a call modal */}
+      {showLeaveCall ? (
+        <div className="app-modal-overlay" role="presentation">
+          <div aria-modal="true" className="app-confirm-dialog max-h-[86dvh] overflow-y-auto" role="dialog" aria-labelledby="leave-call-title">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="leave-call-title" className="text-xl font-bold text-[var(--ink)]">
+                Leave a call for someone
+              </h2>
+              <button aria-label="Close" className="rounded-full p-2 text-gray-400 hover:bg-gray-100" onClick={() => { resetVoiceNote(); setShowLeaveCall(false); }} type="button">
+                <X size={20} />
+              </button>
+            </div>
+
+            {leaveCallSaved ? (
+              <div className="py-4 text-center">
+                <div className="mb-3 text-4xl">✅</div>
+                <p className="font-bold text-[var(--ink)]">Saved!</p>
+                <p className="mt-1 text-sm text-[var(--muted)]">StillHere will make this call when the time comes.</p>
+                <AppButton className="mt-5 w-full" onClick={() => setShowLeaveCall(false)}>Done</AppButton>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-[var(--muted)]">
+                  Choose who should receive a voice call from StillHere after you're gone, then write — or record — what you'd like to say.
+                </p>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  Who to call
+                  <div className="relative mt-2">
+                    <select
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      value={leaveCallForm.contactId}
+                      onChange={(e) => setLeaveCallForm((f) => ({ ...f, contactId: e.target.value }))}
+                    >
+                      <option value="">— select a contact —</option>
+                      {data.contacts.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name || "Unnamed"}{c.relationship ? ` (${c.relationship})` : ""}</option>
+                      ))}
+                    </select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
+                  </div>
+                </label>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  When to deliver
+                  <div className="relative mt-2">
+                    <select
+                      className="w-full appearance-none rounded-2xl border border-[var(--app-line)] bg-white py-3 pl-4 pr-10 text-sm text-[var(--ink)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                      value={leaveCallForm.when}
+                      onChange={(e) => setLeaveCallForm((f) => ({ ...f, when: e.target.value }))}
+                    >
+                      <option value="Immediate after verification">Right away</option>
+                      <option value="1 day after verification">1 day after</option>
+                      <option value="7 days after verification">1 week after</option>
+                      <option value="30 days after verification">1 month after</option>
+                    </select>
+                    <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} />
+                  </div>
+                </label>
+
+                <label className="block text-sm font-semibold text-[var(--ink)]">
+                  What to say
+                  <textarea
+                    className="mt-2 min-h-[100px] w-full resize-none rounded-2xl border border-[var(--app-line)] bg-white px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] transition focus:border-purple-300 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                    placeholder="Write your message here…"
+                    value={leaveCallForm.message}
+                    onChange={(e) => setLeaveCallForm((f) => ({ ...f, message: e.target.value }))}
+                  />
+                </label>
+
+                {/* Voice note: record the message in the owner's own voice */}
+                <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-purple-50/70 via-white to-pink-50/50 p-4">
+                  <div className="flex items-center gap-2">
+                    <Flower2 aria-hidden="true" className="shrink-0 text-purple-400" size={16} />
+                    <p className="text-sm font-semibold text-[var(--ink)]">Or leave it in your own voice</p>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                    Hearing your real voice will mean more than any words on a screen.
+                  </p>
+
+                  {voiceState === "idle" ? (
+                    <button
+                      className="mt-3 inline-flex items-center gap-2 rounded-full border border-purple-200 bg-white px-4 py-2 text-sm font-semibold text-purple-700 shadow-sm transition hover:border-purple-300 hover:bg-purple-50/60"
+                      onClick={startVoiceRecording}
+                      type="button"
+                    >
+                      <Mic size={15} />
+                      Record a voice message
+                    </button>
+                  ) : voiceState === "recording" ? (
+                    <div className="mt-3 flex items-center gap-3">
+                      <button
+                        aria-label="Stop recording"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-500 text-white shadow-md transition hover:bg-purple-600"
+                        onClick={stopVoiceRecording}
+                        type="button"
+                      >
+                        <Square fill="currentColor" size={13} />
+                      </button>
+                      <span aria-hidden="true" className="flex items-end gap-[3px]">
+                        {[14, 22, 11, 19, 13, 23, 15].map((height, index) => (
+                          <span
+                            className="w-[3px] animate-pulse rounded-full bg-purple-400"
+                            key={index}
+                            style={{ height, animationDelay: `${index * 0.13}s` }}
+                          />
+                        ))}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums text-purple-700">
+                        {formatVoiceSeconds(voiceSeconds)}
+                      </span>
+                      <span className="ml-auto text-xs text-[var(--muted)]">Listening…</span>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex items-center gap-3">
+                      <button
+                        aria-label={voicePlaying ? "Pause voice message" : "Play voice message"}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-700 transition hover:bg-purple-200"
+                        onClick={toggleVoicePlayback}
+                        type="button"
+                      >
+                        {voicePlaying ? <Pause size={16} /> : <Play className="ml-0.5" size={16} />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[var(--ink)]">Voice message saved</p>
+                        <p className="text-xs text-[var(--muted)]">{formatVoiceSeconds(voiceSeconds)} · in your own voice</p>
+                      </div>
+                      <button
+                        className="shrink-0 text-xs font-semibold text-[var(--muted)] underline decoration-purple-200 underline-offset-2 transition hover:text-purple-600"
+                        onClick={resetVoiceNote}
+                        type="button"
+                      >
+                        Re-record
+                      </button>
+                      {voiceDataUrl ? (
+                        <audio
+                          onEnded={() => setVoicePlaying(false)}
+                          ref={voiceAudioRef}
+                          src={voiceDataUrl}
+                        />
+                      ) : null}
+                    </div>
+                  )}
+
+                  {voiceError ? (
+                    <p className="mt-2 text-xs font-semibold text-red-600">{voiceError}</p>
+                  ) : null}
+                </div>
+
+                <AppButton
+                  className="w-full"
+                  disabled={
+                    !leaveCallForm.contactId ||
+                    (!leaveCallForm.message.trim() && !voiceDataUrl)
+                  }
+                  onClick={() => {
+                    const contact = data.contacts.find((c) => c.id === leaveCallForm.contactId);
+                    addRoutine({
+                      title: `Call ${contact?.name || "someone"} after I'm gone`,
+                      recipient: contact?.name || "",
+                      recipientContactId: leaveCallForm.contactId,
+                      frequency: "One-time",
+                      dateRule: leaveCallForm.when,
+                      channel: "Voice Call",
+                      actionMessage: leaveCallForm.message,
+                      useVoiceClone: false,
+                      voiceNoteDataUrl: voiceDataUrl ?? "",
+                      status: "Draft",
+                    });
+                    setLeaveCallForm({ contactId: "", message: "", when: "Immediate after verification" });
+                    resetVoiceNote();
+                    setLeaveCallSaved(true);
+                  }}
+                >
+                  Save this call
+                </AppButton>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </AppScreen>
   );
 }
