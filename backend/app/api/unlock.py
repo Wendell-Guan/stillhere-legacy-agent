@@ -10,6 +10,7 @@ Flow:
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 from datetime import datetime, timezone
@@ -18,7 +19,7 @@ from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.core.database import get_database
 from app.models.stillhere import UnlockSession
@@ -234,6 +235,57 @@ async def _sse_stream(text: str):
     yield "data: [DONE]\n\n"
 
 
+# ── Voice note delivery ───────────────────────────────────────────────────────
+
+@router.get("/voice-note/{routine_id}")
+async def get_voice_note(routine_id: str) -> Response:
+    """Serve the owner's recorded voice note from MongoDB as raw audio.
+
+    Vapi fetches this URL as the firstMessage of the voice-note delivery call,
+    so it must be reachable without auth. Routine ids are unguessable.
+    """
+    db = get_database()
+    doc = await db["routines"].find_one({"id": routine_id}) or {}
+    data_url: str = doc.get("voiceNoteDataUrl") or ""
+    if not data_url.startswith("data:"):
+        return Response(status_code=404)
+
+    header, _, payload = data_url.partition(",")
+    media_type = header.removeprefix("data:").split(";")[0] or "audio/wav"
+    try:
+        audio = base64.b64decode(payload)
+    except Exception:
+        return Response(status_code=404)
+    return Response(content=audio, media_type=media_type)
+
+
+async def _deliver_voice_note_call(
+    *,
+    customer_phone: str,
+    customer_name: str,
+    audio_url: str,
+    user_id: str,
+    contact_id: str,
+    routine_id: str,
+) -> None:
+    """Place the second call that plays the owner's own voice, after a short
+    pause so the verification call has time to wrap up."""
+    from app.services.vapi_client import create_voice_note_call
+
+    await asyncio.sleep(25)
+    try:
+        await create_voice_note_call(
+            customer_phone=customer_phone,
+            customer_name=customer_name,
+            audio_url=audio_url,
+            user_id=user_id,
+            contact_id=contact_id,
+            routine_id=routine_id,
+        )
+    except Exception:
+        pass  # Log in production; the text message was already delivered.
+
+
 # ── Main Vapi webhook ─────────────────────────────────────────────────────────
 
 @router.post("/vapi-turn/chat/completions")
@@ -242,6 +294,15 @@ async def vapi_turn(request: Request) -> StreamingResponse:
     body = await request.json()
     messages: list[dict] = body.get("messages", [])
     call_meta: dict = body.get("call", {}).get("metadata", {})
+
+    # Voice-note delivery call: the recording already played as firstMessage.
+    # Whatever the listener says, close gently — there is nothing to verify.
+    if call_meta.get("voiceNoteCall"):
+        reply = (
+            "That was a message your loved one recorded for you, kept safe by "
+            "StillHere. Take care. Goodbye."
+        )
+        return StreamingResponse(_sse_stream(reply), media_type="text/event-stream")
 
     session_id: str = call_meta.get("sessionId", "")
     user_id: str = call_meta.get("userId", "") or "demo_user"   # inbound fallback
@@ -324,19 +385,46 @@ async def vapi_turn(request: Request) -> StreamingResponse:
         )
 
     elif both_passed and not already_unlocked:
-        # Fetch wishes for this contact
+        # Fetch wishes and voice-call routines left for this contact
         wishes = await db["wishes"].find(
             {"userId": user_id, "recipientContactId": contact_id}
         ).to_list(10)
+        routines = await db["routines"].find(
+            {"userId": user_id, "recipientContactId": contact_id, "channel": "Voice Call"}
+        ).to_list(10)
 
-        if wishes:
-            wish_texts = " ... ".join(w.get("message", "") for w in wishes if w.get("message"))
+        message_texts = [w.get("message", "") for w in wishes if w.get("message")]
+        message_texts += [r.get("actionMessage", "") for r in routines if r.get("actionMessage")]
+        voice_routine = next((r for r in routines if r.get("voiceNoteDataUrl")), None)
+
+        if message_texts or voice_routine:
+            spoken = " ... ".join(message_texts)
+            reply = "Identity confirmed. I have a message for you. "
+            if spoken:
+                reply += f"{spoken} ... "
+            if voice_routine:
+                reply += (
+                    "There is one more thing. In a moment, StillHere will call "
+                    "you back, so you can hear this message in their own voice. "
+                )
+                contact_doc = await db["contacts"].find_one(
+                    {"userId": user_id, "id": contact_id}
+                ) or {}
+                phone = (contact_doc.get("phone") or "").strip()
+                if phone:
+                    base_url = str(request.base_url)  # ends with "/"
+                    audio_url = f"{base_url}api/unlock/voice-note/{voice_routine.get('id', '')}"
+                    asyncio.create_task(_deliver_voice_note_call(
+                        customer_phone=phone,
+                        customer_name=contact_name or contact_doc.get("name", ""),
+                        audio_url=audio_url,
+                        user_id=user_id,
+                        contact_id=contact_id,
+                        routine_id=voice_routine.get("id", ""),
+                    ))
+            reply += "This concludes the message. Take care. Goodbye."
+
             wish_ids = [w.get("id", "") for w in wishes]
-            reply = (
-                f"Identity confirmed. I have a message for you. "
-                f"{wish_texts} "
-                f"This concludes the message. Take care. Goodbye."
-            )
             await db["unlock_sessions"].update_one(
                 {"sessionId": session_id},
                 {"$set": {"status": "unlocked", "unlockedWishIds": wish_ids}},

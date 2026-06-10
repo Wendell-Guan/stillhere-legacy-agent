@@ -54,3 +54,50 @@ async def create_outbound_call(
         )
         resp.raise_for_status()
         return resp.json()
+
+
+async def create_voice_note_call(
+    *,
+    customer_phone: str,
+    customer_name: str,
+    audio_url: str,
+    user_id: str,
+    contact_id: str,
+    routine_id: str,
+) -> dict:
+    """Outbound call that opens by playing the owner's own recorded voice.
+
+    Vapi can't play audio mid-call (TTS only), but firstMessage accepts a URL
+    to a containerized audio file — so the recording IS the first message.
+    """
+    settings = get_settings()
+    if not settings.vapi_api_key:
+        raise RuntimeError("VAPI_API_KEY is not configured")
+
+    payload = {
+        "assistantId": settings.vapi_assistant_id,
+        "phoneNumberId": settings.vapi_phone_number_id,
+        "assistantOverrides": {
+            "firstMessage": audio_url,
+            "endCallPhrases": ["goodbye.", "goodbye!", "take care. goodbye", "this concludes"],
+        },
+        "customer": {
+            "number": customer_phone,
+            "name": customer_name,
+        },
+        "metadata": {
+            "userId": user_id,
+            "contactId": contact_id,
+            "routineId": routine_id,
+            "voiceNoteCall": True,
+        },
+    }
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        resp = await client.post(
+            f"{VAPI_BASE}/call/phone",
+            headers={"Authorization": f"Bearer {settings.vapi_api_key}"},
+            json=payload,
+        )
+        resp.raise_for_status()
+        return resp.json()

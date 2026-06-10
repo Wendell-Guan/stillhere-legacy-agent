@@ -85,6 +85,62 @@ function formatVoiceSeconds(total: number) {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+// Vapi's firstMessage only accepts containerized audio (wav/mp3), so the
+// recording is re-encoded to 16 kHz mono PCM WAV before storing. Phone audio
+// is 8 kHz anyway — nothing audible is lost.
+async function blobToWavDataUrl(blob: Blob): Promise<string> {
+  const arrayBuffer = await blob.arrayBuffer();
+  const ctx = new AudioContext();
+  let decoded: AudioBuffer;
+  try {
+    decoded = await ctx.decodeAudioData(arrayBuffer);
+  } finally {
+    void ctx.close();
+  }
+
+  const targetRate = 16000;
+  const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+  const source = offline.createBufferSource();
+  source.buffer = decoded;
+  source.connect(offline.destination);
+  source.start();
+  const rendered = await offline.startRendering();
+  const samples = rendered.getChannelData(0);
+
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeString = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (let i = 0; i < samples.length; i += 1, offset += 2) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+
+  const wavBlob = new Blob([buffer], { type: "audio/wav" });
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () =>
+      typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("WAV encode failed"));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(wavBlob);
+  });
+}
+
 export default function JournalPage() {
   const [entries, setEntries] = useState<JournalEntryListItem[]>(
     () => readJournalListCache()?.entries ?? [],
@@ -165,12 +221,29 @@ export default function JournalPage() {
         const blob = new Blob(voiceChunksRef.current, {
           type: recorder.mimeType || mimeType || "audio/webm",
         });
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setVoiceDataUrl(typeof reader.result === "string" ? reader.result : null);
-          setVoiceState("ready");
-        };
-        reader.readAsDataURL(blob);
+        // Re-encode to WAV so Vapi can play it over the phone. Fall back to
+        // the raw recording if decoding fails — playback in-app still works.
+        void blobToWavDataUrl(blob)
+          .catch(
+            () =>
+              new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () =>
+                  typeof reader.result === "string"
+                    ? resolve(reader.result)
+                    : reject(new Error("encode failed"));
+                reader.onerror = () => reject(reader.error);
+                reader.readAsDataURL(blob);
+              }),
+          )
+          .then((dataUrl) => {
+            setVoiceDataUrl(dataUrl);
+            setVoiceState("ready");
+          })
+          .catch(() => {
+            setVoiceError("Couldn't process the recording. Please try again.");
+            setVoiceState("idle");
+          });
       };
       recorder.start(1000);
       setVoiceSeconds(0);
