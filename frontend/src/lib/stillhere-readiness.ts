@@ -20,6 +20,26 @@ type UseBackendReadinessOptions = {
   autoLoad?: boolean;
 };
 
+type ReadinessCache = {
+  ownerKey: string;
+  report: ReadinessReport;
+};
+
+let cachedReadiness: ReadinessCache | null = null;
+
+function readinessOwnerKey() {
+  if (typeof window === "undefined") {
+    return "server";
+  }
+
+  return window.sessionStorage.getItem("firebase_uid") ?? "local";
+}
+
+function readCachedReadinessReport() {
+  const ownerKey = readinessOwnerKey();
+  return cachedReadiness?.ownerKey === ownerKey ? cachedReadiness.report : null;
+}
+
 function toErrorMessage(error: unknown) {
   const message = stillHereErrorMessage(error);
   return message === "Backend is unavailable"
@@ -31,14 +51,17 @@ export function useBackendReadiness({
   autoLoad = true,
   syncStatus,
 }: UseBackendReadinessOptions = {}): BackendReadinessState {
-  const [report, setReport] = useState<ReadinessReport | null>(null);
+  const initialReport = readCachedReadinessReport();
+  const [report, setReport] = useState<ReadinessReport | null>(
+    () => initialReport,
+  );
   const [status, setStatus] = useState<BackendReadinessStatus>(
-    autoLoad ? "loading" : "unavailable",
+    initialReport ? "ready" : autoLoad ? "loading" : "unavailable",
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const reportRef = useRef<ReadinessReport | null>(null);
+  const reportRef = useRef<ReadinessReport | null>(initialReport);
   const previousSyncStatusRef = useRef<StillHereSyncStatus | undefined>(syncStatus);
 
   const refresh = useCallback(async () => {
@@ -53,6 +76,10 @@ export function useBackendReadiness({
 
     try {
       const nextReport = await fetchReadinessReport();
+      cachedReadiness = {
+        ownerKey: readinessOwnerKey(),
+        report: nextReport,
+      };
       reportRef.current = nextReport;
       setReport(nextReport);
       setStatus("ready");

@@ -50,10 +50,35 @@ function CheckInStreak({ records }: { records: CheckInRecord[] }) {
 
 type LeaveCallForm = { contactId: string; message: string; when: string };
 
+type JournalListCache = {
+  checkIns: CheckInRecord[];
+  entries: JournalEntryListItem[];
+  ownerKey: string;
+};
+
+let journalListCache: JournalListCache | null = null;
+
+function journalOwnerKey() {
+  if (typeof window === "undefined") {
+    return "server";
+  }
+
+  return window.sessionStorage.getItem("firebase_uid") ?? "local";
+}
+
+function readJournalListCache() {
+  const ownerKey = journalOwnerKey();
+  return journalListCache?.ownerKey === ownerKey ? journalListCache : null;
+}
+
 export default function JournalPage() {
-  const [entries, setEntries] = useState<JournalEntryListItem[]>([]);
-  const [checkIns, setCheckIns] = useState<CheckInRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<JournalEntryListItem[]>(
+    () => readJournalListCache()?.entries ?? [],
+  );
+  const [checkIns, setCheckIns] = useState<CheckInRecord[]>(
+    () => readJournalListCache()?.checkIns ?? [],
+  );
+  const [loading, setLoading] = useState(() => !readJournalListCache());
   const [error, setError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<JournalEntryListItem | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -70,14 +95,25 @@ export default function JournalPage() {
           fetchJournalEntries(),
           fetchRecentCheckIns(14),
         ]);
+        const nextCache = {
+          checkIns: checkInRes.records,
+          entries: journalRes.entries,
+          ownerKey: journalOwnerKey(),
+        };
+        journalListCache = nextCache;
+
         if (!cancelled) {
-          setEntries(journalRes.entries);
-          setCheckIns(checkInRes.records);
+          setEntries(nextCache.entries);
+          setCheckIns(nextCache.checkIns);
           setError(null);
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(stillHereErrorMessage(loadError));
+          if (readJournalListCache()) {
+            setError(null);
+          } else {
+            setError(stillHereErrorMessage(loadError));
+          }
         }
       } finally {
         if (!cancelled) {

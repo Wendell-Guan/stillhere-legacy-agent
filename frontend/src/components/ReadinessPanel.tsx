@@ -163,7 +163,11 @@ export function ReadinessPanel({
                 compact ? "text-3xl" : "text-4xl",
               )}
             >
-              {report ? `${report.completionScore}%` : "Unavailable"}
+              {report
+                ? `${report.completionScore}%`
+                : status === "loading"
+                  ? "Loading"
+                  : "Unavailable"}
             </h2>
             <p className="mt-1 text-sm leading-5 text-[var(--muted)]">
               {report
