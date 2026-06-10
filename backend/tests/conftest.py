@@ -204,18 +204,21 @@ def clear_settings_cache() -> Iterator[None]:
 def fake_db(monkeypatch: pytest.MonkeyPatch) -> FakeDatabase:
     db = FakeDatabase()
 
-    from app.api import routes
+    from app.api import admin, routes
     from app.core import database
-    from app.services import actors, activity_monitor, audit, journal_processing, journal_store, liveness, snapshot_store
+    from app.services import actors, activity_monitor, audit, budget_agent, journal_processing, journal_store, liveness, reminder_agent, snapshot_store
     from app.services.voice import storage as voice_storage
 
     monkeypatch.setattr(database, "get_database", lambda: db)
     monkeypatch.setattr(actors, "get_database", lambda: db)
     monkeypatch.setattr(activity_monitor, "get_database", lambda: db, raising=False)
+    monkeypatch.setattr(admin, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(audit, "get_database", lambda: db)
+    monkeypatch.setattr(budget_agent, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(journal_store, "get_database", lambda: db)
     monkeypatch.setattr(journal_processing, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(liveness, "get_database", lambda: db)
+    monkeypatch.setattr(reminder_agent, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(snapshot_store, "get_database", lambda: db)
     monkeypatch.setattr(voice_storage, "get_database", lambda: db, raising=False)
     monkeypatch.setattr(routes, "get_database", lambda: db)
