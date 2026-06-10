@@ -311,6 +311,29 @@ async def get_admin_user_detail(
     )
 
 
+@router.get("/users/{user_id}/budget-snapshot")
+async def get_budget_snapshot(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    db = get_database()
+    doc = await db["budget_snapshots"].find_one(
+        {"userId": user_id}, sort=[("month", -1)]
+    )
+    if not doc:
+        return {"hasData": False}
+
+    return {
+        "hasData": True,
+        "monthlyBudgetUsd": doc.get("monthlyBudgetUsd"),
+        "totalSpentUsd": doc.get("totalSpentUsd"),
+        "budgetUsedPct": doc.get("budgetUsedPct"),
+        "remainingUsd": doc.get("remainingUsd"),
+        "status": doc.get("status"),
+        "updatedAt": doc.get("updatedAt"),
+    }
+
+
 @router.delete("/users/{user_id}/data")
 async def admin_reset_user_data(
     user_id: str,
