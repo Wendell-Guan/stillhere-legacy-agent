@@ -112,6 +112,35 @@ async def recent_audit_logs(user_id: str, limit: int = 20) -> list[AuditLogRecor
     return [_public_audit_record(document) async for document in cursor]
 
 
+async def deterministic_liveness_recommendation(user_id: str) -> dict[str, Any]:
+    """Write-free deterministic liveness recommendation used as a strong prior.
+
+    Computes the recommended soft state (ACTIVE / CHECKIN_MISSED / AT_RISK /
+    UNRESPONSIVE) purely from check-in cadence and the user's configured
+    ``checkInFrequencyDays``. Performs NO writes — Gemini
+    (``status_detection.evaluate_user``) is the sole authoritative writer of
+    ``liveness_state``. Exposed to the status-detection agent as an ADK tool.
+    """
+    liveness_state, _ = await _compute_liveness_state(user_id)
+    return {
+        "recommendedState": liveness_state.state,
+        "riskLevel": liveness_state.riskLevel,
+        "missedWindows": liveness_state.missedWindows,
+        "checkInFrequencyDays": liveness_state.checkInFrequencyDays,
+        "lastCheckInAt": (
+            liveness_state.lastCheckInAt.isoformat()
+            if liveness_state.lastCheckInAt
+            else None
+        ),
+        "nextExpectedCheckInAt": (
+            liveness_state.nextExpectedCheckInAt.isoformat()
+            if liveness_state.nextExpectedCheckInAt
+            else None
+        ),
+        "evidence": list(liveness_state.evidence),
+    }
+
+
 async def simulate_missed_checkin(
     user_id: str,
     *,

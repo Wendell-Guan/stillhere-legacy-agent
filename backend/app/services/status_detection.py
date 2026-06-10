@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.database import get_database
+from app.services.liveness import deterministic_liveness_recommendation
 from app.services.mongo_mcp import mongo_mcp
 
 logger = logging.getLogger(__name__)
@@ -28,35 +29,51 @@ logger = logging.getLogger(__name__)
 STATE_TRANSITION_GUIDE = """
 Liveness state machine for StillHere:
 
-ACTIVE           → CHECKIN_MISSED   : 3+ days without any check-in
-CHECKIN_MISSED   → AT_RISK          : 7+ days without any check-in
-AT_RISK          → UNRESPONSIVE     : 14+ days without any check-in
-UNRESPONSIVE     → VERIFYING        : 21+ days without activity AND no Google signals
-VERIFYING        → CONFIRMED_UNAVAILABLE : 30+ days without activity, verification period elapsed
+The `deterministic_liveness` tool computes a recommended state from the user's
+check-in cadence and their configured check-in frequency (checkInFrequencyDays).
+Treat its `recommendedState` as a STRONG PRIOR for the soft states:
 
-Reverse transitions (user checked in again):
-Any state → ACTIVE : daysSinceLastCheckIn <= 1
+  ACTIVE → CHECKIN_MISSED → AT_RISK → UNRESPONSIVE
+
+Only deviate from the deterministic recommendation when you have explicit
+countervailing evidence — for example recent Google/app activity signals
+(`liveness_signals`, `activity_events`) showing the user is alive despite missed
+check-ins (de-escalate) — and always say why.
+
+Further escalation is conservative and human-gated:
+  UNRESPONSIVE → VERIFYING : only after sustained unresponsiveness with NO soft
+                             activity signals; this triggers human verification.
+  VERIFYING and beyond     : do NOT set here — handled by the verification /
+                             escalation flow.
+
+Reverse transitions (user is active again):
+  Any soft state → ACTIVE : a fresh check-in within the expected window.
 
 Rules:
-- PAUSED / ARCHIVED / CONFIRMED_UNAVAILABLE / LEGACY_EXECUTION_READY: do NOT change.
-- If uncertain, prefer staying in current state over escalating.
-- Google signals (Calendar, Gmail) count as soft liveness evidence.
+- PAUSED / ARCHIVED / CONFIRMED_UNAVAILABLE / LEGACY_EXECUTION_READY / EXECUTING
+  / ESCALATED: do NOT change.
+- If uncertain, prefer staying in the current state over escalating.
+- Respect the user's checkInFrequencyDays — never use fixed absolute day counts.
 """
 
 AGENT_2_INSTRUCTION = f"""You are the StillHere Status Detection Agent (Agent 2).
-Your job: query MongoDB to evaluate a user's liveness and decide if their state should change.
+Your job: decide whether a user's liveness state should change, using the
+deterministic liveness recommendation as a strong prior and soft activity
+signals as countervailing evidence.
 
 {STATE_TRANSITION_GUIDE}
 
 Steps:
-1. Use the `find` MCP tool to read the user's current liveness state from the
+1. Call the `deterministic_liveness` tool to get the recommended state, risk
+   level, missed windows, and the user's checkInFrequencyDays. This is your
+   strong prior.
+2. Use the `find` MCP tool to read the user's current liveness state from the
    `liveness_state` collection (filter: {{"userId": <userId>}}).
-2. Use `find` on `checkins` (filter: {{"userId": <userId>}}, sort by checkedInAt desc, limit 5)
-   to see recent check-ins.
-3. Use `find` on `activity_events` (filter: {{"userId": <userId>}}, sort by recordedAt desc, limit 10)
-   and `liveness_signals` (filter: {{"userId": <userId>}}) for other soft liveness
-   signals, including Google activity (Calendar, Gmail, Fit, etc.) when present.
-4. Calculate how many days since the last check-in.
+3. Use `find` on `checkins` (sort by checkedInAt desc, limit 5) to confirm recent
+   check-ins, and on `activity_events` and `liveness_signals` for soft activity
+   signals (Google Calendar, Gmail, Fit, etc.).
+4. Decide the next state: default to the deterministic `recommendedState`; only
+   deviate with explicit countervailing evidence, and explain why.
 5. Call update_liveness_state with your decision.
 
 Be conservative — only escalate if evidence clearly supports it.
@@ -103,6 +120,10 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
         })
         return f"Decision recorded: {newState} (confidence={confidence:.2f})"
 
+    async def deterministic_liveness() -> dict[str, Any]:
+        """Deterministic liveness recommendation (strong prior). Read-only — performs no writes."""
+        return await deterministic_liveness_recommendation(user_id)
+
     settings = get_settings()
 
     try:
@@ -112,7 +133,7 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
                 model=settings.stillhere_gemini_model or "gemini-2.0-flash",
                 description="Evaluates user liveness state from MongoDB activity data.",
                 instruction=AGENT_2_INSTRUCTION,
-                tools=[mcp, update_liveness_state],
+                tools=[mcp, deterministic_liveness, update_liveness_state],
             )
 
             session_service = InMemorySessionService()
