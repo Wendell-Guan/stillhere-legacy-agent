@@ -37,7 +37,11 @@ async def create_processing_entry(user_id: str, *, processing_id: str | None = N
         createdAt=now,
         updatedAt=now,
     )
-    await db["journal_entries"].insert_one(record.model_dump(mode="json"))
+    # Store datetimes as native datetime objects (BSON dates), not ISO strings.
+    # mode="json" would serialize createdAt to a "...Z" string; on read Pydantic
+    # parses that into a tz-aware datetime while seeded/BSON-date entries read back
+    # tz-naive, which breaks the createdAt sort in list_journal_entries.
+    await db["journal_entries"].insert_one(record.model_dump())
     return record
 
 
@@ -110,6 +114,17 @@ async def mark_failed(user_id: str, entry_id: str, *, failure_code: str) -> Jour
     return await get_journal_entry_record(user_id, entry_id, include_failed=True)
 
 
+def _as_aware_utc(value: datetime) -> datetime:
+    """Normalize to tz-aware UTC for safe comparison.
+
+    Legacy documents may carry naive datetimes (BSON dates) alongside tz-aware
+    ones parsed from ISO strings; mixing them in a sort raises TypeError.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 async def list_journal_entries(user_id: str) -> JournalEntryListResponse:
     db = get_database()
     cursor = db["journal_entries"].find({"userId": user_id, "status": "saved"})
@@ -117,7 +132,7 @@ async def list_journal_entries(user_id: str) -> JournalEntryListResponse:
         JournalEntryRecord.model_validate(document)
         async for document in _aiter(cursor)
     ]
-    records.sort(key=lambda record: record.createdAt, reverse=True)
+    records.sort(key=lambda record: _as_aware_utc(record.createdAt), reverse=True)
     return JournalEntryListResponse(
         userId=user_id,
         entries=[_to_list_item(record) for record in records],

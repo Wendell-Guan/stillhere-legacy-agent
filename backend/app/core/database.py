@@ -1,4 +1,5 @@
 from collections.abc import Awaitable
+from datetime import timezone
 from inspect import isawaitable
 from typing import Any
 
@@ -19,7 +20,12 @@ def get_mongo_client() -> AsyncMongoClient[dict[str, Any]]:
         raise RuntimeError("MONGODB_URI is not configured")
 
     if _client is None:
-        _client = AsyncMongoClient(settings.mongodb_uri)
+        # tz_aware so every datetime read back from Mongo is tz-aware UTC. The
+        # backend always writes UTC (datetime.now(timezone.utc)); without this the
+        # driver returns naive datetimes, which mix badly with any tz-aware value
+        # (e.g. an ISO string parsed by Pydantic) in comparisons/sorts, and
+        # serialize to offset-less ISO strings the frontend misreads as local time.
+        _client = AsyncMongoClient(settings.mongodb_uri, tz_aware=True, tzinfo=timezone.utc)
 
     return _client
 
