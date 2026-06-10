@@ -281,7 +281,7 @@ Plans:
 **Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
 **Depends on:** Phase 6
 **Status:** Planned (promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
-**Plans:** 4/5 plans executed
+**Plans:** 5/5 plans complete
 
 Captured items:
 1. Fix flicker during refresh/switching tabs
@@ -306,4 +306,4 @@ Plans:
 
 **Wave 4** *(blocked on 06.1-04)*
 
-- [ ] 06.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
+- [x] 06.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
