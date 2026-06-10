@@ -205,7 +205,7 @@ export function LegacySummary({ mode = "profile" }: LegacySummaryProps) {
               className="mt-4 text-left"
               state={backendReadiness}
               surface="bare"
-              title="Backend readiness"
+              title="Plan readiness"
             />
           ) : null}
         </header>
