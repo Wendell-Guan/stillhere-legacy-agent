@@ -152,7 +152,10 @@ def test_reminder_audit_contains_no_raw_pii(monkeypatch, fake_db):
     ]
     assert len(audits) == 1, "Expected exactly 1 ReminderAgent audit_logs row"
 
-    payload = json.dumps(audits[0], default=str)
+    # Serialize only the fields that could carry PII — exclude `id`
+    # (whose numeric timestamp can falsely match the phone regex).
+    pii_fields = {k: audits[0][k] for k in ("evidence", "result", "summary")}
+    payload = json.dumps(pii_fields, default=str)
     assert "secret@example.com" not in payload, (
         "Audit doc leaked raw email address"
     )
