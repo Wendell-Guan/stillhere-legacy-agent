@@ -300,15 +300,24 @@ async def test_onboarding_turn_retries_read_timeout_then_succeeds(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_onboarding_turn_falls_back_after_retryable_provider_failure(monkeypatch):
+    from app.api import unlock as unlock_module
     from app.services import agent as agent_module
 
     monkeypatch.setattr(agent_module, "GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(agent_module, "_GEMINI_RETRY_BACKOFF_SECONDS", 0)
     monkeypatch.setattr(agent_module.httpx, "AsyncClient", _FakeAsyncClient)
+    # Stub ADC so the Vertex fallback is exercised deterministically regardless of
+    # whether the environment has Application Default Credentials. Without this the
+    # test passes in no-ADC CI (token fetch raises before any POST → 2 posts) but
+    # fails on a developer machine with ADC (token succeeds → Vertex POSTs → 3 posts).
+    monkeypatch.setattr(unlock_module, "_get_adc_token_sync", lambda: "fake-adc-token")
     _FakeAsyncClient.post_count = 0
+    # 2 AI Studio attempts (retryable) exhaust retries, then 1 Vertex fallback POST
+    # also fails → deterministic fallback.
     _FakeAsyncClient.responses = [
         _FakeGeminiResponse(502),
         _FakeGeminiResponse(503),
+        _FakeGeminiResponse(500),
     ]
     snapshot = StillHereSnapshot(
         contacts=[
@@ -326,7 +335,7 @@ async def test_onboarding_turn_falls_back_after_retryable_provider_failure(monke
         snapshot,
     )
 
-    assert _FakeAsyncClient.post_count == 2
+    assert _FakeAsyncClient.post_count == 3
     assert "important people saved" in result.reply
     assert "important documents" in result.reply
     assert result.added == {}
