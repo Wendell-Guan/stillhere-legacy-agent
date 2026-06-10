@@ -68,6 +68,9 @@ export default function NewJournalEntryPage() {
   // user sees immediately that StillHere is hearing them.
   function startLevelMeter(stream: MediaStream) {
     const audioCtx = new AudioContext();
+    // Some browsers create the context suspended; without resume() the
+    // analyser outputs silence for a couple of seconds (or forever).
+    void audioCtx.resume().catch(() => {});
     const source = audioCtx.createMediaStreamSource(stream);
     const analyser = audioCtx.createAnalyser();
     analyser.fftSize = 256;
@@ -189,8 +192,15 @@ export default function NewJournalEntryPage() {
   const stopRecording = () => {
     if (mediaRecorderRef.current?.state === "recording") {
       setFlowState("processing");
-      mediaRecorderRef.current.requestData();
-      mediaRecorderRef.current.stop();
+      // The mic pipeline lags a few hundred ms behind real speech — stopping
+      // immediately clips the last word. Let the recorder run briefly after
+      // the tap so the tail of the sentence lands in the final chunk.
+      window.setTimeout(() => {
+        if (mediaRecorderRef.current?.state === "recording") {
+          mediaRecorderRef.current.requestData();
+          mediaRecorderRef.current.stop();
+        }
+      }, 600);
     } else {
       stopActiveStream();
     }
@@ -431,6 +441,15 @@ export default function NewJournalEntryPage() {
   );
 }
 
+// Shown in sequence while the backend uploads, transcribes, and drafts.
+// There's no real progress API for a single request, but pacing the copy to
+// the actual pipeline stages keeps the wait from feeling stuck.
+const processingSteps = [
+  "Uploading your recording…",
+  "Listening to your words…",
+  "Writing your journal draft…",
+];
+
 function RecordingPanel({
   elapsedMs,
   errorMessage,
@@ -448,6 +467,18 @@ function RecordingPanel({
 }) {
   const isRecording = flowState === "recording";
   const isProcessing = flowState === "processing";
+  const [processingStep, setProcessingStep] = useState(0);
+
+  useEffect(() => {
+    if (!isProcessing) {
+      setProcessingStep(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setProcessingStep((current) => Math.min(current + 1, processingSteps.length - 1));
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [isProcessing]);
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-4 pb-8">
@@ -489,13 +520,28 @@ function RecordingPanel({
 
       <button
         aria-label={isRecording ? "Stop recording" : "Start recording"}
-        className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-red-500 shadow-xl transition-transform hover:scale-105 disabled:opacity-60"
+        className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-red-500 shadow-xl transition-transform hover:scale-105 disabled:opacity-100"
         disabled={isProcessing}
         onClick={isRecording ? onStop : onStart}
         type="button"
       >
-        {isRecording ? <Square fill="currentColor" size={24} /> : <Mic size={28} />}
+        {isProcessing ? (
+          <span
+            aria-hidden="true"
+            className="h-9 w-9 animate-spin rounded-full border-[3px] border-purple-200 border-t-purple-500"
+          />
+        ) : isRecording ? (
+          <Square fill="currentColor" size={24} />
+        ) : (
+          <Mic size={28} />
+        )}
       </button>
+
+      {isProcessing ? (
+        <p aria-live="polite" className="mt-5 animate-pulse text-sm text-[var(--muted)]">
+          {processingSteps[processingStep]}
+        </p>
+      ) : null}
     </div>
   );
 }
