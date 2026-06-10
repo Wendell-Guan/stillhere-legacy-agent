@@ -793,22 +793,13 @@ No missing dependencies.
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED during planning)
 
-1. **Budget tile data source for D-13**
-   - What we know: `AGENT_UPGRADE.md` confirms `budget_agent.py` exists and monitors cost.
-   - What's unclear: The collection name (`budget_snapshots` — assumed, not verified in this session) and what fields it contains.
-   - Recommendation: Inspect `budget_agent.py` during planning to confirm collection name and add a simple `GET /api/admin/budget-snapshot` endpoint (or extend the stats endpoint).
+1. **Budget tile data source for D-13** — RESOLVED. Plan 07-02 Task 2 reads `budget_agent.py` (`budget_snapshots` collection + snapshot shape) at execution time via `read_first` and exposes it through the new admin endpoint; the budget tile (07-06 Task 3) renders that real data with an honest empty state when absent.
 
-2. **Demo user seed strategy**
-   - What we know: CONTEXT.md §Claude's Discretion says "Seeded demo user/data for a clean run."
-   - What's unclear: Whether a demo user already exists or a setup script is needed.
-   - Recommendation: Plan a Wave 0 task to either identify an existing demo account or add a `POST /api/admin/seed-demo` endpoint that creates a user with checkInFrequencyDays=1 and no existing check-ins.
+2. **Demo user seed strategy** — RESOLVED. Plan 07-02 Task 3 adds `POST /api/admin/seed-demo` creating a user with `checkInFrequencyDays=1` and no existing check-ins; Plan 07-03 wires a "Seed demo user" button that calls it and selects the demo user.
 
-3. **AppButton/AppCard CSS scope**
-   - What we know: AppUI.tsx renders `app-button`, `app-card`, `app-icon-badge` classes standalone.
-   - What's unclear: Whether the global CSS for those classes uses `.app-frame .app-button` descendant selectors.
-   - Recommendation: Check `frontend/src/app/globals.css` or equivalent during Wave 0 before committing to AppUI component reuse.
+3. **AppButton/AppCard CSS scope** — RESOLVED. Plan 07-03 Task 3 adds `frontend/src/app/globals.css` to its `read_first` to verify `.app-card`/`.app-button`/`.app-icon-badge` are NOT scoped under `.app-frame` before reusing the AppUI primitives standalone (no `.app-frame` wrapper per UI-SPEC §6).
 
 ---
 

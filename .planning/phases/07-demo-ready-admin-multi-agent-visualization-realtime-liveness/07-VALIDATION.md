@@ -1,8 +1,8 @@
 ---
 phase: 7
 slug: demo-ready-admin-multi-agent-visualization-realtime-liveness
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-06-10
 ---
@@ -43,9 +43,9 @@ created: 2026-06-10
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| TBD (reminder audit) | 0x | 1 | D-12 | T-07-01 | ReminderAgent audit rows are owner-scoped; no sensitive payload (phone/email body) in audit doc | unit | `pytest tests/test_reminder_audit.py -q` | ❌ W0 | ⬜ pending |
-| TBD (agent-feed) | 0x | 1 | D-04/D-05 | T-07-02 | `/agent-feed` requires admin actor; returns only requested user's audit rows + current state | unit | `pytest tests/test_admin_agent_feed.py -q` | ❌ W0 | ⬜ pending |
-| TBD (incremental simulate) | 0x | 2 | D-10 | — | Each call backdates one more day; walks ACTIVE→CHECKIN_MISSED→AT_RISK→UNRESPONSIVE | unit | `pytest tests/test_admin_agent_feed.py -k simulate -q` | ❌ W0 | ⬜ pending |
+| 07-00 (reminder-audit stub) → 07-01-01 | 00→01 | 0→1 | D-12 | T-07-01 | ReminderAgent audit rows are owner-scoped; no sensitive payload (phone/email body) in audit doc | unit | `pytest tests/test_reminder_audit.py -q` | ❌ W0 (created by 07-00) | ⬜ pending |
+| 07-00 (agent-feed stub) → 07-02-01 | 00→02 | 0→1 | D-04/D-05 | T-07-02 | `/agent-feed` requires admin actor; returns only requested user's audit rows + current state | unit | `pytest tests/test_admin_agent_feed.py -q` | ❌ W0 (created by 07-00) | ⬜ pending |
+| 07-02-03 (simulate/seed) | 02 | 1 | D-10 | — | Each call backdates one more day; walks ACTIVE→CHECKIN_MISSED→AT_RISK→UNRESPONSIVE | unit | `pytest tests/test_admin_agent_feed.py -k simulate -q` | ❌ W0 (created by 07-00) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -77,6 +77,6 @@ created: 2026-06-10
 - [ ] Wave 0 covers the reminder-audit and agent-feed contracts
 - [ ] No watch-mode flags
 - [ ] Feedback latency < 40s
-- [ ] `nyquist_compliant: true` set in frontmatter (after planner maps every backend task)
+- [x] `nyquist_compliant: true` set in frontmatter (backend tasks mapped to plans 07-00/07-01/07-02)
 
-**Approval:** pending
+**Approval:** approved 2026-06-10
