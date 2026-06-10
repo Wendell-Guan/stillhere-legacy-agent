@@ -259,7 +259,7 @@ function formatEntryDate(value: string) {
   if (Number.isNaN(date.getTime())) {
     return "Saved journal entry";
   }
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

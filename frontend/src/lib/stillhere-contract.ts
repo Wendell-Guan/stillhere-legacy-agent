@@ -170,7 +170,7 @@ export const ROUTINE_CHANNELS = [
 ] as const;
 export const ROUTINE_STATUSES = ["Active", "Paused", "Draft"] as const;
 export const PERSONA_MODES = ["first", "third"] as const;
-export const LANGUAGES = ["English (US)", "Chinese", "Español"] as const;
+export const LANGUAGES = ["English (US)", "中文", "Español"] as const;
 export const QUOTA_STATUSES = ["Active", "Needs setup", "Paused"] as const;
 export const MISSING_ITEM_SEVERITIES = ["low", "medium", "high"] as const;
 export const CHECK_IN_MOODS = ["calm", "hopeful", "tired", "grateful"] as const;
