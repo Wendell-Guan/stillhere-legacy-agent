@@ -157,7 +157,7 @@ export default function LandingPage() {
           playsInline
           src={BG_VIDEO}
         >
-          <track default kind="captions" src="" />
+          <track default kind="captions" src="/assets/empty-captions.vtt" />
         </video>
         <div className="absolute inset-0 bg-black/20" />
 

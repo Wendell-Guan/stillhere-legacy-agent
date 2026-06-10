@@ -137,7 +137,7 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(A11y — P4)*
 
 11. **`LandingPage.tsx` — [P4]** Add `aria-label="StillHere brand background video"` and `<track kind="captions" src="" default />` (empty track acceptable for muted background video) to the `<video>` element.  
-    **RESOLVED** (commit 0b56329): Added `aria-label="StillHere brand background video"` to `<video>` and `<track default kind="captions" src="" />` inside.
+    **RESOLVED** (commit 0b56329; refined by Plan 05 follow-up): Added `aria-label="StillHere brand background video"` to `<video>` and pointed the captions track at `/assets/empty-captions.vtt`.
 
 12. **`LandingPage.tsx` — [P4]** Wrap the 🪻 emoji in the `<h1>` with `<span aria-hidden="true">🪻</span>` so screen readers skip the decorative emoji.
     **RESOLVED** (commit 0b56329): Wrapped 🪻 in `<span aria-hidden="true">🪻</span>`.
