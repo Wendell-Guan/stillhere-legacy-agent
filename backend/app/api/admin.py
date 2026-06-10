@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import datetime, timezone
 
@@ -213,7 +214,11 @@ async def get_agent_feed(
     _: ActorContext = Depends(_require_admin),
 ) -> AgentFeedResponse:
     db = get_database()
-    query: dict = {"userId": user_id}
+    # Only agent-style rows belong in the decision feed. Actor-style audit rows
+    # (record_audit_event: action/actorType/requestId, no agentName/id) are
+    # routine API-audit noise — they render as empty "—" rows and their missing
+    # id collides on React keys. $nin [None, ""] also excludes docs missing the field.
+    query: dict = {"userId": user_id, "agentName": {"$nin": [None, ""]}}
 
     if since:
         try:
@@ -259,6 +264,12 @@ async def get_agent_feed(
         else:
             evidence = [str(raw_evidence)]
 
+        # PyMongo reads datetimes back tz-naive; attach UTC so the JSON carries an
+        # offset and the browser parses/sorts every row consistently.
+        created = row.get("createdAt") or datetime.now(timezone.utc)
+        if isinstance(created, datetime) and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+
         feed_rows.append(AgentFeedRow(
             id=row.get("id", ""),
             agentName=row.get("agentName") or "",
@@ -266,7 +277,7 @@ async def get_agent_feed(
             summary=row.get("summary") or "",
             evidence=evidence,
             result=result,
-            createdAt=row.get("createdAt", datetime.now(timezone.utc)),
+            createdAt=created,
         ))
 
     return AgentFeedResponse(
@@ -496,16 +507,19 @@ async def seed_demo(
         upsert=True,
     )
 
-    # ── upsert emergency contact placeholder ──
+    # ── upsert death-verifier contact (escalation target) ──
+    # Set DEMO_VERIFIER_PHONE to a real E.164 number (e.g. +14155550123) so the
+    # VERIFYING escalation can place a real Vapi call to it.
     contact_id = f"demo_emergency_contact_{user_id}"
+    verifier_phone = (os.environ.get("DEMO_VERIFIER_PHONE") or "").strip()
     await db["contacts"].update_one(
         {"userId": user_id, "id": contact_id},
         {
             "$set": {
                 "name": "Demo Emergency Contact",
                 "email": "emergency@stillhere.local",
-                "phone": "",
-                "roles": ["emergency_contact"],
+                "phone": verifier_phone,
+                "roles": ["emergency_contact", "death_verifier"],
                 "verified": False,
             },
             "$setOnInsert": {"userId": user_id, "id": contact_id},

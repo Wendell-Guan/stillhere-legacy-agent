@@ -207,7 +207,7 @@ export default function LiveLogFeed({ feed, rosterLastSeen }: LiveLogFeedProps) 
             No agent activity logged. Waiting for events...
           </div>
         ) : (
-          feed.map(row => <FeedRow key={row.id} row={row} />)
+          feed.map((row, i) => <FeedRow key={row.id || `${row.createdAt}-${i}`} row={row} />)
         )}
       </div>
     </div>

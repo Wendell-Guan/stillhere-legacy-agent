@@ -174,6 +174,30 @@ async def _sse_stream(text: str):
 
 # ── Outbound call trigger ─────────────────────────────────────────────────────
 
+async def _log_escalation_audit(
+    user_id: str, event_type: str, summary: str,
+    evidence: list[str], result: dict,
+) -> None:
+    """Write a HumanEscalation audit row so escalate-now always surfaces an
+    outcome in the agent feed (calls placed, or skipped + why) and pulses the
+    HumanEscalation roster chip — never a silent no-op."""
+    db = get_database()
+    now = datetime.now(timezone.utc)
+    try:
+        await db["audit_logs"].insert_one({
+            "id": f"audit_esc_{user_id}_{int(now.timestamp() * 1000)}",
+            "userId": user_id,
+            "agentName": "HumanEscalation",
+            "eventType": event_type,
+            "summary": summary,
+            "evidence": evidence,
+            "result": result,
+            "createdAt": now,
+        })
+    except Exception as exc:  # never let audit logging break escalation
+        logger.warning("Failed to write escalation audit for %s: %s", user_id, exc)
+
+
 async def trigger_escalation_calls(user_id: str) -> list[dict]:
     """
     Called when Agent 2 sets state → VERIFYING.
@@ -190,6 +214,12 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
     settings = _get_settings()
     if not settings.vapi_api_key:
         logger.warning("VAPI not configured — skipping escalation calls")
+        await _log_escalation_audit(
+            user_id, "escalation_skipped",
+            "Escalation skipped: Vapi is not configured (VAPI_API_KEY missing).",
+            ["reason=vapi_not_configured"],
+            {"placed": 0, "skipped": "vapi_not_configured"},
+        )
         return []
     callback_base_url = (settings.public_base_url or "").rstrip("/")
     if not callback_base_url:
@@ -197,6 +227,14 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
             "PUBLIC_BASE_URL not configured — the Vapi custom-LLM callback would be "
             "unreachable; skipping escalation calls for user %s",
             user_id,
+        )
+        await _log_escalation_audit(
+            user_id, "escalation_skipped",
+            "Escalation skipped: PUBLIC_BASE_URL is not set, so the Vapi callback "
+            "would be unreachable. Expose the backend (e.g. an ngrok tunnel) and set "
+            "PUBLIC_BASE_URL to place real verification calls.",
+            ["reason=public_base_url_missing"],
+            {"placed": 0, "skipped": "public_base_url_missing"},
         )
         return []
 
@@ -263,9 +301,16 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
 
     if not verifiers:
         logger.info("No death_verifier contacts for user %s", user_id)
+        await _log_escalation_audit(
+            user_id, "escalation_skipped",
+            "Escalation skipped: no contact has the 'death_verifier' role for this user.",
+            ["reason=no_death_verifier_contacts"],
+            {"placed": 0, "skipped": "no_death_verifier_contacts"},
+        )
         return []
 
     results = []
+    skipped_no_phone: list[str] = []
     for contact in verifiers:
         phone = (contact.get("phone") or "").strip()
         name = contact.get("name", "there")
@@ -286,6 +331,7 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
 
         if not phone:
             logger.info("No phone for death_verifier %s — skipping call", name)
+            skipped_no_phone.append(name)
             continue
 
         first_name = name.split()[0]
@@ -326,6 +372,28 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
                 results.append({"contact": name, "callId": call_data.get("id"), "sessionId": session_id})
         except Exception as exc:
             logger.error("Failed escalation call to %s: %s", name, exc)
+
+    # Always record the outcome so the operator sees feedback in the feed.
+    placed_names = [r["contact"] for r in results]
+    if results:
+        summary = (
+            f"Placed {len(results)} verification call(s) to: {', '.join(placed_names)}."
+            + (f" Skipped (no phone): {', '.join(skipped_no_phone)}." if skipped_no_phone else "")
+        )
+        event_type = "escalation_calls_placed"
+    else:
+        summary = (
+            "Escalation found death_verifier contact(s) but placed no calls — "
+            + (f"no phone number for: {', '.join(skipped_no_phone)}. "
+               if skipped_no_phone else "")
+            + "Set DEMO_VERIFIER_PHONE (and re-seed) to a reachable number."
+        )
+        event_type = "escalation_skipped"
+    await _log_escalation_audit(
+        user_id, event_type, summary,
+        [f"placed={len(results)}", f"skipped_no_phone={len(skipped_no_phone)}"],
+        {"placed": len(results), "calls": placed_names, "skippedNoPhone": skipped_no_phone},
+    )
 
     return results
 

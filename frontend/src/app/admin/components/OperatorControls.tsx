@@ -191,6 +191,27 @@ export default function OperatorControls({
         </div>
       )}
 
+      {livenessState === "VERIFYING" && (
+        <div
+          style={{
+            background: "rgba(166,139,247,0.10)",
+            border: "1px solid rgba(166,139,247,0.3)",
+            borderRadius: 8,
+            padding: "8px 10px",
+            color: "#6a5a9a",
+            fontSize: 11,
+            lineHeight: 1.45,
+            marginBottom: 12,
+          }}
+        >
+          <b>VERIFYING</b> — automatic detection pauses here (human-gated). “Trigger
+          Verification” places a real call to a <code>death_verifier</code> contact
+          (needs a phone + <code>PUBLIC_BASE_URL</code>). To advance manually, use
+          Manual Override → <b>CONFIRMED_UNAVAILABLE</b>, which fires the legacy
+          EmailDelivery + unlock agents.
+        </div>
+      )}
+
       {/* ── Drivers (D-09) ── */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
         <button onClick={handleSimulate} disabled={disabled} style={btnStyle("#8751b5", disabled)}>

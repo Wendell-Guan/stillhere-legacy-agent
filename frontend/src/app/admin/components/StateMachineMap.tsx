@@ -99,11 +99,13 @@ function MapNode({
         minHeight: NODE_H,
         padding: "5px 6px",
         borderRadius: 9,
-        background: isCurrent ? color : isVisited ? color + "22" : "#ece7f5",
-        border: `2px solid ${isCurrent ? color : isVisited ? color + "66" : "#d8d0e8"}`,
+        // All nodes are fully OPAQUE (no alpha fills, no opacity) so the
+        // connector lines beneath never bleed through. Inactive/visited are
+        // greyed/unfocused via solid colors, not transparency.
+        background: isCurrent ? color : isVisited ? "#ffffff" : "#e8e2f2",
+        border: `2px solid ${isCurrent ? color : isVisited ? color : "#d2c9e4"}`,
         boxShadow: isCurrent ? `0 0 14px ${color}aa` : "none",
-        opacity: isCurrent || isVisited ? 1 : 0.4,
-        color: isCurrent ? "#fff" : isVisited ? "#5a5070" : "#9a90b0",
+        color: isCurrent ? "#fff" : isVisited ? color : "#9a90b0",
         fontSize: 9.5,
         fontWeight: 700,
         lineHeight: 1.15,
