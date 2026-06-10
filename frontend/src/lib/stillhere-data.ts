@@ -439,7 +439,7 @@ function mergeData(raw: unknown): StillHereData {
     settings: {
       ...blank.settings,
       ...(candidate.settings ?? {}),
-      ...((candidate.settings as { language?: string })?.language === "中文"
+      ...((candidate.settings as { language?: string })?.language === "\u4e2d\u6587"
         ? { language: "Chinese" as const }
         : {}),
     },

@@ -78,7 +78,7 @@
 
 ## Prioritized Fix List
 
-**Total actionable fix items: 13**  
+**Total actionable fix items: 13 — Resolved: 13 | Deferred: 0**  
 Items ordered: user-facing routes with lowest pillar scores first.
 
 ---
@@ -87,11 +87,22 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(Leave-a-call trigger + modal — P1/P2/P4 failures)*
 
 1. **`journal/page.tsx` — [P1]** Replace the raw Tailwind trigger button with `AppCard` (interactive variant) wrapping an `AppButton` or `ActionRow`-style layout to match the app's card language.
+   **RESOLVED** (commit bdb2e1d): Wrapped trigger in `<AppCard interactive>` with inner `<button>`; raw Tailwind button removed.
+
 2. **`journal/page.tsx` — [P2]** Remove the ad-hoc `px-4 pt-2 pb-4` wrapper div; instead place the leave-a-call trigger inside the `.app-section-stack` flow so it picks up the standard 14px gap.
+   **RESOLVED** (commit bdb2e1d): Replaced `px-4 pt-2 pb-4` wrapper with `app-section-stack px-4 py-2` to use standard gap.
+
 3. **`journal/page.tsx` — [P4]** Fix label association in the modal: change `<label className="block..."> Who to call <div className="relative mt-2"><select ...>` to `<label htmlFor="leave-call-contact">` with `id="leave-call-contact"` on the `<select>`, and same for the "When to deliver" and "What to say" fields.
+   **RESOLVED** (commit bdb2e1d): All three modal fields now use `<label htmlFor="...">` + matching `id` on the control (leave-call-contact, leave-call-when, leave-call-message).
+
 4. **`journal/page.tsx` — [P4]** Add `aria-expanded={showLeaveCall}` to the trigger button so screen readers know the modal state.
+   **RESOLVED** (commit bdb2e1d): Added `aria-expanded={showLeaveCall}` to the trigger button.
+
 5. **`journal/page.tsx` — [P4]** Replace `focus:ring-2 focus:ring-purple-200` on select/textarea with `focus:ring-[var(--focus-ring)] focus:shadow-[var(--focus-ring)]` for brand-consistent focus token.
+   **RESOLVED** (commit bdb2e1d): All three modal fields now use `focus:ring-[var(--focus-ring)] focus:shadow-[var(--focus-ring)]`.
+
 6. **`journal/page.tsx` — [P4]** Wrap the success emoji `✅` in `<span role="img" aria-label="Success checkmark">✅</span>` or replace with a `lucide-react` `CheckCircle2` icon with `aria-hidden="true"` and add visible text.
+   **RESOLVED** (commit bdb2e1d): Replaced ✅ emoji with `<CheckCircle2 aria-hidden="true" className="text-emerald-500" />` icon; visible "Saved!" text follows.
 
 ---
 
@@ -99,7 +110,10 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(Phone card — P4 failure)*
 
 7. **`profile/settings/page.tsx` — [P4]** Add `id="owner-phone-input"` to the `<input type="tel">` and replace the heading structure with a `<label htmlFor="owner-phone-input">` wrapping or add `aria-labelledby` pointing to the card heading id.  
+   **RESOLVED** (commit bdb2e1d): Added `id="owner-phone-input"` to the tel input; replaced `<h2>` heading with `<label htmlFor="owner-phone-input">`.
+
 8. **`profile/settings/page.tsx` — [P4]** Add `autoComplete="tel"` to the tel input to aid password managers and mobile autofill.
+   **RESOLVED** (commit bdb2e1d): Added `autoComplete="tel"` to the tel input.
 
 ---
 
@@ -107,6 +121,7 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(Activity panel — P1 minor)*
 
 9. **`profile/page.tsx` — [P1]** Replace the raw `<button className="flex w-full items-center justify-between rounded-xl...">` (Connect Google Activity sub-button) with `AppButton variant="secondary"` to maintain component consistency inside the AppCard.
+   **RESOLVED** (commit bdb2e1d): Replaced raw `<button>` with `<AppButton variant="secondary" className="min-h-11 w-full">`.
 
 ---
 
@@ -114,6 +129,7 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(Check-in save button — P1 minor)*
 
 10. **`home/page.tsx` — [P1]** Replace `<button className="save-checkin" ...>` with `<AppButton className="save-checkin" ...>` (or remove the custom class and use `AppButton variant="primary"`) to use the canonical button component.
+    **RESOLVED** (commit bdb2e1d): Replaced raw `<button className="save-checkin">` with `<AppButton variant="primary" className="save-checkin min-h-11">`.
 
 ---
 
@@ -121,7 +137,10 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(A11y — P4)*
 
 11. **`LandingPage.tsx` — [P4]** Add `aria-label="StillHere brand background video"` and `<track kind="captions" src="" default />` (empty track acceptable for muted background video) to the `<video>` element.  
+    **RESOLVED** (commit 0b56329): Added `aria-label="StillHere brand background video"` to `<video>` and `<track default kind="captions" src="" />` inside.
+
 12. **`LandingPage.tsx` — [P4]** Wrap the 🪻 emoji in the `<h1>` with `<span aria-hidden="true">🪻</span>` so screen readers skip the decorative emoji.
+    **RESOLVED** (commit 0b56329): Wrapped 🪻 in `<span aria-hidden="true">🪻</span>`.
 
 ---
 
@@ -129,6 +148,7 @@ Items ordered: user-facing routes with lowest pillar scores first.
 *(A11y — P4)*
 
 13. **`renew/page.tsx` — [P4]** Add `aria-live="polite"` region wrapping the pay button and error text area, so payment state changes (loading → success/error) are announced to screen readers. Also add `role="status"` to the `.renew-spinner` container.
+    **RESOLVED** (commit 0b56329): Wrapped error + pay button in `<div aria-live="polite" aria-atomic="true">`. Added `role="status"` and `aria-label="Processing payment"` to the spinner span.
 
 ---
 
