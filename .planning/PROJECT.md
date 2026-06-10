@@ -4,7 +4,7 @@
 
 StillHere is a check-in and legacy delivery agent that helps a living user configure what should happen if they become unreachable or die. The product uses daily check-ins, voice journaling, encrypted legacy setup, emergency-contact verification, and an AI agent to organize sensitive instructions, assets, messages, and future routines for trusted recipients.
 
-The current repository contains documentation, a Next.js frontend, and a FastAPI backend foundation. Phase 1 converted the previous reference prototype into a validated UI foundation for the product shell, dashboard-first setup experience, public verification routes, recipient unlock preview, and frontend deployment guidance. Phase 2 and Phase 3 added authenticated backend ownership boundaries plus MongoDB-backed agent evidence paths.
+The current repository contains documentation, a Next.js frontend, and a FastAPI backend foundation. Phase 1 converted the previous reference prototype into a validated UI foundation for the product shell, dashboard-first setup experience, public verification routes, recipient unlock preview, and frontend deployment guidance. Phase 2 and Phase 3 added authenticated backend ownership boundaries plus MongoDB-backed agent evidence paths. Later phases added authenticated Journal behavior, journal AI review flow improvements, and a Phase 06.1 UI polish pass covering tab-switch continuity, Profile activity panels, app-wide English language labels, and a full UI audit with fixes applied.
 
 ## Core Value
 
@@ -20,6 +20,7 @@ StillHere must let a user safely configure and control legacy instructions that 
 - [x] Phase 2 validated Firebase-token fail-closed backend APIs, owner-scoped ActorContext routing, redacted audit logs, and no fallback current-user path.
 - [x] Phase 2 validated blank authenticated owner initialization, uid-scoped frontend local state, and dry-run-first cleanup tooling for old sample records.
 - [x] Phase 3 validated redacted MongoDB agent memory/proposal evidence, owner review gates for AI suggestions, state-only audit transitions, and reviewer-visible MongoDB MCP / Vector Search evidence with deterministic fallback.
+- [x] Phase 06.1 validated tab-switch stale rendering for Journal/Profile, Profile Activity and recent check-in panels, English-only language labels across frontend/backend source, and resolution of all 13 UI audit fix actions.
 
 ### Active
 
@@ -86,6 +87,8 @@ The existing frontend is a Next.js reference with a login screen and mood check-
 | Keep MongoDB MCP out of the elderly-owner workflow | MCP is useful for reviewer/developer inspection, but owners need simple cards rather than database tooling | Phase 3 runbook and evidence scripts verified |
 | Require owner review before AI suggestions become setup records | Agent extraction can propose contacts, assets, and routines, but durable setup writes must wait for confirm/edit-confirm plus backend validation | Phase 3 proposal review endpoints and tests verified |
 | Build voice as a shared Google-first STT/TTS service abstraction | Journal, onboarding, and future agent interactions all need voice, so STT/TTS must not be page-specific plumbing | Phase 4 planning input |
+| Use English-only language labels in app contracts | The UI should not surface Chinese labels, while legacy stored snapshots can still be normalized safely | Phase 06.1 frontend/backend language contract and migration shims verified |
+| Preserve loaded tab data during sibling route switches | Journal and Profile should not flash empty/loading states after data has already been fetched in the current owner session | Phase 06.1 owner-scoped in-memory stale caches verified |
 
 ## Evolution
 
@@ -105,4 +108,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-06-07 after Phase 3 completion*
+*Last updated: 2026-06-10 after Phase 06.1 completion*
