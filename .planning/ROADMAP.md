@@ -251,6 +251,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 | 4. Implement real Journal system and replace mock Journal placeholders | 4/4 | Complete    | 2026-06-08 |
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
 | 6. Journal validation UX redesign and processing latency | 5/5 | Complete | 2026-06-09 |
+| 06.1. UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit | 5/5 | Complete | 2026-06-10 |
 
 ## Backlog
 
@@ -280,7 +281,7 @@ Plans:
 **Goal:** Apply four cross-cutting UI polish passes to the existing Next.js frontend — fix the tab-switch empty-state flash, refactor the Profile page (remove extra consent sections, fold in an activity + check-in history panel), normalize all Chinese characters to English app-wide, and run a 6-pillar UI audit with fixes applied.
 **Requirements:** none (promoted backlog item; must_haves derived from the 4 captured items)
 **Depends on:** Phase 6
-**Status:** Planned (promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
+**Status:** Complete (verified 2026-06-10; promoted from backlog 999.1 on 2026-06-09; plans reconciled to the 2026-06-09 origin/main merge `456e166` — see the CONTEXT merge-reconciliation note)
 **Plans:** 5/5 plans complete
 
 Captured items:
