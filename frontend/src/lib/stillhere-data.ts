@@ -721,22 +721,6 @@ export async function fetchLivenessState() {
   return apiRequest<LivenessState>("/api/liveness/state");
 }
 
-export async function runLivenessCheck() {
-  return apiRequest<LivenessCheckResponse>("/api/agent/liveness-check", {
-    method: "POST",
-  });
-}
-
-export async function simulateMissedCheckIn(daysAgo = 4) {
-  return apiRequest<LivenessCheckResponse>(
-    "/api/agent/simulate-missed-checkin",
-    {
-      method: "POST",
-      body: JSON.stringify({ daysAgo }),
-    },
-  );
-}
-
 export async function fetchRecentAuditLogs() {
   return apiRequest<AuditLogRecord[]>("/api/audit/recent");
 }

@@ -19,7 +19,10 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.database import get_database
-from app.services.liveness import deterministic_liveness_recommendation
+from app.services.liveness import (
+    deescalate_only_fallback,
+    deterministic_liveness_recommendation,
+)
 from app.services.mongo_mcp import mongo_mcp
 
 logger = logging.getLogger(__name__)
@@ -165,8 +168,15 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
                 pass  # We capture state via the tool closure
 
     except Exception as exc:
-        logger.warning("Agent 2 (ADK/MCP) error for %s: %s", user_id, exc)
-        return None
+        logger.warning(
+            "Agent 2 (ADK/MCP) error for %s: %s — trying de-escalate-only fallback",
+            user_id, exc,
+        )
+        try:
+            return await deescalate_only_fallback(user_id)
+        except Exception as fb_exc:
+            logger.warning("De-escalate-only fallback failed for %s: %s", user_id, fb_exc)
+            return None
 
     if not _result or _result.get("noChange"):
         return None
