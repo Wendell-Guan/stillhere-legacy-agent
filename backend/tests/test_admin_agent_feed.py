@@ -185,3 +185,81 @@ def test_agent_feed_includes_liveness_state(client, fake_db, firebase_tokens):
 
     body = response.json()
     assert body["livenessState"] == "AT_RISK"
+
+
+# ── budget-snapshot endpoint (D-13) ──────────────────────────────────────────
+
+
+def _seed_budget_snapshot(
+    fake_db,
+    user_id: str,
+    *,
+    month: str = "2026-06",
+    monthly_budget_usd: float = 25.0,
+    total_spent_usd: float = 12.5,
+    budget_used_pct: float = 0.5,
+    remaining_usd: float = 12.5,
+    status: str = "ok",
+):
+    fake_db["budget_snapshots"].documents.append({
+        "userId": user_id,
+        "month": month,
+        "monthlyBudgetUsd": monthly_budget_usd,
+        "totalSpentUsd": total_spent_usd,
+        "budgetUsedPct": budget_used_pct,
+        "remainingUsd": remaining_usd,
+        "status": status,
+        "gemini": {"inputTokens": 1000, "outputTokens": 500, "estimatedCostUsd": 0.01},
+        "vapi": {"call_count": 2, "total_cost_usd": 0.5},
+        "updatedAt": datetime.now(timezone.utc),
+    })
+
+
+def test_budget_snapshot_rejects_unauthenticated(client):
+    """Without auth, budget-snapshot MUST return 401/403."""
+    response = client.get("/api/admin/users/test_uid/budget-snapshot")
+    assert response.status_code in (401, 403), (
+        f"Expected 401/403, got {response.status_code}"
+    )
+
+
+def test_budget_snapshot_returns_real_data(client, fake_db, firebase_tokens):
+    """When a budget_snapshots doc exists, return honest fields without fabrication."""
+    headers = _admin_auth(firebase_tokens)
+    _seed_budget_snapshot(fake_db, "u1")
+
+    response = client.get(
+        "/api/admin/users/u1/budget-snapshot", headers=headers
+    )
+    assert response.status_code == 200, (
+        f"Expected 200, got {response.status_code}"
+    )
+
+    body = response.json()
+    assert body.get("hasData") is True
+    assert body["monthlyBudgetUsd"] == 25.0
+    assert body["totalSpentUsd"] == 12.5
+    assert body["budgetUsedPct"] == 0.5
+    assert body["status"] == "ok"
+    # D-13: must not fabricate health/heartbeat fields
+    assert "health" not in body
+    assert "heartbeat" not in body
+
+
+def test_budget_snapshot_returns_honest_empty(client, fake_db, firebase_tokens):
+    """No budget_snapshots doc → honest empty state {hasData: false}, no fabricated numbers."""
+    headers = _admin_auth(firebase_tokens)
+
+    response = client.get(
+        "/api/admin/users/u9/budget-snapshot", headers=headers
+    )
+    assert response.status_code == 200, (
+        f"Expected 200, got {response.status_code}"
+    )
+
+    body = response.json()
+    assert body.get("hasData") is False
+    # D-13: must not fabricate default numeric health values
+    assert "monthlyBudgetUsd" not in body
+    assert "totalSpentUsd" not in body
+    assert "health" not in body
