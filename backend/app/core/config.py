@@ -84,6 +84,13 @@ class Settings(BaseModel):
     journal_ai_max_output_tokens: int = Field(
         default_factory=lambda: int(os.getenv("JOURNAL_AI_MAX_OUTPUT_TOKENS", "2048"))
     )
+    # Thinking token budget for the journal draft agent. Gemini 3 models think by
+    # default and charge thinking against max_output_tokens, which truncates the
+    # structured JSON output. 0 disables thinking for this deterministic formatting
+    # task; set -1 for dynamic thinking (and raise max_output_tokens accordingly).
+    journal_ai_thinking_budget: int = Field(
+        default_factory=lambda: int(os.getenv("JOURNAL_AI_THINKING_BUDGET", "0"))
+    )
     admin_uids: list[str] = Field(
         default_factory=lambda: _csv_env("ADMIN_UIDS", "")
     )

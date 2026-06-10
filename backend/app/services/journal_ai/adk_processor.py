@@ -46,6 +46,13 @@ class JournalAiProcessor:
                 temperature=0.1,
                 candidate_count=1,
                 max_output_tokens=settings.journal_ai_max_output_tokens,
+                # Gemini 3 models think by default, and thinking tokens are charged
+                # against max_output_tokens. For this structured-formatting task the
+                # thinking budget would otherwise starve the JSON output and trip
+                # finish_reason=MAX_TOKENS, yielding an empty response. Cap it.
+                thinking_config=types.ThinkingConfig(
+                    thinking_budget=settings.journal_ai_thinking_budget
+                ),
             ),
         )
         session_service = InMemorySessionService()
