@@ -85,6 +85,7 @@ export const ROUTINE_FIELDS = [
   "channel",
   "actionMessage",
   "useVoiceClone",
+  "voiceNoteDataUrl",
   "status",
 ] as const satisfies readonly (keyof Routine)[];
 
