@@ -322,12 +322,12 @@ Plans:
 
 **Wave 0**
 
-- [ ] 07-00-PLAN.md — Failing test stubs + conftest patches (reminder-audit D-12, agent-feed D-04/D-05 contracts)
+- [x] 07-00-PLAN.md — Failing test stubs + conftest patches (reminder-audit D-12, agent-feed D-04/D-05 contracts)
 
 **Wave 1** *(blocked on Wave 0)*
 
-- [ ] 07-01-PLAN.md — D-12 prerequisite: reminder_agent writes masked ReminderAgent audit rows on L2/L3/L4 success
-- [ ] 07-02-PLAN.md — agent-feed endpoint (D-04/05/06) + real budget-snapshot endpoint (D-13) + demo-seed driver (D-10 clean run)
+- [x] 07-01-PLAN.md — D-12 prerequisite: reminder_agent writes masked ReminderAgent audit rows on L2/L3/L4 success
+- [x] 07-02-PLAN.md — agent-feed endpoint (D-04/05/06) + real budget-snapshot endpoint (D-13) + demo-seed driver (D-10 clean run)
 
 **Wave 2** *(blocked on Wave 1)*
 
