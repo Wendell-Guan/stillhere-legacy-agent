@@ -97,6 +97,9 @@ class Settings(BaseModel):
     vapi_phone_number_id: str = Field(default_factory=lambda: os.getenv("VAPI_PHONE_NUMBER_ID", ""))
     vapi_assistant_id: str = Field(default_factory=lambda: os.getenv("VAPI_ASSISTANT_ID", ""))
     vapi_webhook_secret: str = Field(default_factory=lambda: os.getenv("VAPI_WEBHOOK_SECRET", ""))
+    # Public base URL of this backend, used for the Vapi custom-LLM callback
+    # (e.g. an ngrok/Cloud Run URL). Required to place escalation calls.
+    public_base_url: str = Field(default_factory=lambda: os.getenv("PUBLIC_BASE_URL", ""))
     resend_api_key: str = Field(default_factory=lambda: os.getenv("RESEND_API_KEY", ""))
     resend_from_email: str = Field(default_factory=lambda: os.getenv("RESEND_FROM_EMAIL", "StillHere <onboarding@resend.dev>"))
 

@@ -191,6 +191,14 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
     if not settings.vapi_api_key:
         logger.warning("VAPI not configured — skipping escalation calls")
         return []
+    callback_base_url = (settings.public_base_url or "").rstrip("/")
+    if not callback_base_url:
+        logger.error(
+            "PUBLIC_BASE_URL not configured — the Vapi custom-LLM callback would be "
+            "unreachable; skipping escalation calls for user %s",
+            user_id,
+        )
+        return []
 
     db = get_database()
     now = datetime.now(timezone.utc)
@@ -301,7 +309,7 @@ async def trigger_escalation_calls(user_id: str) -> list[dict]:
                             "endCallPhrases": ["goodbye.", "goodbye!", "thank you. goodbye", "take care. goodbye"],
                             "model": {
                                 "provider": "custom-llm",
-                                "url": f"{os.getenv('NGROK_URL', 'https://c957-67-170-62-147.ngrok-free.app')}/api/escalation/vapi-turn",
+                                "url": f"{callback_base_url}/api/escalation/vapi-turn",
                                 "model": "gemini",
                             },
                         },
