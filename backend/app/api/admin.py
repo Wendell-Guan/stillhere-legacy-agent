@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -49,6 +50,22 @@ class AdminStatsResponse(APIModel):
     totalCheckIns: int
     totalJournalEntries: int
     totalAuditLogs: int
+
+
+class AgentFeedRow(APIModel):
+    id: str
+    agentName: str
+    eventType: str
+    summary: str
+    evidence: list[str]
+    result: dict
+    createdAt: datetime
+
+
+class AgentFeedResponse(APIModel):
+    userId: str
+    livenessState: str
+    recentFeed: list[AgentFeedRow]
 
 
 @router.get("/stats", response_model=AdminStatsResponse)
@@ -176,6 +193,57 @@ class AdminUserDetail(APIModel):
     recentAuditLogs: list[dict]
     profileSettings: dict
     googleSignals: list[dict]
+
+
+@router.get("/users/{user_id}/agent-feed", response_model=AgentFeedResponse)
+async def get_agent_feed(
+    user_id: str,
+    since: str | None = None,
+    _: ActorContext = Depends(_require_admin),
+) -> AgentFeedResponse:
+    db = get_database()
+    query: dict = {"userId": user_id}
+
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since)
+        except ValueError:
+            # URL query decoding may convert '+' to space in tz offset (e.g. +00:00 →  00:00).
+            # Repair by converting the last space before HH:MM back to '+'.
+            repaired = re.sub(r' (\d{2}:\d{2})$', r'+\1', since.strip())
+            try:
+                since_dt = datetime.fromisoformat(repaired)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid since parameter: must be ISO 8601 format")
+        query["createdAt"] = {"$gt": since_dt}
+
+    cursor = db["audit_logs"].find(query, {
+        "_id": 0, "id": 1, "agentName": 1, "eventType": 1,
+        "summary": 1, "evidence": 1, "result": 1, "createdAt": 1,
+    }).sort("createdAt", -1).limit(50)
+
+    rows = await cursor.to_list(length=50)
+
+    liveness_doc = await db["liveness_state"].find_one({"userId": user_id}, {"state": 1})
+    liveness_state = liveness_doc.get("state", "ACTIVE") if liveness_doc else "ACTIVE"
+
+    feed_rows: list[AgentFeedRow] = []
+    for row in rows:
+        feed_rows.append(AgentFeedRow(
+            id=row.get("id", ""),
+            agentName=row.get("agentName") or "",
+            eventType=row.get("eventType") or "",
+            summary=row.get("summary") or "",
+            evidence=row.get("evidence") or [],
+            result=row.get("result") or {},
+            createdAt=row.get("createdAt", datetime.now(timezone.utc)),
+        ))
+
+    return AgentFeedResponse(
+        userId=user_id,
+        livenessState=liveness_state,
+        recentFeed=feed_rows,
+    )
 
 
 @router.get("/users/{user_id}", response_model=AdminUserDetail)

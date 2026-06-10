@@ -161,14 +161,31 @@ class FakeDatabase(defaultdict):
 def _matches(document: dict, query: dict) -> bool:
     for key, expected in query.items():
         actual = document.get(key)
-        if isinstance(expected, dict) and "$nin" in expected:
-            if actual in expected["$nin"]:
-                return False
-            continue
-        if isinstance(expected, dict) and "$in" in expected:
-            if actual not in expected["$in"]:
-                return False
-            continue
+        if isinstance(expected, dict):
+            if "$nin" in expected:
+                if actual in expected["$nin"]:
+                    return False
+                continue
+            if "$in" in expected:
+                if actual not in expected["$in"]:
+                    return False
+                continue
+            if "$gt" in expected:
+                if actual is None or actual <= expected["$gt"]:
+                    return False
+                continue
+            if "$gte" in expected:
+                if actual is None or actual < expected["$gte"]:
+                    return False
+                continue
+            if "$lt" in expected:
+                if actual is None or actual >= expected["$lt"]:
+                    return False
+                continue
+            if "$lte" in expected:
+                if actual is None or actual > expected["$lte"]:
+                    return False
+                continue
         if actual != expected:
             return False
     return True
