@@ -1,3 +1,5 @@
+import os
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -51,6 +53,22 @@ class AdminStatsResponse(APIModel):
     totalAuditLogs: int
 
 
+class AgentFeedRow(APIModel):
+    id: str
+    agentName: str
+    eventType: str
+    summary: str
+    evidence: list[str]
+    result: dict
+    createdAt: datetime
+
+
+class AgentFeedResponse(APIModel):
+    userId: str
+    livenessState: str
+    recentFeed: list[AgentFeedRow]
+
+
 @router.get("/stats", response_model=AdminStatsResponse)
 async def get_admin_stats(_: ActorContext = Depends(_require_admin)) -> AdminStatsResponse:
     db = get_database()
@@ -88,7 +106,18 @@ async def list_admin_users(_: ActorContext = Depends(_require_admin)) -> AdminUs
             createdAt=doc.get("createdAt"),
         ))
 
-    rows.sort(key=lambda r: r.createdAt or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    def _sort_key(row: AdminUserRow) -> datetime:
+        # PyMongo returns naive datetimes (tz_aware not set on the client), but some
+        # docs have a None createdAt. Normalize every key to naive UTC so mixed
+        # naive/aware values never reach a comparison (which would raise TypeError).
+        created = row.createdAt
+        if created is None:
+            return datetime.min
+        if created.tzinfo is not None:
+            return created.astimezone(timezone.utc).replace(tzinfo=None)
+        return created
+
+    rows.sort(key=_sort_key, reverse=True)
     return AdminUsersResponse(users=rows, total=len(rows))
 
 
@@ -178,6 +207,86 @@ class AdminUserDetail(APIModel):
     googleSignals: list[dict]
 
 
+@router.get("/users/{user_id}/agent-feed", response_model=AgentFeedResponse)
+async def get_agent_feed(
+    user_id: str,
+    since: str | None = None,
+    _: ActorContext = Depends(_require_admin),
+) -> AgentFeedResponse:
+    db = get_database()
+    # Only agent-style rows belong in the decision feed. Actor-style audit rows
+    # (record_audit_event: action/actorType/requestId, no agentName/id) are
+    # routine API-audit noise — they render as empty "—" rows and their missing
+    # id collides on React keys. $nin [None, ""] also excludes docs missing the field.
+    query: dict = {"userId": user_id, "agentName": {"$nin": [None, ""]}}
+
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since)
+        except ValueError:
+            # URL query decoding may convert '+' to space in tz offset (e.g. +00:00 →  00:00).
+            # Repair by converting the last space before HH:MM back to '+'.
+            repaired = re.sub(r' (\d{2}:\d{2})$', r'+\1', since.strip())
+            try:
+                since_dt = datetime.fromisoformat(repaired)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Invalid since parameter: must be ISO 8601 format")
+        query["createdAt"] = {"$gt": since_dt}
+
+    cursor = db["audit_logs"].find(query, {
+        "_id": 0, "id": 1, "agentName": 1, "eventType": 1,
+        "summary": 1, "evidence": 1, "result": 1, "createdAt": 1,
+    }).sort("createdAt", -1).limit(50)
+
+    rows = await cursor.to_list(length=50)
+
+    liveness_doc = await db["liveness_state"].find_one({"userId": user_id}, {"state": 1})
+    liveness_state = liveness_doc.get("state", "ACTIVE") if liveness_doc else "ACTIVE"
+
+    feed_rows: list[AgentFeedRow] = []
+    for row in rows:
+        # Legacy audit_logs docs sometimes store `result` as a scalar (e.g. the
+        # string "success") instead of the structured dict newer emitters write.
+        # Normalize so the response model never rejects historical rows.
+        raw_result = row.get("result")
+        if isinstance(raw_result, dict):
+            result = raw_result
+        elif raw_result in (None, ""):
+            result = {}
+        else:
+            result = {"status": str(raw_result)}
+
+        raw_evidence = row.get("evidence")
+        if isinstance(raw_evidence, list):
+            evidence = [str(e) for e in raw_evidence]
+        elif raw_evidence in (None, ""):
+            evidence = []
+        else:
+            evidence = [str(raw_evidence)]
+
+        # PyMongo reads datetimes back tz-naive; attach UTC so the JSON carries an
+        # offset and the browser parses/sorts every row consistently.
+        created = row.get("createdAt") or datetime.now(timezone.utc)
+        if isinstance(created, datetime) and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+
+        feed_rows.append(AgentFeedRow(
+            id=row.get("id", ""),
+            agentName=row.get("agentName") or "",
+            eventType=row.get("eventType") or "",
+            summary=row.get("summary") or "",
+            evidence=evidence,
+            result=result,
+            createdAt=created,
+        ))
+
+    return AgentFeedResponse(
+        userId=user_id,
+        livenessState=liveness_state,
+        recentFeed=feed_rows,
+    )
+
+
 @router.get("/users/{user_id}", response_model=AdminUserDetail)
 async def get_admin_user_detail(
     user_id: str,
@@ -243,6 +352,29 @@ async def get_admin_user_detail(
     )
 
 
+@router.get("/users/{user_id}/budget-snapshot")
+async def get_budget_snapshot(
+    user_id: str,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    db = get_database()
+    doc = await db["budget_snapshots"].find_one(
+        {"userId": user_id}, sort=[("month", -1)]
+    )
+    if not doc:
+        return {"hasData": False}
+
+    return {
+        "hasData": True,
+        "monthlyBudgetUsd": doc.get("monthlyBudgetUsd"),
+        "totalSpentUsd": doc.get("totalSpentUsd"),
+        "budgetUsedPct": doc.get("budgetUsedPct"),
+        "remainingUsd": doc.get("remainingUsd"),
+        "status": doc.get("status"),
+        "updatedAt": doc.get("updatedAt"),
+    }
+
+
 @router.delete("/users/{user_id}/data")
 async def admin_reset_user_data(
     user_id: str,
@@ -277,6 +409,35 @@ async def trigger_detection_for_user(
     return {"ok": True, "result": result or "no_change"}
 
 
+class SimulateMissedRequest(APIModel):
+    daysAgo: int = 4
+
+
+@router.post("/users/{user_id}/simulate-missed")
+async def admin_simulate_missed(
+    user_id: str,
+    payload: SimulateMissedRequest,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Insert a backdated check-in for the user, then run Gemini detection.
+
+    Demo driver: the backdated check-in is the only write here; Gemini
+    (evaluate_user), the sole authoritative writer of liveness_state, produces
+    the resulting state.
+    """
+    from app.services.liveness import insert_backdated_checkin
+    from app.services.status_detection import evaluate_user
+
+    checked_in_at = await insert_backdated_checkin(user_id, days_ago=payload.daysAgo)
+    result = await evaluate_user(user_id)
+    return {
+        "ok": True,
+        "userId": user_id,
+        "simulatedCheckInAt": checked_in_at.isoformat(),
+        "result": result or "no_change",
+    }
+
+
 @router.post("/users/{user_id}/escalate-now")
 async def trigger_escalation_for_user(
     user_id: str,
@@ -297,6 +458,80 @@ async def reset_reminder_logs(
     db = get_database()
     result = await db["reminder_logs"].delete_many({"userId": user_id})
     return {"ok": True, "deleted": result.deleted_count}
+
+
+DEMO_USER_ID = "demo_user_phase7"
+
+
+@router.post("/seed-demo")
+async def seed_demo(
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Idempotently create/reset a demo user with checkInFrequencyDays=1.
+
+    Ensures a clean starting point for the gentle→firm escalation walk:
+    ACTIVE → CHECKIN_MISSED → AT_RISK → UNRESPONSIVE (one rung per day).
+    """
+    db = get_database()
+    now = datetime.now(timezone.utc)
+    user_id = DEMO_USER_ID
+
+    # ── upsert demo user ──
+    await db["users"].update_one(
+        {"_id": user_id},
+        {
+            "$set": {
+                "email": "demo@stillhere.local",
+                "displayName": "Demo User",
+                "lastCheckInAt": now,
+                "createdAt": now,
+            },
+            "$setOnInsert": {"_id": user_id},
+        },
+        upsert=True,
+    )
+
+    # ── upsert profile_settings with checkInFrequencyDays=1 ──
+    await db["profile_settings"].update_one(
+        {"userId": user_id},
+        {
+            "$set": {
+                "checkInFrequencyDays": 1,
+                "ownerPhone": "",
+                "language": "English (US)",
+                "dailyReminderEnabled": True,
+                "emergencyVerifyAfterDays": 7,
+            },
+            "$setOnInsert": {"userId": user_id},
+        },
+        upsert=True,
+    )
+
+    # ── upsert death-verifier contact (escalation target) ──
+    # Set DEMO_VERIFIER_PHONE to a real E.164 number (e.g. +14155550123) so the
+    # VERIFYING escalation can place a real Vapi call to it.
+    contact_id = f"demo_emergency_contact_{user_id}"
+    verifier_phone = (os.environ.get("DEMO_VERIFIER_PHONE") or "").strip()
+    await db["contacts"].update_one(
+        {"userId": user_id, "id": contact_id},
+        {
+            "$set": {
+                "name": "Demo Emergency Contact",
+                "email": "emergency@stillhere.local",
+                "phone": verifier_phone,
+                "roles": ["emergency_contact", "death_verifier"],
+                "verified": False,
+            },
+            "$setOnInsert": {"userId": user_id, "id": contact_id},
+        },
+        upsert=True,
+    )
+
+    # ── clear all escalation-state data so simulate starts at ACTIVE ──
+    for col_name in ("checkins", "liveness_state", "reminder_logs", "audit_logs"):
+        await db[col_name].delete_many({"userId": user_id})
+
+    return {"ok": True, "userId": user_id, "checkInFrequencyDays": 1}
 
 
 async def _gather(*coros):

@@ -11,8 +11,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
 
-# Pre-cache the mongodb-mcp-server package so first request isn't slow
-RUN npx --yes mongodb-mcp-server --version 2>/dev/null || true
+# Install the MongoDB MCP server globally (pinned) so it's launched via a stable
+# `node <dist/index.js>` path instead of npx — npx's per-invocation cache can
+# ship partially-extracted packages that fail to start. The backend's
+# mongo_mcp._resolve_server_command() prefers MONGODB_MCP_SERVER_JS.
+RUN npm install -g mongodb-mcp-server@1.12.0
+ENV MONGODB_MCP_SERVER_JS=/usr/lib/node_modules/mongodb-mcp-server/dist/index.js
 
 # ── Stage 2: Install Python dependencies ─────────────────────────────────────
 WORKDIR /app

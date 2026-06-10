@@ -6,7 +6,6 @@ from uuid import uuid4
 from app.core.database import get_database
 from app.models.stillhere import (
     AuditLogRecord,
-    LivenessCheckResponse,
     LivenessRiskLevel,
     LivenessState,
     LivenessStateValue,
@@ -90,6 +89,13 @@ def _state_for_missed_windows(
 
 
 async def load_liveness_state(user_id: str) -> LivenessState:
+    """Read-only view of the user's liveness state.
+
+    Returns the stored state if present, otherwise a freshly computed but
+    UNSAVED deterministic snapshot. Performs no writes — Gemini
+    (``status_detection.evaluate_user``) is the sole authoritative writer of
+    ``liveness_state``.
+    """
     db = get_database()
     state_doc = await db["liveness_state"].find_one({"userId": user_id})
 
@@ -97,7 +103,6 @@ async def load_liveness_state(user_id: str) -> LivenessState:
         return LivenessState.model_validate(_agent_doc(state_doc))
 
     state, _ = await _compute_liveness_state(user_id)
-    await _save_liveness_state(state)
     return state
 
 
@@ -112,38 +117,63 @@ async def recent_audit_logs(user_id: str, limit: int = 20) -> list[AuditLogRecor
     return [_public_audit_record(document) async for document in cursor]
 
 
-async def simulate_missed_checkin(
-    user_id: str,
-    *,
-    days_ago: int = 4,
-) -> LivenessCheckResponse:
+async def deterministic_liveness_recommendation(user_id: str) -> dict[str, Any]:
+    """Write-free deterministic liveness recommendation used as a strong prior.
+
+    Computes the recommended soft state (ACTIVE / CHECKIN_MISSED / AT_RISK /
+    UNRESPONSIVE) purely from check-in cadence and the user's configured
+    ``checkInFrequencyDays``. Performs NO writes — Gemini
+    (``status_detection.evaluate_user``) is the sole authoritative writer of
+    ``liveness_state``. Exposed to the status-detection agent as an ADK tool.
+    """
+    liveness_state, _ = await _compute_liveness_state(user_id)
+    return {
+        "recommendedState": liveness_state.state,
+        "riskLevel": liveness_state.riskLevel,
+        "missedWindows": liveness_state.missedWindows,
+        "checkInFrequencyDays": liveness_state.checkInFrequencyDays,
+        "lastCheckInAt": (
+            liveness_state.lastCheckInAt.isoformat()
+            if liveness_state.lastCheckInAt
+            else None
+        ),
+        "nextExpectedCheckInAt": (
+            liveness_state.nextExpectedCheckInAt.isoformat()
+            if liveness_state.nextExpectedCheckInAt
+            else None
+        ),
+        "evidence": list(liveness_state.evidence),
+    }
+
+
+async def insert_backdated_checkin(user_id: str, *, days_ago: int = 4) -> datetime:
+    """Insert a backdated check-in baseline (admin/demo driver).
+
+    Writes only the check-in and the user's ``lastCheckInAt``; it does NOT
+    evaluate liveness. The caller (admin simulate endpoint) triggers Gemini's
+    ``evaluate_user`` so the sole authoritative writer produces the resulting
+    state. Returns the simulated check-in timestamp.
+    """
     db = get_database()
     now = datetime.now(timezone.utc)
     simulated_check_in_at = now - timedelta(days=max(1, min(days_ago, 365)))
-    checkin_id = f"checkin_{uuid4().hex}"
 
     await db["checkins"].insert_one(
         {
-            "id": checkin_id,
+            "id": f"checkin_{uuid4().hex}",
             "userId": user_id,
             "mood": "tired",
-            "note": "Simulated missed check-in baseline for Liveness Agent demo.",
+            "note": "Simulated missed check-in baseline (admin demo driver).",
             "checkedInAt": simulated_check_in_at,
             "createdAt": now,
         }
     )
     await db["users"].update_one(
         {"_id": user_id},
-        {
-            "$set": {
-                "lastCheckInAt": simulated_check_in_at,
-                "updatedAt": now,
-            }
-        },
+        {"$set": {"lastCheckInAt": simulated_check_in_at, "updatedAt": now}},
         upsert=True,
     )
-
-    return await evaluate_liveness(user_id, now=now)
+    return simulated_check_in_at
 
 
 async def _compute_liveness_state(
@@ -232,52 +262,69 @@ async def _save_liveness_state(liveness_state: LivenessState) -> None:
     )
 
 
-async def evaluate_liveness(
+SOFT_ESCALATED_STATES: set[LivenessStateValue] = {
+    "CHECKIN_MISSED",
+    "AT_RISK",
+    "UNRESPONSIVE",
+}
+
+
+async def deescalate_only_fallback(
     user_id: str,
     *,
     now: datetime | None = None,
-) -> LivenessCheckResponse:
+) -> dict[str, Any] | None:
+    """Deterministic de-escalate-only fallback for when Gemini/MCP is unavailable.
+
+    Gemini (``status_detection.evaluate_user``) is the sole authoritative writer
+    of ``liveness_state``. When it cannot run, this fallback NEVER auto-escalates.
+    It only resets a *soft* escalated state (CHECKIN_MISSED / AT_RISK /
+    UNRESPONSIVE) back to ACTIVE when a fresh check-in puts the user within their
+    expected window, so a returning user is never stranded in an escalated state
+    during an outage. VERIFYING and terminal states are left untouched
+    (human-gated).
+
+    Returns a transition dict when it writes ACTIVE, otherwise None.
+    """
     db = get_database()
-    liveness_state, previous_state = await _compute_liveness_state(user_id, now=now)
+    state_doc = await db["liveness_state"].find_one({"userId": user_id})
+    if not state_doc:
+        return None
 
-    await db["liveness_state"].update_one(
-        {"userId": user_id},
-        {
-            "$set": liveness_state.model_dump(),
-            "$setOnInsert": {"createdAt": liveness_state.updatedAt},
-        },
-        upsert=True,
-    )
+    previous_state: LivenessStateValue = state_doc.get("state", "ACTIVE")
+    if previous_state not in SOFT_ESCALATED_STATES:
+        return None
 
-    audit_id = f"audit_{uuid4().hex}"
-    transition = (
-        f"{previous_state} -> {liveness_state.state}"
-        if previous_state != liveness_state.state
-        else f"{liveness_state.state} unchanged"
-    )
+    liveness_state, _ = await _compute_liveness_state(user_id, now=now)
+    if liveness_state.state != "ACTIVE":
+        return None
+
+    await _save_liveness_state(liveness_state)
+
     audit = AuditLogRecord(
-        id=audit_id,
+        id=f"audit_{uuid4().hex}",
         userId=user_id,
         agentName=LIVENESS_AGENT_NAME,
-        eventType="liveness_check",
-        summary=f"Liveness Agent evaluated check-in status: {transition}.",
+        eventType="liveness_deescalate_fallback",
+        summary=(
+            f"Deterministic fallback de-escalated {previous_state} -> ACTIVE "
+            f"(Gemini unavailable; fresh check-in within window)."
+        ),
         evidence=liveness_state.evidence,
         result={
             "previousState": previous_state,
-            "nextState": liveness_state.state,
+            "nextState": "ACTIVE",
             "riskLevel": liveness_state.riskLevel,
             "missedWindows": liveness_state.missedWindows,
-            "recommendedNextAction": liveness_state.recommendedNextAction,
+            "source": "deescalate_only_fallback",
         },
         createdAt=liveness_state.lastEvaluatedAt,
     )
     await db["audit_logs"].insert_one(audit.model_dump())
 
-    response = LivenessCheckResponse(
-        userId=user_id,
-        previousState=previous_state,
-        currentState=liveness_state,
-        auditId=audit_id,
-    )
-
-    return response
+    return {
+        "userId": user_id,
+        "previousState": previous_state,
+        "newState": "ACTIVE",
+        "reason": "deterministic de-escalate-only fallback (Gemini unavailable)",
+    }

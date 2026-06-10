@@ -68,8 +68,13 @@ def create_app() -> FastAPI:
             response = await call_next(request)
         except Exception as exc:
             # BaseHTTPMiddleware re-raises exceptions from call_next, which would
-            # bypass CORSMiddleware and cause the browser to see a CORS error instead
-            # of a 500. Catch here and return a proper JSON 500 so CORS headers flow.
+            # bypass CORSMiddleware and make the browser see a CORS error instead
+            # of a 500. Log the traceback for server-side visibility, then return a
+            # proper JSON 500 here so CORS headers still flow to the browser.
+            import traceback, sys
+            print(f"\n{'=' * 60}\n500 on {request.method} {request.url.path}", file=sys.stderr)
+            traceback.print_exc(file=sys.stderr)
+            print("=" * 60 + "\n", file=sys.stderr)
             from fastapi.responses import JSONResponse
             return JSONResponse(
                 status_code=500,

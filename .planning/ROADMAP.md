@@ -252,6 +252,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 (Phase 6 depends onl
 | 5. Implement real voice AI onboarding and replace onboarding mock flow | 0/5 | Planned    |  |
 | 6. Journal validation UX redesign and processing latency | 5/5 | Complete | 2026-06-09 |
 | 06.1. UI polish — tab flicker fix, Profile page refactor, language normalization, and full UI audit | 5/5 | Complete | 2026-06-10 |
+| 7. Demo-ready admin multi-agent visualization | 0/7 | Planned | |
 
 ## Backlog
 
@@ -308,3 +309,32 @@ Plans:
 **Wave 4** *(blocked on 06.1-04)*
 
 - [x] 06.1-05-PLAN.md — Apply UI-audit fixes to flagged routes (AppUI/brand baseline) + human-verify checkpoint
+
+### Phase 7: Demo-ready admin multi-agent visualization — realtime liveness state-machine map, live per-agent decision feed from audit_logs, and operator driver controls on /admin for a hackathon demo
+
+**Goal:** As a hackathon operator/judge, I want `/admin` to be a single-user spotlight that shows a live 11-state liveness map, a real per-agent decision feed from `audit_logs`, and operator driver controls, so that I can demonstrate the multi-agent system's real reasoning and side-effects (gentle→firm escalation) live and honestly.
+**Requirements:** none mapped (decision-driven: CONTEXT.md D-01..D-13)
+**Depends on:** Phase 6
+**Status:** Planned (2026-06-10)
+**Plans:** 7 plans
+
+Plans:
+
+**Wave 0**
+
+- [x] 07-00-PLAN.md — Failing test stubs + conftest patches (reminder-audit D-12, agent-feed D-04/D-05 contracts)
+
+**Wave 1** *(blocked on Wave 0)*
+
+- [x] 07-01-PLAN.md — D-12 prerequisite: reminder_agent writes masked ReminderAgent audit rows on L2/L3/L4 success
+- [x] 07-02-PLAN.md — agent-feed endpoint (D-04/05/06) + real budget-snapshot endpoint (D-13) + demo-seed driver (D-10 clean run)
+
+**Wave 2** *(blocked on Wave 1)*
+
+- [ ] 07-03-PLAN.md — Spotlight shell + user picker (D-08) + useAgentFeed polling hook (D-11) + shared types/prop interfaces + stub components
+
+**Wave 3** *(blocked on Wave 2 — three parallel component plans, distinct files)*
+
+- [ ] 07-04-PLAN.md — StateMachineMap: 11-state pipeline+branches, dim/marked/lit, travelling token (D-01/D-02/D-03)
+- [ ] 07-05-PLAN.md — LiveLogFeed + six real-emitter roster chips, inline evidence/reason/confidence, raw agentName (D-04/D-05/D-06/D-07)
+- [ ] 07-06-PLAN.md — OperatorControls: four drivers + incremental simulate (D-09/D-10) + force-poll (D-11) + real budget tile (D-13)

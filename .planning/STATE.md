@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: ready
-stopped_at: Phase 06.1 complete; Phase 5 ready to execute
-last_updated: 2026-06-10T01:36:19.348Z
-last_activity: 2026-06-10
+status: executing
+stopped_at: Phase 7 context gathered
+last_updated: "2026-06-10T08:46:28.002Z"
+last_activity: 2026-06-10 -- Phase 07 execution started
 progress:
-  total_phases: 8
+  total_phases: 9
   completed_phases: 7
-  total_plans: 34
+  total_plans: 41
   completed_plans: 29
-  percent: 88
+  percent: 71
 ---
 
 # Project State
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-06-06)
 
 **Core value:** StillHere must let a user safely configure and control legacy instructions that can be verified and delivered only after the right trigger conditions are met.
-**Current focus:** Phase 5 — Implement real voice AI onboarding and replace onboarding mock flow
+**Current focus:** Phase 07 — demo-ready-admin-multi-agent-visualization-realtime-liveness
 
 ## Current Position
 
-Phase: 5 (implement-real-voice-ai-onboarding-and-replace-onboarding-mock-flow) — READY
-Plan: 1 of 5
-Status: Ready to execute
-Last activity: 2026-06-10 - Completed quick task 260609-w4u: Refactor Profile into Account and Preferences IA
+Phase: 07 (demo-ready-admin-multi-agent-visualization-realtime-liveness) — EXECUTING
+Plan: 07-02
+Status: Executing Phase 07
+Last activity: 2026-06-10 -- Phase 07 execution started
 
 Progress: [█████████░] 88%
 
@@ -114,6 +114,7 @@ Recent decisions affecting current work:
 - Phase 4 edited: added Phase 03.1 Journal routine persistence carry-forward
 - Phase 4 edited: added Google-first shared STT/TTS service abstraction requirement
 - Phase 5 added: Implement real voice AI onboarding and replace onboarding mock flow
+- Phase 7 added: Demo-ready admin multi-agent visualization (realtime liveness state-machine map, per-agent decision feed from audit_logs, operator driver controls on /admin)
 
 ### Pending Todos
 
@@ -143,6 +144,8 @@ Recent decisions affecting current work:
 | 260609-p2w | Fix validation_failed agent proposals so they remain visible and recoverable in Journal review | 2026-06-09 | cee69c9 | [260609-p2w-fix-validation-failed-agent-proposals-so](./quick/260609-p2w-fix-validation-failed-agent-proposals-so/) |
 | 260609-pqu | Wire Profile check-in health liveness endpoints and audit compatibility | 2026-06-09 | 9a267a7 | [260609-pqu-wire-profile-check-in-health-liveness-en](./quick/260609-pqu-wire-profile-check-in-health-liveness-en/) |
 | 260609-w4u | Refactor Profile into Account and Preferences IA, move owner phone to onboarding/account, remove duplicate profile debug sections and Journal leave-call prompt | 2026-06-10 | b9b2420 | [260609-w4u-refactor-profile-into-account-and-prefer](./quick/260609-w4u-refactor-profile-into-account-and-prefer/) |
+| 260609-x2v | Create admin page handoff document for Profile liveness/debug migration context | 2026-06-10 | pending | [260609-x2v-create-admin-page-handoff-document-for-p](./quick/260609-x2v-create-admin-page-handoff-document-for-p/) |
+| 260610-27d | Fix liveness source of truth (Gemini sole writer, deterministic as ADK tool, de-escalate fallback) + check_ins typo, PUBLIC_BASE_URL, admin simulate | 2026-06-10 | 47691b2 | [260610-27d-fix-liveness-source-of-truth-gemini-sole](./quick/260610-27d-fix-liveness-source-of-truth-gemini-sole/) |
 
 ## Deferred Items
 
@@ -154,6 +157,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-06-10T01:36:19.348Z
-Stopped at: Phase 06.1 complete; Phase 5 ready to execute
-Resume file: None
+Last session: 2026-06-10T06:43:19.389Z
+Stopped at: Phase 7 context gathered
+Resume file: .planning/phases/07-demo-ready-admin-multi-agent-visualization-realtime-liveness/07-CONTEXT.md

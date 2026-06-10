@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from datetime import datetime, timezone
 
 import httpx
@@ -54,6 +55,58 @@ async def _log_reminder(user_id: str, level: str, method: str, target: str):
         "target": target,
         "sentAt": datetime.now(timezone.utc),
     })
+
+
+def _mask_target(value: str, kind: str) -> str:
+    """Return a masked-audit-safe target — never raw email or phone.
+
+    Email  → ``email:***@***``
+    Phone  → ``call:***1234`` (last 4 digits preserved, rest masked)
+    """
+    if kind == "email":
+        return "email:***@***"
+    if kind == "call":
+        digits = re.sub(r"\D", "", value)
+        if len(digits) >= 4:
+            return f"call:***{digits[-4:]}"
+        return "call:***"
+    return f"{kind}:***"
+
+
+async def _log_reminder_audit(
+    *,
+    user_id: str,
+    level: str,
+    event_type: str,
+    summary: str,
+    method: str,
+    masked_target: str,
+) -> None:
+    """Write an agent-style ``audit_logs`` row for a sent reminder.
+
+    Mirrors the ``StatusDetection`` audit insert shape
+    (``status_detection.py``).  An audit failure must never break
+    delivery, so the insert is wrapped in a try/except.
+    """
+    try:
+        db = get_database()
+        now = datetime.now(timezone.utc)
+        await db["audit_logs"].insert_one({
+            "id": f"audit_reminder_{level}_{user_id}_{int(now.timestamp())}",
+            "userId": user_id,
+            "agentName": "ReminderAgent",
+            "eventType": event_type,
+            "summary": summary,
+            "evidence": [
+                f"method={method}",
+                f"level={level}",
+                f"target={masked_target}",
+            ],
+            "result": {"level": level, "method": method},
+            "createdAt": now,
+        })
+    except Exception:
+        logger.exception("Reminder audit write failed — continuing")
 
 
 async def _send_email(to_email: str, to_name: str, subject: str, html: str) -> bool:
@@ -137,6 +190,14 @@ async def send_l2_reminder(user_id: str):
     sent = await _send_email(owner["email"], owner["name"], f"Hey {owner['name']}, we miss you", html)
     if sent:
         await _log_reminder(user_id, "L2", "email", owner["email"])
+        await _log_reminder_audit(
+            user_id=user_id,
+            level="L2",
+            event_type="reminder_l2_sent",
+            summary="L2 gentle reminder emailed to owner",
+            method="email",
+            masked_target=_mask_target(owner["email"], "email"),
+        )
         logger.info("L2 email sent to %s", owner["email"])
 
 
@@ -182,6 +243,14 @@ async def send_l3_reminder(user_id: str):
         )
         if sent:
             await _log_reminder(user_id, "L3_email", "email", owner["email"])
+            await _log_reminder_audit(
+                user_id=user_id,
+                level="L3",
+                event_type="reminder_l3_sent",
+                summary="L3 firm reminder emailed to owner",
+                method="email",
+                masked_target=_mask_target(owner["email"], "email"),
+            )
 
     # Phone call if number set
     if owner["phone"]:
@@ -194,6 +263,14 @@ async def send_l3_reminder(user_id: str):
         sent = await _send_call(owner["phone"], owner["name"], msg, user_id, "l3_owner_reminder")
         if sent:
             await _log_reminder(user_id, "L3", "call", owner["phone"])
+            await _log_reminder_audit(
+                user_id=user_id,
+                level="L3",
+                event_type="reminder_l3_sent",
+                summary="L3 firm reminder call placed to owner",
+                method="call",
+                masked_target=_mask_target(owner["phone"], "call"),
+            )
             logger.info("L3 call placed to %s", owner["phone"])
     else:
         logger.info("L3: no ownerPhone for user %s — email only", user_id)
@@ -250,6 +327,14 @@ async def send_l4_reminder(user_id: str):
         )
         if sent:
             await _log_reminder(user_id, "L4_email", "email", ec_email)
+            await _log_reminder_audit(
+                user_id=user_id,
+                level="L4",
+                event_type="reminder_l4_sent",
+                summary="L4 emergency-contact email sent",
+                method="email",
+                masked_target=_mask_target(ec_email, "email"),
+            )
             logger.info("L4 email sent to emergency contact %s", ec_email)
 
     if ec_phone:
@@ -262,4 +347,12 @@ async def send_l4_reminder(user_id: str):
         sent = await _send_call(ec_phone, ec_name, msg, user_id, "l4_emergency_contact")
         if sent:
             await _log_reminder(user_id, "L4", "call", ec_phone)
+            await _log_reminder_audit(
+                user_id=user_id,
+                level="L4",
+                event_type="reminder_l4_sent",
+                summary="L4 emergency-contact call placed",
+                method="call",
+                masked_target=_mask_target(ec_phone, "call"),
+            )
             logger.info("L4 call placed to emergency contact %s", ec_name)

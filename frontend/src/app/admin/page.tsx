@@ -2,62 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/stillhere-data";
-
-type LivenessState =
-  | "ACTIVE" | "CHECKIN_MISSED" | "AT_RISK" | "UNRESPONSIVE" | "VERIFYING"
-  | "CONFIRMED_UNAVAILABLE" | "LEGACY_EXECUTION_READY" | "EXECUTING"
-  | "ESCALATED" | "PAUSED" | "ARCHIVED";
-
-const ALL_STATES: LivenessState[] = [
-  "ACTIVE","CHECKIN_MISSED","AT_RISK","UNRESPONSIVE","VERIFYING",
-  "CONFIRMED_UNAVAILABLE","LEGACY_EXECUTION_READY","EXECUTING","ESCALATED","PAUSED","ARCHIVED",
-];
-
-const STATE_LABELS: Record<LivenessState, string> = {
-  ACTIVE: "User is active and checking in",
-  CHECKIN_MISSED: "Missed a scheduled check-in",
-  AT_RISK: "Multiple missed check-ins — gentle reminder sent",
-  UNRESPONSIVE: "Long-term no response — trusted contacts alerted",
-  VERIFYING: "Awaiting confirmation from contacts / executor / human review",
-  CONFIRMED_UNAVAILABLE: "Confirmed unreachable (missing / seriously ill / deceased)",
-  LEGACY_EXECUTION_READY: "Conditions met for legacy task execution",
-  EXECUTING: "Executing pre-authorized legacy tasks",
-  ESCALATED: "System uncertain — escalated to human review",
-  PAUSED: "Risk too high — execution paused",
-  ARCHIVED: "All tasks complete — account archived",
-};
-
-const STATE_COLOR: Record<LivenessState, string> = {
-  ACTIVE: "#6aa139", CHECKIN_MISSED: "#ef9e20", AT_RISK: "#e07a1a",
-  UNRESPONSIVE: "#d94f4f", VERIFYING: "#a68bf7", CONFIRMED_UNAVAILABLE: "#7b2d2d",
-  LEGACY_EXECUTION_READY: "#2d7bbf", EXECUTING: "#1a5fa8",
-  ESCALATED: "#b54e9e", PAUSED: "#8a8a8a", ARCHIVED: "#4a4a4a",
-};
-
-const MOOD_COLOR: Record<string, string> = {
-  calm: "#a68bf7", hopeful: "#e75896", tired: "#ef9e20", grateful: "#6aa139",
-};
-
-type AdminUserRow = {
-  userId: string; email: string; displayName: string;
-  livenessState: LivenessState; lastCheckInAt: string | null;
-  checkInCount: number; createdAt: string | null;
-};
-
-type AdminUserDetail = AdminUserRow & {
-  contactCount: number; assetCount: number; billCount: number;
-  digitalAccountCount: number; wishCount: number; routineCount: number;
-  journalCount: number;
-  recentCheckIns: { id: string; mood: string; note: string; checkedInAt: string }[];
-  recentAuditLogs: { eventType: string; summary: string; createdAt: string }[];
-  profileSettings: Record<string, unknown>;
-  googleSignals: { source: string; label: string; summary: string; syncedAt: string }[];
-};
-
-type AdminStats = {
-  totalUsers: number; totalCheckIns: number;
-  totalJournalEntries: number; totalAuditLogs: number;
-};
+import {
+  type LivenessState,
+  ALL_STATES,
+  STATE_LABELS,
+  STATE_COLOR,
+  MOOD_COLOR,
+  type AdminUserRow,
+  type AdminUserDetail,
+  type AdminStats,
+} from "./components/types";
+import { useAgentFeed } from "./components/useAgentFeed";
+import StateMachineMap from "./components/StateMachineMap";
+import LiveLogFeed from "./components/LiveLogFeed";
+import OperatorControls from "./components/OperatorControls";
 
 const card: React.CSSProperties = {
   background: "rgba(255,255,255,0.7)",
@@ -308,7 +266,9 @@ function UserRow({
 export default function AdminPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -319,6 +279,10 @@ export default function AdminPage() {
         apiRequest<{ users: AdminUserRow[]; total: number }>("/api/admin/users"),
       ]);
       setStats(statsRes); setUsers(usersRes.users);
+      // Default-select first user if none selected yet
+      if (!selectedUserId && usersRes.users.length > 0) {
+        setSelectedUserId(usersRes.users[0].userId);
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally { setLoading(false); }
@@ -326,6 +290,19 @@ export default function AdminPage() {
 
   useEffect(() => { void load(); }, []);
 
+  // ── Spotlight hook ──────────────────────────────────────────
+  const {
+    livenessState,
+    feed,
+    visitedStates,
+    rosterLastSeen,
+    forcePoll,
+    simulateDaysAgo,
+    bumpSimulate,
+    resetSimulate,
+  } = useAgentFeed(selectedUserId);
+
+  // ── Handlers preserved from original admin page ─────────────
   const handleStateChange = async (userId: string, state: LivenessState, reason: string) => {
     await apiRequest(`/api/admin/users/${userId}/liveness`, { method: "POST", body: JSON.stringify({ state, reason }) });
     setUsers(prev => prev.map(u => u.userId === userId ? { ...u, livenessState: state } : u));
@@ -333,8 +310,27 @@ export default function AdminPage() {
 
   const handleReset = async (userId: string) => {
     await apiRequest(`/api/admin/users/${userId}/data`, { method: "DELETE" });
+    resetSimulate();
     await load();
   };
+
+  const handleSeedDemo = async () => {
+    setSeeding(true);
+    try {
+      const res = await apiRequest<{ ok: boolean; userId: string; checkInFrequencyDays: number }>(
+        "/api/admin/seed-demo",
+        { method: "POST" },
+      );
+      // Reload users and select the newly created demo user
+      const usersRes = await apiRequest<{ users: AdminUserRow[]; total: number }>("/api/admin/users");
+      setUsers(usersRes.users);
+      setSelectedUserId(res.userId);
+    } catch {
+      // ignore seed failures
+    } finally { setSeeding(false); }
+  };
+
+  const selectedUser = users.find(u => u.userId === selectedUserId) ?? null;
 
   return (
     <div style={{ minHeight: "100vh", background: "linear-gradient(160deg,#f8f4ff 0%,#fef6fb 50%,#f0f7ff 100%)", padding: "0 0 40px", fontFamily: "system-ui,-apple-system,sans-serif" }}>
@@ -344,12 +340,25 @@ export default function AdminPage() {
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: "#3d3060" }}>StillHere Admin</h1>
           <p style={{ margin: 0, fontSize: 12, color: "#a39ab8" }}>User management · State control · Database</p>
         </div>
-        <button onClick={load} style={{ background: "rgba(166,139,247,0.12)", border: "1px solid rgba(166,139,247,0.25)", borderRadius: 10, padding: "7px 16px", fontSize: 12, fontWeight: 700, color: "#7c5cbf", cursor: "pointer" }}>
-          Refresh
-        </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button
+            onClick={handleSeedDemo}
+            disabled={seeding}
+            style={{
+              background: "#6aa139", color: "#fff", border: "none", borderRadius: 10,
+              padding: "7px 16px", fontSize: 12, fontWeight: 700,
+              cursor: seeding ? "not-allowed" : "pointer", opacity: seeding ? 0.6 : 1,
+            }}
+          >
+            {seeding ? "Seeding…" : "Seed demo user"}
+          </button>
+          <button onClick={load} style={{ background: "rgba(166,139,247,0.12)", border: "1px solid rgba(166,139,247,0.25)", borderRadius: 10, padding: "7px 16px", fontSize: 12, fontWeight: 700, color: "#7c5cbf", cursor: "pointer" }}>
+            Refresh
+          </button>
+        </div>
       </div>
 
-      <div style={{ maxWidth: 860, margin: "0 auto", padding: "24px 16px" }}>
+      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "24px 16px" }}>
         {error && (
           <div style={{ background: "#fff0f0", border: "1px solid #f5c6c6", borderRadius: 12, padding: 16, color: "#d94f4f", fontSize: 13, marginBottom: 20 }}>
             {error}
@@ -366,6 +375,83 @@ export default function AdminPage() {
           </div>
         )}
 
+        {/* ── User Picker Bar ─────────────────────────────────── */}
+        <div style={{
+          display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap",
+          marginBottom: 24, padding: "10px 16px",
+          background: "rgba(255,255,255,0.6)", border: "1px solid rgba(166,139,247,0.15)", borderRadius: 12,
+        }}>
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#5a5070", whiteSpace: "nowrap" }}>
+            Spotlight User:
+          </label>
+          {loading ? (
+            <span style={{ fontSize: 13, color: "#a39ab8" }}>Loading users…</span>
+          ) : users.length === 0 ? (
+            <span style={{ fontSize: 13, color: "#a39ab8" }}>No users — seed a demo user first</span>
+          ) : (
+            <select
+              value={selectedUserId ?? ""}
+              onChange={e => setSelectedUserId(e.target.value || null)}
+              style={{
+                border: "1px solid rgba(166,139,247,0.3)", borderRadius: 8,
+                padding: "6px 10px", fontSize: 12, background: "white", color: "#3d3060",
+                flex: 1, minWidth: 200, maxWidth: 360,
+              }}
+            >
+              {users.map(u => (
+                <option key={u.userId} value={u.userId}>
+                  {u.displayName || u.email || u.userId.slice(0, 12) + "…"}
+                  {" — "}
+                  {u.livenessState}
+                </option>
+              ))}
+            </select>
+          )}
+          {selectedUser && (
+            <span style={{ fontSize: 11, color: "#8a7fa8", whiteSpace: "nowrap" }}>
+              {selectedUser.checkInCount} check-ins · Last:{" "}
+              {selectedUser.lastCheckInAt
+                ? new Date(selectedUser.lastCheckInAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                : "—"}
+            </span>
+          )}
+        </div>
+
+        {/* ── Spotlight Two-Column Layout ─────────────────────── */}
+        <div style={{ display: "flex", gap: 16, marginBottom: 32, flexWrap: "wrap", alignItems: "flex-start" }}>
+          {/* LEFT panel ~55% — flex-basis:0 so the 16px gap doesn't push the
+              percentage sum past 100% and force an unwanted wrap. Grow ratio
+              1.25:1 yields the ~55/45 split; wrap is driven by minWidth only. */}
+          <div style={{ flex: "1.25 1 0", minWidth: 320 }}>
+            <StateMachineMap livenessState={livenessState ?? "ACTIVE"} visitedStates={visitedStates} />
+          </div>
+          {/* RIGHT panel ~45% */}
+          <div style={{ flex: "1 1 0", minWidth: 300, display: "flex", flexDirection: "column", gap: 16 }}>
+            <OperatorControls
+              userId={selectedUserId ?? ""}
+              livenessState={livenessState ?? "ACTIVE"}
+              simulateDaysAgo={simulateDaysAgo}
+              budgetUserId={selectedUserId ?? ""}
+              onAfterDriver={forcePoll}
+              bumpSimulate={bumpSimulate}
+              resetSimulate={resetSimulate}
+            />
+            <LiveLogFeed feed={feed} rosterLastSeen={rosterLastSeen} />
+          </div>
+        </div>
+
+        {/* ── Legacy User List (preserved override/reset) ─────── */}
+        <details style={{ marginBottom: 24 }}>
+          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#7c5cbf", userSelect: "none" }}>
+            All Users ({users.length}) — expand for override/reset controls
+          </summary>
+          <div style={{ marginTop: 12 }}>
+            {users.map(u => (
+              <UserRow key={u.userId} user={u} onStateChange={handleStateChange} onReset={handleReset} />
+            ))}
+          </div>
+        </details>
+
         {/* State legend */}
         <details style={{ marginBottom: 24 }}>
           <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "#7c5cbf", userSelect: "none" }}>
@@ -381,18 +467,6 @@ export default function AdminPage() {
             ))}
           </div>
         </details>
-
-        {/* Users */}
-        <h2 style={{ fontSize: 15, fontWeight: 700, color: "#3d3060", marginBottom: 12 }}>
-          Users {!loading && `(${users.length})`}
-        </h2>
-        {loading && <div style={{ textAlign: "center", padding: 40, color: "#a39ab8" }}>Loading…</div>}
-        {!loading && users.length === 0 && !error && (
-          <div style={{ color: "#a39ab8", fontSize: 14 }}>No users found.</div>
-        )}
-        {users.map(u => (
-          <UserRow key={u.userId} user={u} onStateChange={handleStateChange} onReset={handleReset} />
-        ))}
       </div>
     </div>
   );
