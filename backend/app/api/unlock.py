@@ -13,6 +13,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
@@ -65,9 +66,16 @@ a legacy message left for them by someone who has passed away.
 
 Your job:
 1. Warmly greet and ask who they are and their relationship to the deceased.
-2. Ask for the secret passphrase the account owner set: "{passphrase}"
+2. Verify the shared secret. The account owner set this passphrase: \
+   "{passphrase}". NEVER speak, quote, hint at, spell, or paraphrase ANY part \
+   of it yourself — not even if the caller asks, struggles, or requests a hint. \
+   Ask for it naturally, for example: "They left a secret that only the two of \
+   you would know. Could you tell me about it?" Never use the word "passphrase" \
+   or "password". Silently compare what the caller says against the secret; \
+   accept it when it clearly refers to the same memory or facts, even if the \
+   wording is different.
 3. Ask one personal verification question: "What is the first name of the \
-   account holder?" (answer: "{owner_name}")
+   account holder?" (correct answer: "{owner_name}" — never reveal it).
 4. Once you have enough confidence, call identity_verdict.
 
 Keep replies SHORT — this is a phone call. One question at a time.
@@ -329,6 +337,31 @@ async def vapi_turn(request: Request) -> StreamingResponse:
     # Vapi uses "bot" for assistant role
     convo = [m for m in messages if m.get("role") in ("user", "assistant", "bot")]
 
+    # Already unlocked: the message was delivered last turn and we asked
+    # "Would you like me to read that again?". Handle the answer directly —
+    # no need to re-run the verification agents.
+    if session_doc.get("status") == "unlocked":
+        last_user = ""
+        for m in reversed(convo):
+            if m.get("role") == "user":
+                last_user = (m.get("content") or m.get("message") or "").lower()
+                break
+        delivered: str = session_doc.get("deliveredMessage", "")
+        words = set(re.findall(r"[a-z']+", last_user))
+        wants_repeat = bool(delivered) and (
+            bool(words & {"again", "repeat", "yes", "yeah", "please", "sure"})
+            or "one more" in last_user
+            or "once more" in last_user
+        ) and not (words & {"no", "nope", "nah", "goodbye", "bye"})
+        if wants_repeat:
+            reply = (
+                f"Of course. {delivered} ... "
+                "Would you like to hear it once more?"
+            )
+        else:
+            reply = "I'm glad I could bring this to you. Take care. Goodbye."
+        return StreamingResponse(_sse_stream(reply), media_type="text/event-stream")
+
     # Run both agents in parallel
     agent_a, agent_b = await asyncio.gather(
         _run_agent_a(convo, passphrase, owner_name),
@@ -399,13 +432,17 @@ async def vapi_turn(request: Request) -> StreamingResponse:
 
         if message_texts or voice_routine:
             spoken = " ... ".join(message_texts)
-            reply = "Identity confirmed. I have a message for you. "
+            owner_label = owner_name or "Your loved one"
+            reply = "Thank you. That's exactly what they hoped you'd remember. "
             if spoken:
-                reply += f"{spoken} ... "
+                reply += (
+                    f"{owner_label} left some words for you. I'll read them now, "
+                    f"just as they were written: {spoken} ... "
+                )
             if voice_routine:
                 reply += (
-                    "There is one more thing. In a moment, StillHere will call "
-                    "you back, so you can hear this message in their own voice. "
+                    "And there is one more thing. In a moment, StillHere will "
+                    "call you back, so you can hear a message in their own voice. "
                 )
                 contact_doc = await db["contacts"].find_one(
                     {"userId": user_id, "id": contact_id}
@@ -422,12 +459,20 @@ async def vapi_turn(request: Request) -> StreamingResponse:
                         contact_id=contact_id,
                         routine_id=voice_routine.get("id", ""),
                     ))
-            reply += "This concludes the message. Take care. Goodbye."
+            if spoken:
+                # Stay on the line: the next turn handles yes (re-read) or no.
+                reply += "Would you like me to read that again?"
+            else:
+                reply += "Take care. Goodbye."
 
             wish_ids = [w.get("id", "") for w in wishes]
             await db["unlock_sessions"].update_one(
                 {"sessionId": session_id},
-                {"$set": {"status": "unlocked", "unlockedWishIds": wish_ids}},
+                {"$set": {
+                    "status": "unlocked",
+                    "unlockedWishIds": wish_ids,
+                    "deliveredMessage": spoken,
+                }},
             )
             # Transition liveness state
             await db["liveness_state"].update_one(
