@@ -1,12 +1,13 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 from io import BytesIO
 
 import pytest
 from fastapi import HTTPException, UploadFile
 from pydantic import ValidationError
 
-from app.models.stillhere import AgentProposalRecord, Asset, Contact, JournalParagraph, Routine, StillHereSnapshot
+from app.models.stillhere import AgentProposalRecord, Asset, Contact, JournalEntryRecord, JournalParagraph, Routine, StillHereSnapshot
 from app.services.journal_ai.schemas import (
     JournalAiAnnotationDraft,
     JournalAiParagraph,
@@ -816,3 +817,52 @@ async def test_process_journal_recording_returns_inline_proposals(fake_db, monke
     for proposal in response.proposals:
         assert isinstance(proposal, AgentProposalRecord)
         assert proposal.sourceRecordId == response.entry.id
+
+
+@pytest.mark.asyncio
+async def test_create_processing_entry_persists_native_datetimes(fake_db, monkeypatch):
+    """Entries must store createdAt/updatedAt as datetimes, not ISO strings.
+
+    Storing them as "...Z" strings (model_dump(mode="json")) made them read back
+    tz-aware while seeded BSON-date rows read back tz-naive — the mix crashed the
+    createdAt sort in list_journal_entries.
+    """
+    from app.services import journal_store
+
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+
+    await journal_store.create_processing_entry("owner_a", processing_id="journal_native")
+
+    document = fake_db["journal_entries"].documents[0]
+    assert isinstance(document["createdAt"], datetime)
+    assert isinstance(document["updatedAt"], datetime)
+
+
+@pytest.mark.asyncio
+async def test_list_journal_entries_tolerates_mixed_tz_createdat(fake_db, monkeypatch):
+    """list must not 500 when saved entries mix tz-aware and tz-naive createdAt."""
+    from app.services import journal_store
+
+    monkeypatch.setattr(journal_store, "get_database", lambda: fake_db)
+
+    naive = JournalEntryRecord(
+        id="journal_naive",
+        userId="owner_a",
+        status="saved",
+        createdAt=datetime(2026, 6, 1, 12, 0, 0),
+        updatedAt=datetime(2026, 6, 1, 12, 0, 0),
+    )
+    aware = JournalEntryRecord(
+        id="journal_aware",
+        userId="owner_a",
+        status="saved",
+        createdAt=datetime(2026, 6, 2, 12, 0, 0, tzinfo=timezone.utc),
+        updatedAt=datetime(2026, 6, 2, 12, 0, 0, tzinfo=timezone.utc),
+    )
+    fake_db["journal_entries"].documents.append(naive.model_dump())
+    fake_db["journal_entries"].documents.append(aware.model_dump())
+
+    response = await journal_store.list_journal_entries("owner_a")
+
+    # newest-first, and crucially: no TypeError from comparing naive vs aware
+    assert [entry.id for entry in response.entries] == ["journal_aware", "journal_naive"]
