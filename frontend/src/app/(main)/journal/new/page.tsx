@@ -52,8 +52,11 @@ export default function NewJournalEntryPage() {
   const elapsedRef = useRef(0);
   const recordingNumberRef = useRef(0);
   const chunksRef = useRef<BlobPart[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const meterRafRef = useRef<number | null>(null);
   const [flowState, setFlowState] = useState<FlowState>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [levels, setLevels] = useState<number[]>(() => Array(waveformHeights.length).fill(0));
   const [entry, setEntry] = useState<JournalEntry | null>(null);
   const [proposals, setProposals] = useState<AgentProposal[]>([]);
   const [activeProposalId, setActiveProposalId] = useState<string | null>(null);
@@ -61,7 +64,49 @@ export default function NewJournalEntryPage() {
   const [stagedDecisions, setStagedDecisions] = useState<StagedDecisionMap>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Live mic level meter: drives the waveform bars from real input so the
+  // user sees immediately that StillHere is hearing them.
+  function startLevelMeter(stream: MediaStream) {
+    const audioCtx = new AudioContext();
+    const source = audioCtx.createMediaStreamSource(stream);
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.6;
+    source.connect(analyser);
+    audioCtxRef.current = audioCtx;
+
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const buckets = waveformHeights.length;
+    const tick = () => {
+      analyser.getByteTimeDomainData(data);
+      const size = Math.floor(data.length / buckets);
+      const next: number[] = [];
+      for (let b = 0; b < buckets; b += 1) {
+        let sum = 0;
+        for (let i = b * size; i < (b + 1) * size; i += 1) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        next.push(Math.sqrt(sum / size));
+      }
+      setLevels(next);
+      meterRafRef.current = requestAnimationFrame(tick);
+    };
+    meterRafRef.current = requestAnimationFrame(tick);
+  }
+
+  function stopLevelMeter() {
+    if (meterRafRef.current !== null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    void audioCtxRef.current?.close().catch(() => {});
+    audioCtxRef.current = null;
+    setLevels(Array(waveformHeights.length).fill(0));
+  }
+
   function stopActiveStream() {
+    stopLevelMeter();
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
   }
@@ -131,6 +176,7 @@ export default function NewJournalEntryPage() {
         void submitRecording(recorder.mimeType || mimeType || "audio/webm");
       };
       recorder.start(1000);
+      startLevelMeter(stream);
       setFlowState("recording");
     } catch {
       setFlowState("failed");
@@ -375,6 +421,7 @@ export default function NewJournalEntryPage() {
           elapsedMs={elapsedMs}
           errorMessage={errorMessage}
           flowState={flowState}
+          levels={levels}
           onStart={startRecording}
           onStop={stopRecording}
         />
@@ -388,12 +435,14 @@ function RecordingPanel({
   elapsedMs,
   errorMessage,
   flowState,
+  levels,
   onStart,
   onStop,
 }: {
   elapsedMs: number;
   errorMessage: string | null;
   flowState: FlowState;
+  levels: number[];
   onStart: () => void;
   onStop: () => void;
 }) {
@@ -417,12 +466,16 @@ function RecordingPanel({
       <div className="mb-16 flex h-16 items-center gap-1" aria-hidden="true">
         {waveformHeights.map((height, index) => (
           <div
-            className="w-1.5 animate-pulse rounded-full bg-purple-500"
+            className={`w-1.5 rounded-full bg-purple-500 ${isRecording ? "" : "animate-pulse"}`}
             key={`${height}-${index}`}
             style={{
               animationDelay: `${index * 0.1}s`,
-              height: isRecording ? `${height}px` : "5px",
-              transition: "height 0.2s ease",
+              // Live: bar height follows the user's actual mic level for this
+              // slice of the signal. Idle: flat 5px resting bars as before.
+              height: isRecording
+                ? `${Math.min(64, Math.round(6 + (levels[index] ?? 0) * 280))}px`
+                : "5px",
+              transition: "height 0.1s ease-out",
             }}
           />
         ))}
