@@ -146,7 +146,7 @@ async def create_check_in(
         note=payload.note,
         checkedInAt=checked_in_at,
     )
-    document = record.model_dump(mode="json")
+    document = record.model_dump()
     document["userId"] = user_id
     document["createdAt"] = now
 

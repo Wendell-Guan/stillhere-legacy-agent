@@ -28,7 +28,7 @@ from app.core.database import get_database
 
 logger = logging.getLogger(__name__)
 
-GCP_PROJECT       = os.getenv("GOOGLE_CLOUD_PROJECT", "stillhere-498702")
+GCP_PROJECT       = os.getenv("STILLHERE_GOOGLE_CLOUD_PROJECT", os.getenv("GOOGLE_CLOUD_PROJECT", "stillhere-498702"))
 GEMINI_MODEL      = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 VERTEX_URL        = (
     f"https://aiplatform.googleapis.com/v1/projects/{GCP_PROJECT}"

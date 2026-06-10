@@ -42,7 +42,7 @@ async def persist_memory_chunks(
             redactionPolicyVersion=settings.stillhere_redaction_policy_version,
             createdAt=now,
         )
-        await db["memory_chunks"].insert_one(record.model_dump(mode="json"))
+        await db["memory_chunks"].insert_one(record.model_dump())
         records.append(record)
 
     return records

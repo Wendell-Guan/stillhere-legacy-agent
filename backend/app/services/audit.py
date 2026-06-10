@@ -187,7 +187,7 @@ class _FailureActor:
 
 def _normalize(payload: Any) -> Any:
     if hasattr(payload, "model_dump"):
-        return payload.model_dump(mode="json")
+        return payload.model_dump()
     if is_dataclass(payload):
         return asdict(payload)
     return payload

@@ -102,7 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const idToken = await refreshToken(currentUser);
           // Agent 5: record login event (fire-and-forget)
-          fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? ""}/api/activity/ping`, {
+          fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"}/api/activity/ping`, {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
             body: JSON.stringify({ eventType: "login", page: window.location.pathname }),

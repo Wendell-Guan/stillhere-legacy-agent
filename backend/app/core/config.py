@@ -9,6 +9,16 @@ from pydantic import BaseModel, Field
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(PROJECT_ROOT / ".env")
 
+# Map StillHere-specific environment variables to standard Google Cloud/GenAI variables
+# inside the Python backend process only, so they don't leak to the external shell/CLI.
+if os.getenv("STILLHERE_GOOGLE_CLOUD_PROJECT"):
+    os.environ["GOOGLE_CLOUD_PROJECT"] = os.getenv("STILLHERE_GOOGLE_CLOUD_PROJECT")
+if os.getenv("STILLHERE_GOOGLE_CLOUD_LOCATION"):
+    os.environ["GOOGLE_CLOUD_LOCATION"] = os.getenv("STILLHERE_GOOGLE_CLOUD_LOCATION")
+if os.getenv("STILLHERE_GOOGLE_GENAI_USE_VERTEXAI"):
+    os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = os.getenv("STILLHERE_GOOGLE_GENAI_USE_VERTEXAI")
+
+
 
 def _csv_env(name: str, default: str) -> list[str]:
     raw = os.getenv(name, default)

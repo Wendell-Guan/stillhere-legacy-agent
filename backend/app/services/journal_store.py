@@ -50,7 +50,7 @@ async def attach_pending_audio(
     now = datetime.now(timezone.utc)
     await db["journal_entries"].update_one(
         {"userId": user_id, "id": entry_id},
-        {"$set": {"pendingAudio": pending_audio.model_dump(mode="json"), "updatedAt": now}},
+        {"$set": {"pendingAudio": pending_audio.model_dump(), "updatedAt": now}},
     )
     return await get_journal_entry_record(user_id, entry_id)
 
@@ -219,7 +219,7 @@ async def save_journal_entry(
         await get_database()["voice_artifacts"].update_one(
             {"userId": user_id, "id": artifact.id},
             {
-                "$set": artifact.model_dump(mode="json"),
+                "$set": artifact.model_dump(),
                 "$setOnInsert": {"createdAt": artifact.createdAt},
             },
             upsert=True,

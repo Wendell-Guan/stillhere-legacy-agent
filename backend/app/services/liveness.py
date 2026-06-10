@@ -225,7 +225,7 @@ async def _save_liveness_state(liveness_state: LivenessState) -> None:
     await db["liveness_state"].update_one(
         {"userId": liveness_state.userId},
         {
-            "$set": liveness_state.model_dump(mode="json"),
+            "$set": liveness_state.model_dump(),
             "$setOnInsert": {"createdAt": liveness_state.updatedAt},
         },
         upsert=True,
@@ -243,7 +243,7 @@ async def evaluate_liveness(
     await db["liveness_state"].update_one(
         {"userId": user_id},
         {
-            "$set": liveness_state.model_dump(mode="json"),
+            "$set": liveness_state.model_dump(),
             "$setOnInsert": {"createdAt": liveness_state.updatedAt},
         },
         upsert=True,
@@ -271,7 +271,7 @@ async def evaluate_liveness(
         },
         createdAt=liveness_state.lastEvaluatedAt,
     )
-    await db["audit_logs"].insert_one(audit.model_dump(mode="json"))
+    await db["audit_logs"].insert_one(audit.model_dump())
 
     response = LivenessCheckResponse(
         userId=user_id,

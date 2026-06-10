@@ -151,7 +151,7 @@ async def review_agent_proposal(
         setup_item=setup_item,
     )
     now = datetime.now(timezone.utc)
-    document = setup_item.model_dump(mode="json")
+    document = setup_item.model_dump()
     document["userId"] = user_id
     document["updatedAt"] = now
     await db[collection_name].update_one(

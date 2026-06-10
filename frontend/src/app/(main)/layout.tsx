@@ -29,7 +29,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     lastPinged.current = pathname ?? "";
     const token = sessionStorage.getItem("firebase_id_token") ?? "";
     if (!token) return;
-    fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? ""}/api/activity/ping`, {
+    fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000"}/api/activity/ping`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ eventType: "page_view", page: pathname }),

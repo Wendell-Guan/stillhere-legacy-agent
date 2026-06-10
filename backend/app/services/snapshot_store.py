@@ -54,7 +54,7 @@ async def load_snapshot(user_id: str) -> StillHereSnapshot:
 
     settings_doc = await db["profile_settings"].find_one({"userId": user_id})
     payload["settings"] = (
-        public_doc(settings_doc) if settings_doc else ProfileSettings().model_dump(mode="json")
+        public_doc(settings_doc) if settings_doc else ProfileSettings().model_dump()
     )
 
     return StillHereSnapshot.model_validate(payload)
@@ -74,7 +74,7 @@ async def save_snapshot(user_id: str, snapshot: StillHereSnapshot) -> dict[str, 
         )
 
         for item in items:
-            document = item.model_dump(mode="json")
+            document = item.model_dump()
             document["userId"] = user_id
             document["updatedAt"] = now
             await db[collection_name].update_one(
@@ -88,7 +88,7 @@ async def save_snapshot(user_id: str, snapshot: StillHereSnapshot) -> dict[str, 
 
         counts[field_name] = len(items)
 
-    settings_document = snapshot.settings.model_dump(mode="json")
+    settings_document = snapshot.settings.model_dump()
     settings_document["userId"] = user_id
     settings_document["updatedAt"] = now
     await db["profile_settings"].update_one(
