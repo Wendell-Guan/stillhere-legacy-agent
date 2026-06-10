@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 07 (demo-ready-admin-multi-agent-visualization-realtime-liveness) — EXECUTING
 Plan: 07-02
 Status: Executing Phase 07
-Last activity: 2026-06-10 -- Phase 07 execution started
+Last activity: 2026-06-10 -- Completed quick task 260610-pcl: standardize backend datetimes on UTC-aware at DB boundary
 
 Progress: [█████████░] 88%
 
@@ -146,6 +146,7 @@ Recent decisions affecting current work:
 | 260609-w4u | Refactor Profile into Account and Preferences IA, move owner phone to onboarding/account, remove duplicate profile debug sections and Journal leave-call prompt | 2026-06-10 | b9b2420 | [260609-w4u-refactor-profile-into-account-and-prefer](./quick/260609-w4u-refactor-profile-into-account-and-prefer/) |
 | 260609-x2v | Create admin page handoff document for Profile liveness/debug migration context | 2026-06-10 | pending | [260609-x2v-create-admin-page-handoff-document-for-p](./quick/260609-x2v-create-admin-page-handoff-document-for-p/) |
 | 260610-27d | Fix liveness source of truth (Gemini sole writer, deterministic as ADK tool, de-escalate fallback) + check_ins typo, PUBLIC_BASE_URL, admin simulate | 2026-06-10 | 47691b2 | [260610-27d-fix-liveness-source-of-truth-gemini-sole](./quick/260610-27d-fix-liveness-source-of-truth-gemini-sole/) |
+| 260610-pcl | Standardize backend datetimes on UTC-aware at DB boundary (tz_aware Mongo client + audit model_dump json datetime inserts) | 2026-06-10 | 7f579e0 | [260610-pcl-standardize-backend-datetimes-on-utc-awa](./quick/260610-pcl-standardize-backend-datetimes-on-utc-awa/) |
 
 ## Deferred Items
 
