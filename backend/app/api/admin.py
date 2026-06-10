@@ -419,6 +419,77 @@ async def reset_reminder_logs(
     return {"ok": True, "deleted": result.deleted_count}
 
 
+DEMO_USER_ID = "demo_user_phase7"
+
+
+@router.post("/seed-demo")
+async def seed_demo(
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Idempotently create/reset a demo user with checkInFrequencyDays=1.
+
+    Ensures a clean starting point for the gentle→firm escalation walk:
+    ACTIVE → CHECKIN_MISSED → AT_RISK → UNRESPONSIVE (one rung per day).
+    """
+    db = get_database()
+    now = datetime.now(timezone.utc)
+    user_id = DEMO_USER_ID
+
+    # ── upsert demo user ──
+    await db["users"].update_one(
+        {"_id": user_id},
+        {
+            "$set": {
+                "email": "demo@stillhere.local",
+                "displayName": "Demo User",
+                "lastCheckInAt": now,
+                "createdAt": now,
+            },
+            "$setOnInsert": {"_id": user_id},
+        },
+        upsert=True,
+    )
+
+    # ── upsert profile_settings with checkInFrequencyDays=1 ──
+    await db["profile_settings"].update_one(
+        {"userId": user_id},
+        {
+            "$set": {
+                "checkInFrequencyDays": 1,
+                "ownerPhone": "",
+                "language": "English (US)",
+                "dailyReminderEnabled": True,
+                "emergencyVerifyAfterDays": 7,
+            },
+            "$setOnInsert": {"userId": user_id},
+        },
+        upsert=True,
+    )
+
+    # ── upsert emergency contact placeholder ──
+    contact_id = f"demo_emergency_contact_{user_id}"
+    await db["contacts"].update_one(
+        {"userId": user_id, "id": contact_id},
+        {
+            "$set": {
+                "name": "Demo Emergency Contact",
+                "email": "emergency@stillhere.local",
+                "phone": "",
+                "roles": ["emergency_contact"],
+                "verified": False,
+            },
+            "$setOnInsert": {"userId": user_id, "id": contact_id},
+        },
+        upsert=True,
+    )
+
+    # ── clear all escalation-state data so simulate starts at ACTIVE ──
+    for col_name in ("checkins", "liveness_state", "reminder_logs", "audit_logs"):
+        await db[col_name].delete_many({"userId": user_id})
+
+    return {"ok": True, "userId": user_id, "checkInFrequencyDays": 1}
+
+
 async def _gather(*coros):
     import asyncio
     return await asyncio.gather(*coros)

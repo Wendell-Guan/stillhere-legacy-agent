@@ -263,3 +263,70 @@ def test_budget_snapshot_returns_honest_empty(client, fake_db, firebase_tokens):
     assert "monthlyBudgetUsd" not in body
     assert "totalSpentUsd" not in body
     assert "health" not in body
+
+
+# ── seed-demo endpoint (D-10) ───────────────────────────────────────────────
+
+
+def test_seed_demo_rejects_unauthenticated(client):
+    """Without auth, seed-demo MUST return 401/403."""
+    response = client.post("/api/admin/seed-demo")
+    assert response.status_code in (401, 403), (
+        f"Expected 401/403, got {response.status_code}"
+    )
+
+
+def test_seed_demo_is_idempotent(client, fake_db, firebase_tokens):
+    """Running seed-demo twice yields the same single demo user."""
+    headers = _admin_auth(firebase_tokens)
+
+    # First call — creates demo user
+    r1 = client.post("/api/admin/seed-demo", headers=headers)
+    assert r1.status_code == 200, f"Expected 200, got {r1.status_code}"
+    body1 = r1.json()
+    assert body1["ok"] is True
+    assert body1["userId"] == "demo_user_phase7"
+    assert body1["checkInFrequencyDays"] == 1
+
+    # Second call — idempotent, same userId, no duplicate
+    r2 = client.post("/api/admin/seed-demo", headers=headers)
+    assert r2.status_code == 200, f"Expected 200, got {r2.status_code}"
+    body2 = r2.json()
+    assert body2["ok"] is True
+    assert body2["userId"] == "demo_user_phase7"
+
+    # Verify only one demo user doc exists
+    user_docs = [d for d in fake_db["users"].documents if d.get("_id") == "demo_user_phase7"]
+    assert len(user_docs) == 1, f"Expected 1 demo user, found {len(user_docs)}"
+
+    # Verify checkInFrequencyDays=1 in profile_settings
+    settings_docs = [d for d in fake_db["profile_settings"].documents if d.get("userId") == "demo_user_phase7"]
+    assert len(settings_docs) == 1
+    assert settings_docs[0]["checkInFrequencyDays"] == 1
+
+
+def test_seed_demo_clears_stale_state(client, fake_db, firebase_tokens):
+    """Seed-demo clears prior check-ins/liveness/reminder/audit so walk starts at ACTIVE."""
+    headers = _admin_auth(firebase_tokens)
+    uid = "demo_user_phase7"
+
+    # Pre-populate stale state
+    fake_db["checkins"].documents.append({"userId": uid, "id": "old_ci"})
+    fake_db["liveness_state"].documents.append({"userId": uid, "state": "UNRESPONSIVE"})
+    fake_db["reminder_logs"].documents.append({"userId": uid, "level": "L2"})
+    fake_db["audit_logs"].documents.append({"userId": uid, "id": "old_audit"})
+
+    # Run seed
+    r = client.post("/api/admin/seed-demo", headers=headers)
+    assert r.status_code == 200, f"Expected 200, got {r.status_code}"
+
+    # Verify stale state is cleared
+    checkins_left = len([d for d in fake_db["checkins"].documents if d.get("userId") == uid])
+    liveness_left = len([d for d in fake_db["liveness_state"].documents if d.get("userId") == uid])
+    reminders_left = len([d for d in fake_db["reminder_logs"].documents if d.get("userId") == uid])
+    audits_left = len([d for d in fake_db["audit_logs"].documents if d.get("userId") == uid])
+
+    assert checkins_left == 0, f"Expected 0 checkins, got {checkins_left}"
+    assert liveness_left == 0, f"Expected 0 liveness docs, got {liveness_left}"
+    assert reminders_left == 0, f"Expected 0 reminders, got {reminders_left}"
+    assert audits_left == 0, f"Expected 0 audits, got {audits_left}"
