@@ -418,13 +418,15 @@ export default function AdminPage() {
         </div>
 
         {/* ── Spotlight Two-Column Layout ─────────────────────── */}
-        <div style={{ display: "flex", gap: 16, marginBottom: 32, flexWrap: "wrap" }}>
-          {/* LEFT panel ~55% */}
-          <div style={{ flex: "1 1 55%", minWidth: 320 }}>
+        <div style={{ display: "flex", gap: 16, marginBottom: 32, flexWrap: "wrap", alignItems: "flex-start" }}>
+          {/* LEFT panel ~55% — flex-basis:0 so the 16px gap doesn't push the
+              percentage sum past 100% and force an unwanted wrap. Grow ratio
+              1.25:1 yields the ~55/45 split; wrap is driven by minWidth only. */}
+          <div style={{ flex: "1.25 1 0", minWidth: 320 }}>
             <StateMachineMap livenessState={livenessState ?? "ACTIVE"} visitedStates={visitedStates} />
           </div>
           {/* RIGHT panel ~45% */}
-          <div style={{ flex: "1 1 45%", minWidth: 300, display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ flex: "1 1 0", minWidth: 300, display: "flex", flexDirection: "column", gap: 16 }}>
             <OperatorControls
               userId={selectedUserId ?? ""}
               livenessState={livenessState ?? "ACTIVE"}

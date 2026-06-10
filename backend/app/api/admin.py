@@ -105,7 +105,18 @@ async def list_admin_users(_: ActorContext = Depends(_require_admin)) -> AdminUs
             createdAt=doc.get("createdAt"),
         ))
 
-    rows.sort(key=lambda r: r.createdAt or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    def _sort_key(row: AdminUserRow) -> datetime:
+        # PyMongo returns naive datetimes (tz_aware not set on the client), but some
+        # docs have a None createdAt. Normalize every key to naive UTC so mixed
+        # naive/aware values never reach a comparison (which would raise TypeError).
+        created = row.createdAt
+        if created is None:
+            return datetime.min
+        if created.tzinfo is not None:
+            return created.astimezone(timezone.utc).replace(tzinfo=None)
+        return created
+
+    rows.sort(key=_sort_key, reverse=True)
     return AdminUsersResponse(users=rows, total=len(rows))
 
 
@@ -229,13 +240,32 @@ async def get_agent_feed(
 
     feed_rows: list[AgentFeedRow] = []
     for row in rows:
+        # Legacy audit_logs docs sometimes store `result` as a scalar (e.g. the
+        # string "success") instead of the structured dict newer emitters write.
+        # Normalize so the response model never rejects historical rows.
+        raw_result = row.get("result")
+        if isinstance(raw_result, dict):
+            result = raw_result
+        elif raw_result in (None, ""):
+            result = {}
+        else:
+            result = {"status": str(raw_result)}
+
+        raw_evidence = row.get("evidence")
+        if isinstance(raw_evidence, list):
+            evidence = [str(e) for e in raw_evidence]
+        elif raw_evidence in (None, ""):
+            evidence = []
+        else:
+            evidence = [str(raw_evidence)]
+
         feed_rows.append(AgentFeedRow(
             id=row.get("id", ""),
             agentName=row.get("agentName") or "",
             eventType=row.get("eventType") or "",
             summary=row.get("summary") or "",
-            evidence=row.get("evidence") or [],
-            result=row.get("result") or {},
+            evidence=evidence,
+            result=result,
             createdAt=row.get("createdAt", datetime.now(timezone.utc)),
         ))
 
