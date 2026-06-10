@@ -163,7 +163,12 @@ async def evaluate_user(user_id: str) -> dict[str, Any] | None:
                 user_id=user_id,
                 session_id=session_id,
                 new_message=types.Content(role="user", parts=[types.Part(text=prompt)]),
-                run_config=RunConfig(max_llm_calls=12),
+                # MCP tool round-trips (find on liveness_state / checkins /
+                # activity_events / liveness_signals) each consume a call; 12 was
+                # too tight once the MCP server actually loads, causing Gemini to
+                # hit the limit before calling update_liveness_state. 30 leaves
+                # budget for the MCP queries AND the final decision.
+                run_config=RunConfig(max_llm_calls=30),
             ):
                 pass  # We capture state via the tool closure
 
