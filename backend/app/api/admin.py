@@ -277,6 +277,35 @@ async def trigger_detection_for_user(
     return {"ok": True, "result": result or "no_change"}
 
 
+class SimulateMissedRequest(APIModel):
+    daysAgo: int = 4
+
+
+@router.post("/users/{user_id}/simulate-missed")
+async def admin_simulate_missed(
+    user_id: str,
+    payload: SimulateMissedRequest,
+    _: ActorContext = Depends(_require_admin),
+) -> dict:
+    """Insert a backdated check-in for the user, then run Gemini detection.
+
+    Demo driver: the backdated check-in is the only write here; Gemini
+    (evaluate_user), the sole authoritative writer of liveness_state, produces
+    the resulting state.
+    """
+    from app.services.liveness import insert_backdated_checkin
+    from app.services.status_detection import evaluate_user
+
+    checked_in_at = await insert_backdated_checkin(user_id, days_ago=payload.daysAgo)
+    result = await evaluate_user(user_id)
+    return {
+        "ok": True,
+        "userId": user_id,
+        "simulatedCheckInAt": checked_in_at.isoformat(),
+        "result": result or "no_change",
+    }
+
+
 @router.post("/users/{user_id}/escalate-now")
 async def trigger_escalation_for_user(
     user_id: str,
