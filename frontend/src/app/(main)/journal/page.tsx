@@ -356,7 +356,7 @@ export default function JournalPage() {
       <CheckInStreak records={checkIns} />
 
       {/* Quick action: leave a call for someone */}
-      <div className="px-4 pt-2 pb-4">
+      <div className="pb-5">
         <button
           className="flex w-full items-center gap-3 rounded-2xl border border-purple-100 bg-white px-4 py-3 text-left shadow-sm transition hover:border-purple-200 hover:bg-purple-50/40"
           onClick={() => { setLeaveCallSaved(false); resetVoiceNote(); setShowLeaveCall(true); }}
