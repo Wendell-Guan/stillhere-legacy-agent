@@ -537,3 +537,164 @@ async def seed_demo(
 async def _gather(*coros):
     import asyncio
     return await asyncio.gather(*coros)
+
+
+# ── System diagnostics: live checks of every external dependency ──────────────
+
+class DiagnosticCheck(APIModel):
+    name: str
+    label: str
+    ok: bool
+    latencyMs: int
+    detail: str = ""
+
+
+class DiagnosticsResponse(APIModel):
+    ok: bool
+    checks: list[DiagnosticCheck]
+    generatedAt: datetime
+
+
+async def _timed_check(name: str, label: str, coro) -> DiagnosticCheck:
+    import time
+    start = time.monotonic()
+    try:
+        detail = await coro
+        return DiagnosticCheck(
+            name=name, label=label, ok=True,
+            latencyMs=int((time.monotonic() - start) * 1000),
+            detail=str(detail or "OK"),
+        )
+    except Exception as exc:
+        return DiagnosticCheck(
+            name=name, label=label, ok=False,
+            latencyMs=int((time.monotonic() - start) * 1000),
+            detail=f"{type(exc).__name__}: {str(exc)[:200]}",
+        )
+
+
+async def _diag_mongo() -> str:
+    from app.core.database import ping_database
+    await ping_database()
+    return "connected"
+
+
+async def _diag_gemini() -> str:
+    import httpx
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise RuntimeError("GEMINI_API_KEY is not set")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            params={"key": settings.gemini_api_key},
+            json={
+                "contents": [{"role": "user", "parts": [{"text": "ping"}]}],
+                "generationConfig": {"maxOutputTokens": 1},
+            },
+        )
+        resp.raise_for_status()
+    return f"{model} responded"
+
+
+async def _diag_vertex() -> str:
+    import asyncio
+    import httpx
+    from app.api.unlock import VERTEX_URL, _get_adc_token_sync
+    token = await asyncio.get_event_loop().run_in_executor(None, _get_adc_token_sync)
+    async with httpx.AsyncClient(timeout=25) as client:
+        resp = await client.post(
+            VERTEX_URL,
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "contents": [{"role": "user", "parts": [{"text": "ping"}]}],
+                "generationConfig": {"maxOutputTokens": 1},
+            },
+        )
+        resp.raise_for_status()
+    return "Vertex AI (ADC) responded — unlock/escalation agents OK"
+
+
+async def _diag_vapi_assistant() -> str:
+    import httpx
+    settings = get_settings()
+    if not settings.vapi_api_key:
+        raise RuntimeError("VAPI_API_KEY is not set")
+    if not settings.vapi_assistant_id:
+        raise RuntimeError("VAPI_ASSISTANT_ID is not set")
+    async with httpx.AsyncClient(timeout=12) as client:
+        resp = await client.get(
+            f"https://api.vapi.ai/assistant/{settings.vapi_assistant_id}",
+            headers={"Authorization": f"Bearer {settings.vapi_api_key}"},
+        )
+        resp.raise_for_status()
+        return f"assistant \"{resp.json().get('name', 'unnamed')}\" found"
+
+
+async def _diag_vapi_phone() -> str:
+    import httpx
+    settings = get_settings()
+    if not settings.vapi_api_key:
+        raise RuntimeError("VAPI_API_KEY is not set")
+    if not settings.vapi_phone_number_id:
+        raise RuntimeError("VAPI_PHONE_NUMBER_ID is not set")
+    async with httpx.AsyncClient(timeout=12) as client:
+        resp = await client.get(
+            f"https://api.vapi.ai/phone-number/{settings.vapi_phone_number_id}",
+            headers={"Authorization": f"Bearer {settings.vapi_api_key}"},
+        )
+        resp.raise_for_status()
+        return f"outbound number {resp.json().get('number', 'found')}"
+
+
+async def _diag_resend() -> str:
+    import httpx
+    settings = get_settings()
+    if not settings.resend_api_key:
+        raise RuntimeError("RESEND_API_KEY is not set")
+    async with httpx.AsyncClient(timeout=12) as client:
+        resp = await client.get(
+            "https://api.resend.com/domains",
+            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+        )
+        resp.raise_for_status()
+    return "API key valid"
+
+
+async def _diag_firebase() -> str:
+    import httpx
+    settings = get_settings()
+    if not settings.firebase_project_id:
+        raise RuntimeError("FIREBASE_PROJECT_ID is not set")
+    async with httpx.AsyncClient(timeout=12) as client:
+        resp = await client.get(
+            "https://www.googleapis.com/robot/v1/metadata/x509/"
+            "securetoken@system.gserviceaccount.com"
+        )
+        resp.raise_for_status()
+    return f"project {settings.firebase_project_id}, token certs reachable"
+
+
+@router.get("/diagnostics", response_model=DiagnosticsResponse)
+async def run_diagnostics(_: ActorContext = Depends(_require_admin)) -> DiagnosticsResponse:
+    """Run live connectivity checks against every external dependency in
+    parallel. Each check makes a real (cheap) API call — a green row means
+    the credential works right now, not just that the env var exists."""
+    import asyncio
+
+    checks = await asyncio.gather(
+        _timed_check("mongodb", "MongoDB Atlas", _diag_mongo()),
+        _timed_check("gemini", "Gemini API (onboarding agent)", _diag_gemini()),
+        _timed_check("vertex", "Vertex AI (call agents)", _diag_vertex()),
+        _timed_check("vapi_assistant", "Vapi assistant", _diag_vapi_assistant()),
+        _timed_check("vapi_phone", "Vapi phone number", _diag_vapi_phone()),
+        _timed_check("resend", "Resend (legacy emails)", _diag_resend()),
+        _timed_check("firebase", "Firebase Auth", _diag_firebase()),
+    )
+
+    return DiagnosticsResponse(
+        ok=all(c.ok for c in checks),
+        checks=list(checks),
+        generatedAt=datetime.now(timezone.utc),
+    )

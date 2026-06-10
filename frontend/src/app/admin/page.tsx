@@ -16,6 +16,7 @@ import { useAgentFeed } from "./components/useAgentFeed";
 import StateMachineMap from "./components/StateMachineMap";
 import LiveLogFeed from "./components/LiveLogFeed";
 import OperatorControls from "./components/OperatorControls";
+import SystemDiagnostics from "./components/SystemDiagnostics";
 
 const card: React.CSSProperties = {
   background: "rgba(255,255,255,0.7)",
@@ -436,6 +437,7 @@ export default function AdminPage() {
               bumpSimulate={bumpSimulate}
               resetSimulate={resetSimulate}
             />
+            <SystemDiagnostics />
             <LiveLogFeed feed={feed} rosterLastSeen={rosterLastSeen} />
           </div>
         </div>
