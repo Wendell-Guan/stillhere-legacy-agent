@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 ContactRole = Literal["family_member", "emergency_contact", "legacy_recipient", "death_verifier"]
@@ -16,7 +16,7 @@ RoutineFrequency = Literal["One-time", "Annual", "Monthly"]
 RoutineChannel = Literal["Voice Call", "WhatsApp", "SMS", "Email"]
 RoutineStatus = Literal["Active", "Paused", "Draft"]
 PersonaMode = Literal["first", "third"]
-Language = Literal["English (US)", "中文", "Español"]
+Language = Literal["English (US)", "Chinese", "Español"]
 QuotaStatus = Literal["Active", "Needs setup", "Paused"]
 Mood = Literal["calm", "hopeful", "tired", "grateful"]
 LivenessStateValue = Literal[
@@ -185,6 +185,11 @@ class ProfileSettings(APIModel):
     billingApiQuotaStatus: QuotaStatus = "Active"
     voiceCloneConsent: bool = False
     ownerPhone: str = ""   # user's own phone for L3 reminder call
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def normalize_legacy_language(cls, value: object) -> object:
+        return "Chinese" if value == "\u4e2d\u6587" else value
 
 
 class StillHereSnapshot(APIModel):

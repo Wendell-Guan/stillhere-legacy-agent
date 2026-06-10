@@ -151,24 +151,24 @@ def _summarize(source: str, data: dict) -> str:
     if source == "calendar":
         n = data.get("event_count", 0)
         nxt = data.get("next_event")
-        return (f"{n} 个未来日程" + (f"，下一个：{nxt}" if nxt else "")) if n else "未来 30 天无日程"
+        return (f"{n} upcoming event(s)" + (f", next: {nxt}" if nxt else "")) if n else "No events in the next 30 days"
     if source == "fit":
-        return f"今日 {data.get('steps_today', 0):,} 步"
+        return f"{data.get('steps_today', 0):,} steps today"
     if source == "gmail":
-        return f"共 {data.get('messages_total', 0):,} 封邮件"
+        return f"{data.get('messages_total', 0):,} total messages"
     if source == "drive":
         name = data.get("last_file_name")
-        return f"最近文件：{name}" if name else "无文件记录"
+        return f"Recent file: {name}" if name else "No file activity"
     if source == "photos":
         t = data.get("last_photo_at")
         if t:
             try:
                 dt = datetime.fromisoformat(t.replace("Z", "+00:00"))
-                return f"最近拍照：{dt.strftime('%m/%d %H:%M')}"
+                return f"Recent photo: {dt.strftime('%m/%d %H:%M')}"
             except Exception:
-                return "有最近照片"
-        return "无照片记录"
-    return "已连接"
+                return "Recent photo activity"
+        return "No photo activity"
+    return "Connected"
 
 
 @router.post("/sync", response_model=GoogleSyncResponse)
@@ -234,7 +234,7 @@ async def get_google_sources(
                 label=label,
                 connected=True,
                 lastSyncAt=doc.get("syncedAt"),
-                summary=doc.get("summary", "已连接"),
+                summary=doc.get("summary", "Connected"),
             ))
         else:
             rows.append(GoogleSourceRow(
@@ -242,7 +242,7 @@ async def get_google_sources(
                 label=label,
                 connected=False,
                 lastSyncAt=None,
-                summary="未连接",
+                summary="Not connected",
             ))
 
     return GoogleSourcesResponse(sources=rows)
