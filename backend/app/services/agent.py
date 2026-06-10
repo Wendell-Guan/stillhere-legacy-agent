@@ -597,6 +597,26 @@ async def _generate_gemini_content(body: dict[str, Any]) -> dict[str, Any]:
     raise RuntimeError("Gemini request did not return a response")
 
 
+async def _generate_vertex_content(body: dict[str, Any]) -> dict[str, Any]:
+    """Fallback provider: same generateContent payload via Vertex AI with ADC.
+
+    AI Studio (generativelanguage.googleapis.com) has shown multi-second
+    latency spikes; Vertex in our own project is consistently fast. Only used
+    after the AI Studio attempts are exhausted, so it can't make things worse.
+    """
+    from app.api.unlock import VERTEX_URL, _get_adc_token_sync
+
+    token = await asyncio.get_event_loop().run_in_executor(None, _get_adc_token_sync)
+    async with httpx.AsyncClient(timeout=_GEMINI_TIMEOUT) as client:
+        response = await client.post(
+            VERTEX_URL,
+            headers={"Authorization": f"Bearer {token}"},
+            json=body,
+        )
+        response.raise_for_status()
+        return response.json()
+
+
 async def run_onboarding_turn(
     history: list[dict[str, str]],
     snapshot: StillHereSnapshot,
@@ -617,14 +637,17 @@ async def run_onboarding_turn(
 
     try:
         data = await _generate_gemini_content(body)
-    except httpx.HTTPStatusError as exc:
-        if _is_retryable_provider_error(exc):
-            logger.warning("Gemini provider failed after retry: %s", exc.response.status_code)
+    except (httpx.HTTPStatusError, httpx.RequestError) as exc:
+        if isinstance(exc, httpx.HTTPStatusError) and not _is_retryable_provider_error(exc):
+            raise
+        logger.warning(
+            "AI Studio failed (%s) — trying Vertex AI fallback", type(exc).__name__
+        )
+        try:
+            data = await _generate_vertex_content(body)
+        except Exception as vertex_exc:
+            logger.warning("Vertex fallback also failed: %s", type(vertex_exc).__name__)
             return _fallback_onboarding_turn(history, snapshot)
-        raise
-    except httpx.RequestError as exc:
-        logger.warning("Gemini provider request failed: %s", type(exc).__name__)
-        return _fallback_onboarding_turn(history, snapshot)
 
     # Extract the capture function call
     args: dict[str, Any] = {}
