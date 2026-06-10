@@ -135,6 +135,22 @@ export default function OperatorControls({
   const handleEscalate = () =>
     runDriver("escalate", () => apiRequest(`/api/admin/users/${userId}/escalate-now`, { method: "POST" }));
 
+  // One-click legacy release: sets CONFIRMED_UNAVAILABLE, which fires the
+  // unlock verification calls (wishes + voice notes) and legacy emails.
+  // The backend only fires on a state *transition*, so it's disabled once
+  // the user is already in CONFIRMED_UNAVAILABLE.
+  const alreadyReleased = livenessState === "CONFIRMED_UNAVAILABLE";
+  const handleLegacyRelease = () =>
+    runDriver("legacy", () =>
+      apiRequest(`/api/admin/users/${userId}/liveness`, {
+        method: "POST",
+        body: JSON.stringify({
+          state: "CONFIRMED_UNAVAILABLE",
+          reason: "Operator: trigger legacy release (unlock calls + emails)",
+        }),
+      }),
+    );
+
   const handleOverride = () =>
     runDriver("override", () =>
       apiRequest(`/api/admin/users/${userId}/liveness`, {
@@ -222,6 +238,22 @@ export default function OperatorControls({
         </button>
         <button onClick={handleEscalate} disabled={disabled} style={btnStyle("#b54e9e", disabled)}>
           {pending === "escalate" ? "Escalating…" : "Trigger Verification"}
+        </button>
+        <button
+          onClick={handleLegacyRelease}
+          disabled={disabled || alreadyReleased}
+          style={btnStyle("#3d3060", disabled || alreadyReleased)}
+          title={
+            alreadyReleased
+              ? "Already in CONFIRMED_UNAVAILABLE — reset state first to re-fire"
+              : "Sets CONFIRMED_UNAVAILABLE: places unlock calls (wishes + voice notes) and sends legacy emails"
+          }
+        >
+          {pending === "legacy"
+            ? "Releasing…"
+            : alreadyReleased
+              ? "🕊 Legacy Released"
+              : "🕊 Trigger Legacy Calls"}
         </button>
       </div>
 
