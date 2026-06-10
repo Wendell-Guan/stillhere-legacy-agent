@@ -71,7 +71,10 @@ async def persist_agent_proposals(
             sourceRecordId=source_record_id,
             sourceAnnotationId=source_annotation_id,
         )
-        await db["agent_proposals"].insert_one(record.model_dump(mode="json"))
+        # Store native datetimes (BSON dates), not ISO strings. mode="json" would
+        # persist createdAt/updatedAt as "...Z" strings, which read back tz-aware and
+        # mix badly with naive BSON-date rows in sorts/queries (see journal_store).
+        await db["agent_proposals"].insert_one(record.model_dump())
         records.append(record)
 
     return records
