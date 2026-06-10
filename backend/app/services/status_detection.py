@@ -51,10 +51,11 @@ Your job: query MongoDB to evaluate a user's liveness and decide if their state 
 Steps:
 1. Use the `find` MCP tool to read the user's current liveness state from the
    `liveness_state` collection (filter: {{"userId": <userId>}}).
-2. Use `find` on `check_ins` (filter: {{"userId": <userId>}}, sort by checkedInAt desc, limit 5)
+2. Use `find` on `checkins` (filter: {{"userId": <userId>}}, sort by checkedInAt desc, limit 5)
    to see recent check-ins.
 3. Use `find` on `activity_events` (filter: {{"userId": <userId>}}, sort by recordedAt desc, limit 10)
-   for other liveness signals.
+   and `liveness_signals` (filter: {{"userId": <userId>}}) for other soft liveness
+   signals, including Google activity (Calendar, Gmail, Fit, etc.) when present.
 4. Calculate how many days since the last check-in.
 5. Call update_liveness_state with your decision.
 
