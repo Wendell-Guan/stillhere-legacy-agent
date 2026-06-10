@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-06-06)
 Phase: 5 (implement-real-voice-ai-onboarding-and-replace-onboarding-mock-flow) — READY
 Plan: 1 of 5
 Status: Ready to execute
-Last activity: 2026-06-10
+Last activity: 2026-06-10 - Completed quick task 260609-w4u: Refactor Profile into Account and Preferences IA
 
 Progress: [█████████░] 88%
 
@@ -142,6 +142,7 @@ Recent decisions affecting current work:
 | 260608-t58 | Optimize Journal post-stop processing wait (Plan A): sync STT, inline proposals, reduce Gemini retry cost, add stage timing logs | 2026-06-09 | 65ce2d1 | [260608-t58-optimize-journal-post-stop-processing-wa](./quick/260608-t58-optimize-journal-post-stop-processing-wa/) |
 | 260609-p2w | Fix validation_failed agent proposals so they remain visible and recoverable in Journal review | 2026-06-09 | cee69c9 | [260609-p2w-fix-validation-failed-agent-proposals-so](./quick/260609-p2w-fix-validation-failed-agent-proposals-so/) |
 | 260609-pqu | Wire Profile check-in health liveness endpoints and audit compatibility | 2026-06-09 | 9a267a7 | [260609-pqu-wire-profile-check-in-health-liveness-en](./quick/260609-pqu-wire-profile-check-in-health-liveness-en/) |
+| 260609-w4u | Refactor Profile into Account and Preferences IA, move owner phone to onboarding/account, remove duplicate profile debug sections and Journal leave-call prompt | 2026-06-10 | b9b2420 | [260609-w4u-refactor-profile-into-account-and-prefer](./quick/260609-w4u-refactor-profile-into-account-and-prefer/) |
 
 ## Deferred Items
 
