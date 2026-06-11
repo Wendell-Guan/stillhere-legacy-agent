@@ -61,7 +61,7 @@ class SpeechToTextProvider(Protocol):
     async def transcribe_gcs_audio(self, request: TranscriptionRequest) -> TranscriptionResult: ...
 ```
 
-**New (mirror the frozen-dataclass + Protocol style; names are Claude's discretion):** add `from collections.abc import AsyncIterator`, a frozen `StreamingConfig` (language_codes, model, interim flag, pause/end timeout tuned for slow speech), a frozen `StreamingTranscriptEvent` (`text`, `is_final`, `is_turn_end`, `provider`, `model`), and:
+**New (mirror the frozen-dataclass + Protocol style; names are Gemini's discretion):** add `from collections.abc import AsyncIterator`, a frozen `StreamingConfig` (language_codes, model, interim flag, pause/end timeout tuned for slow speech), a frozen `StreamingTranscriptEvent` (`text`, `is_final`, `is_turn_end`, `provider`, `model`), and:
 ```python
 class StreamingSpeechToTextProvider(Protocol):
     provider_name: str

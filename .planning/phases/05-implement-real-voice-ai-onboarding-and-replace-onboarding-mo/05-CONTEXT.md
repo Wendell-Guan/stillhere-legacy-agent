@@ -112,7 +112,7 @@ exposing MCP to owners, voice cloning, and phone/delivery providers.
   and agent extraction/review infrastructure — no separate onboarding-only voice
   or LLM stack (roadmap Phase 4 dependency).
 
-### Claude's Discretion
+### Gemini's Discretion
 - TTS synthesis caching strategy (pre-generate fixed stage prompts vs synthesize
   AI follow-ups on demand) is an implementation detail for research/planning.
 - Specific Google STT/TTS voice/model selection, endpoint/route names, collection

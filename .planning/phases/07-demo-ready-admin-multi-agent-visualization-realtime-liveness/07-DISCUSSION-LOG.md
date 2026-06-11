@@ -105,7 +105,7 @@
 **User's choice:** Only real emitters; real budget tile only; add audit writes to reminders.
 **Notes:** User explicitly flagged it as "weird" that the reminder agent doesn't write to audit logs and asked to **address that as a prerequisite** so reminders become real emitters and appear in the feed. Reinforces the only-real-emitters / no-fakery stance.
 
-## Claude's Discretion
+## Gemini's Discretion
 
 - Seeded demo user/data; visual theme/brand of the spotlight; picker placement and styling.
 - Polling interval within 2–3s; roster chip styling; token animation timing.

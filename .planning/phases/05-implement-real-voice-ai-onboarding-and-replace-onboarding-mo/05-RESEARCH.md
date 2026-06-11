@@ -26,7 +26,7 @@
 - **D-16:** Keep current StillHere onboarding visual style; replace mock state only with real loading, recording, processing, error, review, saved states. Elderly owners interact only with simple confirmation sheets/cards; MCP stays developer/reviewer evidence.
 - **D-17:** Consume Phase 04 shared Google-first STT/TTS provider contract and agent extraction/review infrastructure — no separate onboarding-only voice or LLM stack.
 
-### Claude's Discretion
+### Gemini's Discretion
 - TTS synthesis caching strategy (pre-generate fixed stage prompts vs synthesize AI follow-ups on demand).
 - Specific Google STT/TTS voice/model selection, endpoint/route names, collection names, provider class names — provided locked behavior preserved and existing FastAPI/Next.js patterns matched.
 - Exact pause-detection thresholds and the streaming transport mechanism.
@@ -199,7 +199,7 @@ backend/app/
 **When to use:** Always for D-10. The batch contract (`transcribe_gcs_audio(request) -> TranscriptionResult`) is request/response over a GCS URI; streaming is an async generator of partial results over a live byte stream — a fundamentally different shape. Forcing both onto one Protocol pollutes the batch contract and every existing fake/implementer.
 **Why this preserves the shared boundary (satisfies D-10/D-17):** both Protocols live in `voice/types.py`, both have `google_*` implementations and `fakes.py` substitutes, both are owned by the shared voice service. The boundary is the *module*, not a single class.
 ```python
-# backend/app/services/voice/types.py  (ADD — illustrative, names are Claude's discretion)
+# backend/app/services/voice/types.py  (ADD — illustrative, names are Gemini's discretion)
 from collections.abc import AsyncIterator
 
 @dataclass(frozen=True)
@@ -312,7 +312,7 @@ result = OnboardingProcessingResult.model_validate_json(final_text)
 
 ### Pattern 6: TTS pre-synthesis cache + non-blocking autoplay (D-06/D-07)
 **What:** At app startup, synthesize the 5 fixed stage-opener prompts once via `GoogleTextToSpeechProvider.synthesize` and hold the MP3 bytes in memory keyed by `hash(text + voice_config)`. Serve via `GET /api/onboarding/tts/{stageId}` (or embed as a base64 data field). AI follow-up prompts (variable) synthesize on demand.
-**When to use:** Always. Pre-synthesis is marked "Claude's discretion / optional optimization" but is cheap (5 short clips, ~$0.006/session of synthesis avoided) and directly serves the never-block requirement.
+**When to use:** Always. Pre-synthesis is marked "Gemini's discretion / optional optimization" but is cheap (5 short clips, ~$0.006/session of synthesis avoided) and directly serves the never-block requirement.
 **Non-blocking rule (D-07):** Frontend renders the text prompt + recording controls synchronously; the `<audio>` element loads/plays independently. Browser autoplay may be blocked until a user gesture — handle the rejected `play()` promise silently and fall back to a tap-to-hear control. Never gate stage entry on audio readiness.
 
 ### Anti-Patterns to Avoid

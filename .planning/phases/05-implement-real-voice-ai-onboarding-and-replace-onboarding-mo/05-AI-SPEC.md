@@ -216,7 +216,7 @@ backend/app/
 **Model Configuration:**
 - Extraction (all stages): `gemini-2.0-flash` — fast, cost-effective, structured output enforcement; right balance for per-stage extraction with bounded transcripts
 - Follow-up generation (when `answer_confidence < 0.6`): same `gemini-2.0-flash` instance, different prompt template; keeps latency low for the single-sentence follow-up
-- TTS: Google Cloud TTS, `en-US-Neural2-F` (female) or `en-US-Neural2-D` (male) — warm and clear; use Chirp3 Instant Custom Voice if the project later enables voice cloning for demo. Voice selection is Claude's discretion.
+- TTS: Google Cloud TTS, `en-US-Neural2-F` (female) or `en-US-Neural2-D` (male) — warm and clear; use Chirp3 Instant Custom Voice if the project later enables voice cloning for demo. Voice selection is Gemini's discretion.
 - STT streaming: Google Cloud Speech-to-Text v2, `chirp_2` model (if available in region), `en-US` locale, `StreamingRecognize` with interim results enabled for VAD pause detection
 
 **Core Pattern:**

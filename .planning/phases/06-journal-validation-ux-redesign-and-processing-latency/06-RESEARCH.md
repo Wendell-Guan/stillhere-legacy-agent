@@ -21,7 +21,7 @@
 - Move the temp-audio GCS upload off the STT critical path for the sync path.
 - Log the STT path actually taken (`sync` vs `batch_fallback`) alongside existing per-stage timing logs.
 
-### Claude's Discretion
+### Gemini's Discretion
 - Silent matches (nothing to add) produce no proposal and no panel row.
 - Staging is held client-side until Save (no half-committed proposal records), so cancel is always clean.
 

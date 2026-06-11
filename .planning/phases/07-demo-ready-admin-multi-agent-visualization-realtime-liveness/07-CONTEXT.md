@@ -74,7 +74,7 @@ delivery/execution safety logic.
   (actual `budget_snapshots` data, clearly labeled). **No fabricated** Guardian /
   provider-health / heartbeat gauges.
 
-### Claude's Discretion
+### Gemini's Discretion
 - Seeded demo user/data for a clean run (create or reuse a demo account).
 - Exact visual theme/brand of the spotlight view (reuse existing admin palette is fine).
 - Where the user picker lives and its styling.

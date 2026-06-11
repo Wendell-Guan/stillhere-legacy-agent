@@ -137,7 +137,7 @@
 
 ---
 
-## Claude's Discretion
+## Gemini's Discretion
 
 - TTS synthesis caching strategy (pre-generate fixed prompts vs on-demand).
 - Google STT/TTS voice/model selection, route/collection/class names.

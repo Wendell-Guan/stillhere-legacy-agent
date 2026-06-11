@@ -25,7 +25,7 @@
 - **D-12 (PREREQUISITE):** The reminder agent must write `audit_logs` for L2/L3/L4 before the feed is complete.
 - **D-13:** System self-monitoring is a real budget tile only. No fabricated Guardian/provider-health gauges.
 
-### Claude's Discretion
+### Gemini's Discretion
 
 - Seeded demo user/data for a clean run.
 - Exact visual theme/brand of the spotlight view (reuse existing admin palette is fine).
